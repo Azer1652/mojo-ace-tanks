@@ -29,7 +29,7 @@ h1 span { display: block; font-size: .56em; color: var(--gold); text-shadow: 0 .
 .big:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--red-d); } .big:disabled { background: #cbb8a2; box-shadow: 0 5px 0 #a8937b; }
 .plain { font-weight: 800; padding: 12px 10px; border-radius: 12px; background: #f3e0c2; }
 .plain:active { background: #e8cfa8; }
-.text { font-weight: 800; color: var(--soft); padding: 8px; text-decoration: underline; text-underline-offset: 3px; }
+a.text { text-align: center; } .text { font-weight: 800; color: var(--soft); padding: 8px; text-decoration: underline; text-underline-offset: 3px; }
 .sheet input:not([type=checkbox]) { width: 100%; min-width: 0; border: 2px solid var(--line); border-radius: 12px; background: #fffdf8; padding: 11px 13px; font-weight: 800; font-size: 18px; -webkit-user-select: text; user-select: text; }
 .sheet input:focus { outline: 0; border-color: var(--green); }
 .sheet input::placeholder { color: #a98d78; }

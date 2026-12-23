@@ -1,6 +1,6 @@
 // Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
 // a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
-// and the same with: reload, host, ghost, cup  (independent, can run together)
+// and the same with: reload, host, crash, ghost, cup  (independent, can run together)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
@@ -13,7 +13,7 @@ const part = process.argv[2] || 'drop';
   const open = async (name, url = URL_) => {
     const c = await b.newContext({ viewport: { width: 220, height: 400 }, hasTouch: true, isMobile: true });
     const p = await c.newPage(); p.nick = name;
-    p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text())) errs.push(name + ': ' + m.text()); });
+    p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()))) errs.push(name + ': ' + m.text()); });
     await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
   };
   const aim = (p, n) => until(p.nick + ' can aim round ' + n, async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'aim' && s.n === n; });
@@ -78,7 +78,7 @@ const part = process.argv[2] || 'drop';
   await Promise.all(all.map((p) => until(p.nick + ' sees the winner', () => p.evaluate(() => window.__game.game.film && window.__game.game.film.won && document.getElementById('f-title').textContent)))); const crowned = await Promise.all(all.map((p) => p.textContent('#f-title'))); assert.equal(new Set(crowned).size, 1); assert.match(crowned[0], /the cup!/);
   await Promise.all(all.map((p) => p.evaluate(() => document.getElementById('f-skip').click()))); const tables = await Promise.all(all.map((p) => p.locator('#res-cup ol').textContent())); assert.equal(new Set(tables).size, 1); assert.match(tables[0], /\+2[0-9]/); console.log('ok same cup table:', crowned[0], tables[0]);
   // A phone that reloads now still gets the whole ceremony. The others follow the host into the next match.
-  await bob.reload(); await bob.click('#join-go'); await until('Bob gets the replay too', () => film(bob)); await host.click('#b-again');
+  await bob.reload(); await until('Bob gets the replay too', () => film(bob)); await host.click('#b-again');
   await Promise.all(all.map((p) => until(p.nick + ' is in the next match', async () => { const s = await st(p); return s.n === 0 && s.stage === 'move' && s.phase === 'aim'; }))); for (const p of all) assert.deepEqual(await p.evaluate(() => [!!window.__game.game.film, window.__game.game.view.leaders.size, document.getElementById('results').hidden]), [false, 0, true], p.nick);
   console.log('ok late reload, then a new cup for all');
 
@@ -102,11 +102,21 @@ const part = process.argv[2] || 'drop';
   } else if (part === 'reload') {
   // Ann reloads her page and gets her own tank back. Bob leaves for good.
   await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
-  await ann.reload(); await ann.click('#join-go'); await aim(ann, 1);
+  await ann.reload(); await aim(ann, 1); // straight back in, without a tap
   await bob.close();
   await until('host notices Bob left', async () => (await st(host)).roster.some(([n, on]) => n === 'Bob' && !on));
   const rest = [host, ann]; await Promise.all(rest.map(fire)); await same(rest, 2);
   console.log('ok page reload; autopilot covers a player who left');
+
+  } else if (part === 'crash') {
+  // The host's browser dies without a word: the server still thinks the room is taken.
+  await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
+  const c = await b.newContext({ viewport: { width: 220, height: 400 }, storageState: await host.context().storageState() }), again = await c.newPage(); again.nick = 'Host again'; again.on('pageerror', (e) => errs.push(e.stack));
+  await again.goto(URL_); assert.match(await again.textContent('#b-resume'), new RegExp(code)); const t = Date.now(); await again.click('#b-resume');
+  await until('the room is ours again', () => again.evaluate(() => window.__game.ses.net.peer.open), 9000); console.log('ok same room code after', Date.now() - t, 'ms'); await host.context().close();
+  const now = [again, ann, bob]; await until('everyone found the way back', async () => ((await st(again)).roster || []).filter(([, on]) => on).length === 3, 40000);
+  await Promise.all(now.map((p) => aim(p, 1))); await Promise.all(now.map(fire)); await same(now, 2);
+  console.log('ok the match goes on after a crash');
 
   } else {
   // The host reloads and picks the same room back up.

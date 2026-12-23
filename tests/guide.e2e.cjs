@@ -7,7 +7,7 @@ const shots = process.argv[2];
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: 240, height: 480 }, hasTouch: true, isMobile: true })).newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.stack));
+  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); });
   const hit = (id) => p.evaluate((id) => document.getElementById(id).click(), id);
   await p.goto('http://localhost:8123/'); await p.fill('#home-me input', 'Arthur'); await hit('b-pass'); await p.fill('#local-name', 'Gran'); await hit('local-add'); await hit('b-start');
   // Takes the phone when it is handed over and drives nowhere.

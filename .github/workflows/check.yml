@@ -1,0 +1,65 @@
+name: Check everything
+
+# On every change, and every morning in December against the live game, so that
+# a server that is down shows up before the family does.
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * 12 *'
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Rules and chaos
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [fuzz, calm, rough, storm]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - if: matrix.part == 'fuzz'
+        name: The same matches in the engines of Chrome and Safari
+        run: |
+          npm test
+          npm i --silent --prefix "$RUNNER_TEMP/bun" bun
+          for s in 1 1001 2001; do node tests/fuzz.mjs $s 700 & "$RUNNER_TEMP/bun/node_modules/.bin/bun" tests/fuzz.mjs $s 700 & done | tee "$RUNNER_TEMP/out"
+          test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 6
+          test "$(grep -o 'fingerprint [0-9]*' "$RUNNER_TEMP/out" | sort -u | wc -l)" = 3
+      - if: matrix.part != 'fuzz'
+        name: Evenings full of trouble
+        run: |
+          for s in 1 101 201 301; do npm run -s test:evening -- $((s + GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} & done | tee "$RUNNER_TEMP/out"
+          test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 4
+
+  live:
+    name: Real server, ${{ matrix.browsers }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browsers: chromium chromium firefox }
+          - { os: macos-latest, browsers: chromium webkit }
+          - { os: macos-latest, browsers: webkit chromium }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Get the browsers
+        run: |
+          npm i --silent --prefix "$RUNNER_TEMP/pw" playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps $(echo ${{ matrix.browsers }} | tr ' ' '\n' | sort -u)
+      - name: Play
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then python3 -m http.server 8123 >/dev/null 2>&1 & BASE=http://localhost:8123/; else BASE=https://azer1652.github.io/mojo-ace-tanks/; fi
+          sleep 2
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/live.e2e.cjs $BASE ${{ matrix.browsers }}

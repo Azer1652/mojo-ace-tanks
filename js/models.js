@@ -138,8 +138,9 @@ export function makePodium(steps, w, year) {
   return g;
 }
 
+let gift = null; // every box is the same shape
 export function makeCrate() {
-  const g = bake([[box(1.8, 1.5, 1.8), 0xe0342f, [0, 0.75, 0]], [box(1.95, 0.4, 1.95), 0xc42a26, [0, 1.55, 0]], [box(0.36, 1.98, 2), 0xffd23f, [0, 0.8, 0]], [box(2, 1.98, 0.36), 0xffd23f, [0, 0.8, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [0.3, 2, 0], [0, 0, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [-0.3, 2, 0], [0, 0, 0]]]);
+  const g = gift = gift || bake([[box(1.8, 1.5, 1.8), 0xe0342f, [0, 0.75, 0]], [box(1.95, 0.4, 1.95), 0xc42a26, [0, 1.55, 0]], [box(0.36, 1.98, 2), 0xffd23f, [0, 0.8, 0]], [box(2, 1.98, 0.36), 0xffd23f, [0, 0.8, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [0.3, 2, 0], [0, 0, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [-0.3, 2, 0], [0, 0, 0]]]);
   const m = new T.Mesh(g, shared);
   m.castShadow = true;
   return m;

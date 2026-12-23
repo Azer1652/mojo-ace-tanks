@@ -77,6 +77,7 @@ function home() {
   const s = savedHost(); $('b-resume').hidden = !s; if (s) $('b-resume').textContent = `Go back to hosting ${s.room}`;
 }
 function leaveSession() {
+  inRoom(null);
   if (ses) { if (ses.host) ses.host.close(); else if (ses.net) ses.net.close(); ses = null; }
   if (setMusicOff) setMusic(false);
   $('link').hidden = true; $('pass').hidden = true;
@@ -86,22 +87,28 @@ let setMusicOff = true;
 // ---------- hosting ----------
 function hostGame(saved) {
   if (!saved && !needName()) return;
-  const room = saved ? saved.room : newRoomCode();
+  const room = saved ? saved.room : newRoomCode(), token = (saved && saved.token) || Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   busy('Opening your room');
   const net = new HostNet(room, {
-    open: () => { if (ses && ses.host.phase === 'lobby') lobby(ses.host.lobbyMsg()); },
+    open: () => { if (!ses || !ses.host) return; $('link').hidden = true; ses.host.save(); if (ses.host.phase === 'lobby') lobby(ses.host.lobbyMsg()); },
     msg: (m, l) => ses && ses.host.onMsg(m, l), leave: (l) => ses && ses.host.onLeave(l),
     fail: (t) => { home(); notice(t + ' You can still play on one phone or against elves.'); },
-  });
-  const host = new Host({ net, room, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved, cup: loadCup(), keepCup });
+  }, token, !!saved);
+  const host = new Host({ net, room, token, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved, cup: loadCup(), keepCup });
   ses = { role: 'host', host, net, room };
   if (!saved) host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   const mine = host.roster.some((r) => r.id === myId);
   game.seats = new Set(mine ? [myId] : []);
-  if (saved && host.S) { stopDemo(); game.demo = false; sound.quiet = false; onMsg(host.snapMsg()); }
+  if (saved && host.S) { stopDemo(); game.demo = false; sound.quiet = false; onMsg(host.snapMsg()); $('link').hidden = false; }
 }
 const joinUrl = (room) => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', room); if (params.get('peer')) u.searchParams.set('peer', params.get('peer')); return u.href; };
 
+/** Remembers the room in this tab, so that a phone that reloads goes straight back in. */
+function inRoom(room) {
+  try { if (room) sessionStorage.setItem('mat-in', room); else sessionStorage.removeItem('mat-in'); } catch { /* then it takes a tap */ }
+  if (room && params.get('room') !== room) { const u = new URL(location.href); u.searchParams.set('room', room); params.set('room', room); history.replaceState(history.state, '', u.href); }
+}
+const wasIn = () => { try { return sessionStorage.getItem('mat-in'); } catch { return null; } };
 function joinGame(room) {
   if (!needName()) return;
   room = room.toUpperCase().replace(/[^A-Z]/g, '');
@@ -109,7 +116,7 @@ function joinGame(room) {
   busy(`Joining ${room}`);
   const net = new ClientNet(room, {
     open: () => { $('link').hidden = true; net.send({ t: 'hello', v: PROTOCOL, id: myId, name: me.name, color: me.color, hat: me.hat, assist: me.assist }); },
-    msg: onMsg, lost: () => { $('link').hidden = false; },
+    msg: (m) => { if (m.t === 'lobby') inRoom(room); onMsg(m); }, lost: () => { $('link').hidden = false; },
     fail: (t) => { home(); notice(t); },
   });
   ses = { role: 'client', net, room }; game.seats = new Set([myId]);
@@ -127,9 +134,22 @@ function onMsg(m) {
     game.note = !cup || cup.done ? '' : isFinal(cup) ? 'Family Cup final: double points!' : `Family Cup, match ${cup.played + 1} of ${cup.of}.`;
     screen(null); $('b-emote').hidden = !!ses.local || !game.seats.size; awake();
   }
-  game.handle(m);
+  try { game.handle(m); } catch (e) { stumble(e); }
 }
-function toLobby() { if (!demo) startDemo(); screen('lobby'); }
+/** Something broke on this screen. Fetch the match afresh from the host and carry on. */
+let falls = [];
+function stumble(e) {
+  console.error(e); const now = Date.now(); falls = falls.filter((t) => now - t < 60000);
+  if (falls.length && now - falls.at(-1) < 3000) return; // give the last attempt a moment
+  falls.push(now);
+  if (falls.length > 4) { falls = []; notice('This screen keeps getting stuck. Reload the page and you will be back in the game.'); return; }
+  try {
+    if (game.demo) { if (demo) startDemo(); return; }
+    if (game.film) { const S = game.film.back; game.film.stop(); if (S && S.over) return results(S); }
+    if (ses) game.on.sync();
+  } catch (e2) { console.error(e2); }
+}
+function toLobby() { if (!demo) startDemo(); screen('lobby'); guard(); }
 
 // ---------- lobby ----------
 const seg = (label, opts, cur, pick, off) => { const w = el('div', 'opt'); w.append(el('label', '', label)); const s = el('div', 'seg'); for (const [v, t] of opts) { const b = el('button', v === cur ? 'on' : '', t); b.type = 'button'; b.disabled = off; b.onclick = () => { sfx.tap(); pick(v); }; s.append(b); } w.append(s); return w; };
@@ -273,20 +293,37 @@ $('m-help').onchange = (e) => { me.assist = e.target.checked; keep(); game.helpe
 $('m-full').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); $('menu').hidden = true; };
 $('m-full').hidden = !document.documentElement.requestFullscreen;
 $('m-leave').onclick = () => { $('menu').hidden = true; home(); };
+$('b-check').search = params.get('peer') ? '?peer=' + params.get('peer') : '';
 $('b-how').onclick = () => { $('how').hidden = false; }; $('how-ok').onclick = () => { $('how').hidden = true; };
 $('how-guide').onclick = () => { // straight away if someone is aiming, otherwise the next time they do
   const c = game.cur && !game.demo && game.S.players[game.cur.i]; game.guide.reset(c && c.name);
   if (c && game.phase === 'aim' && game.stage === 'aim') game.guide.start(c.name); else notice('The guide will show the next time you aim.');
   $('how').hidden = true;
 }; $('m-how').onclick = () => { $('menu').hidden = true; $('how').hidden = false; };
+// The back button, or a swipe from the edge of the screen, opens the menu instead of leaving the battle.
+let guarded = false;
+const guard = () => { if (guarded) return; guarded = true; history.pushState({ tanks: 1 }, ''); };
+window.addEventListener('popstate', () => {
+  guarded = false; if (!ses) return;
+  guard();
+  const open = ['notice', 'how', 'menu'].find((id) => !$(id).hidden);
+  if (open) $(open).hidden = true; else $('b-menu').onclick();
+});
 window.addEventListener('beforeunload', (e) => { if (ses && ses.host && ses.net && !game.demo) e.preventDefault(); });
 
 // ---------- go ----------
 document.fonts.load('40px Lilita').finally(() => {});
 startDemo();
 const invited = (params.get('room') || '').toUpperCase();
-if (invited) { profile($('join-me')); $('join-code').value = invited; screen('join'); } else home();
+if (invited) { profile($('join-me')); $('join-code').value = invited; screen('join'); if (wasIn() === invited && me.name) joinGame(invited); } else home();
+// Phones may take the graphics chip away from a page in the background. It normally comes back by itself.
+view.canvas.addEventListener('webglcontextlost', () => {
+  let left = 8; const t = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (!view.lost()) clearInterval(t); else if (!left--) { clearInterval(t); notice('The picture did not come back. Reload the page and you will be back in the game.'); }
+  }, 1000);
+});
 let last = performance.now();
-function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; game.frame(dt); }
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; try { game.frame(dt); } catch (e) { stumble(e); } }
 requestAnimationFrame(loop);
 window.__game = { game, view, get ses() { return ses; }, get demo() { return demo; } }; // handy for tests

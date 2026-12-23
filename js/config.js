@@ -9,8 +9,9 @@ export const ICE_SERVERS = [
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
 ];
 
-export function peerOptions() {
-  const opt = { debug: 1, config: { iceServers: ICE_SERVERS } };
+/** `token` proves to the server that a room is ours, so a reloaded host gets it straight back. */
+export function peerOptions(token) {
+  const opt = { debug: 1, config: { iceServers: ICE_SERVERS }, ...(token ? { token } : {}) };
   // For development: ?peer=localhost:9000 uses a local PeerServer instead.
   const dev = new URLSearchParams(location.search).get('peer');
   if (dev) {

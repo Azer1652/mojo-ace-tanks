@@ -15,6 +15,17 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preload" href="vendor/lilita.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<script>
+// Runs even in browsers that are too old for everything else, so nobody is left staring at an empty screen.
+(function () {
+  function nope(text) { var e = document.getElementById('nope'); if (window.__game || !e) return; document.getElementById('nope-t').textContent = text; e.hidden = false; e.removeAttribute('hidden'); }
+  window.addEventListener('error', function (e) {
+    var file = e.target && e.target.tagName === 'SCRIPT', text = file ? 'Part of the game did not load. Check your internet connection and try again.' : 'This browser cannot show the game. Update it, or open the link in Chrome or Safari.';
+    setTimeout(function () { nope(text); }, 300);
+  }, true);
+  setTimeout(function () { nope('This is taking a long time. Check your internet connection and try again.'); }, 20000);
+})();
+</script>
 <script defer src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </head>
@@ -61,6 +72,8 @@
 <div id="pass" class="veil" hidden><div class="sheet"><p>Pass the phone to</p><h2 id="pass-name"></h2><button id="pass-go" class="big">I'm ready</button></div></div>
 <div id="link" hidden>Connection lost. Reconnecting…</div>
 
+<main id="nope" class="screen" hidden><div class="sheet"><h2>Oh, crumbs</h2><p id="nope-t"></p><button class="big" onclick="location.reload()">Try again</button></div></main>
+
 <main id="home" class="screen" hidden>
   <h1><span>Mojo Ace</span> Tanks</h1>
   <div class="sheet">
@@ -68,7 +81,7 @@
     <button id="b-resume" class="big gold" hidden></button>
     <div class="two"><button id="b-host" class="big">Host a game</button><button id="b-join" class="big green">Join a game</button></div>
     <div class="two"><button id="b-pass" class="plain">Share one phone</button><button id="b-solo" class="plain">Practise v elves</button></div>
-    <button id="b-how" class="text">How to play</button>
+    <div class="two"><button id="b-how" class="text">How to play</button><a id="b-check" class="text" href="check.html">Check this phone</a></div>
   </div>
 </main>
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as sim from '../js/sim.js';
+import { trial } from '../js/trial.js';
 import { TWISTS, JOKES } from '../js/twists.js';
 import { SNOWBALL, scenes } from '../js/ghosts.js';
 import { Talk, LINES, line } from '../js/talk.js';
@@ -494,4 +495,13 @@ test('family cup: the host adds up matches, can pause, and carries on another da
   h.change({ cup: 0 }); assert.equal(h.lobbyMsg().cup.paused, true); const was = JSON.stringify(h.cup.table); play(h); assert.equal(JSON.stringify(h.cup.table), was, 'a paused cup does not count'); h.change({ cup: 3 });
   h = open(JSON.parse(JSON.stringify(kept))); assert.equal(h.set.cup, 3); play(h); play(h); assert.ok(kept.done); assert.equal(kept.played, 3); const last = out.at(-1); assert.equal(last.t, 'lobby'); assert.ok(last.cup.done && last.playing);
   h.start(); assert.equal(h.cup.played, 0, 'then a new cup begins'); assert.equal(h.cup.table.length, 0); h.dropCup(); assert.equal(kept, null);
+});
+
+test('any settings, any weapon and any nonsense: matches end, phones agree, numbers stay sane', () => {
+  for (let s = 5001; s <= 5060; s++) { const r = trial(s); assert.deepEqual(r.problems, [], 'seed ' + s); }
+});
+
+test('the check page knows the right fingerprint', () => {
+  let print = 0; for (let s = 1; s <= 12; s++) print = Math.imul(print ^ trial(s).print, 16777619) >>> 0;
+  assert.equal(Number(/FINGERPRINT = (\d+)/.exec(readFileSync(new URL('../js/check.js', import.meta.url), 'utf8'))[1]), print);
 });

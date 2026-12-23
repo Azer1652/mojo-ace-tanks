@@ -1,0 +1,120 @@
+// Whole evenings of virtual family chaos: a three-match Family Cup during which
+// phones reload, lock, lose their Wi-Fi and run slowly, the host's included.
+// Usage: node --experimental-vm-modules --no-warnings tests/chaos.mjs <first seed> <how many> [calm|rough|storm]
+import { World, Phone, dice } from './lab.mjs';
+
+const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
+const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
+
+export async function evening(seed, mood = 'rough', o = {}) {
+  const W = new World(seed), R = dice(seed * 7919 + 1), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p, level = LEVEL[mood];
+  const count = o.people || 2 + Math.floor(R() * 4), tv = o.tv ?? chance(0.2), people = [], stats = { faults: {}, taps: 0 };
+  let code = '', stop = false, calm = false, trouble = '', matches = 0, over = false;
+  const fail = (t) => { if (!trouble) trouble = `${((W.now - 1.8e12) / 1000).toFixed(0)}s: ${t}`; stop = true; };
+  const type = (p, sel, v) => { const i = p.doc.querySelector(sel); i.value = v; i.fire('input'); };
+
+  /** One person with a phone. They only do what a real one can: look at the screen and touch it. */
+  class Person {
+    constructor(name, host) { this.name = name; this.host = host; this.phone = new Phone(W, name, { fps: pick([10, 14, 20, chance(0.3) ? 4 : 12]) }); this.busy = false; this.since = 0; people.push(this); this.pace = 300 + R() * 1200; }
+    async arrive() { await this.phone.open(this.host || !code || chance(0.4) ? '' : '?room=' + code); W.after(500, () => this.live()); }
+    live() { if (stop) return; W.after(this.pace * (0.6 + R()), () => this.live()); const p = this.phone; if (!p.win || p.frozen) return; if (level && !calm && this.settled && chance(0.0035 * level)) return this.mishap(); this.act(p); }
+    act(p) {
+      const g = p.game, see = (id) => p.$(id).shown, tap = (id) => { stats.taps++; p.$(id).click(); };
+      if (see('notice')) { W.note(this.name, 'reads:', p.$('notice-t').textContent); this.notices = (this.notices || 0) + 1; return tap('notice-ok'); }
+      if (see('home')) {
+        this.settled = false;
+        if (this.host) { if (see('b-resume')) { W.note('host resumes'); return tap('b-resume'); } if (this.hosted) return fail('the host lost the match: no way back to it'); type(p, '#home-me input', this.name); this.hosted = true; return tap('b-host'); }
+        type(p, '#home-me input', this.name); return tap('b-join');
+      }
+      if (see('join')) { this.settled = false; if (!code) return; if (p.$('join-code').value !== code) p.$('join-code').value = code; type(p, '#join-me input', this.name); return tap('join-go'); }
+      if (see('lobby')) { this.settled = true; if (this.host) this.lobby(p, tap); return; }
+      if (see('busy')) return;
+      this.settled = true;
+      if (see('film')) { if (chance(calm ? 0.5 : 0.06)) tap('f-skip'); return; }
+      if (see('results')) { this.done = p.ses.last && p.ses.last.cup ? p.ses.last.cup.played : 0; if (this.host) this.results(p, tap); return; }
+      if (see('pass')) return tap('pass-go');
+      if (see('ghost') && chance(0.4)) { const b = pick(p.$('ghost').querySelectorAll('button')); if (b) b.click(); }
+      if (chance(0.03)) { tap('b-emote'); const b = pick(p.$('emotes').children); if (b && b.shown) b.click(); }
+      if (g.phase !== 'aim') return;
+      const c = g.cur;
+      if (g.stage === 'move') { // drive about, often towards a gift
+        if (g.joy[0] || g.joy[1]) { if (chance(0.5)) g.joy = [0, 0]; else return; } else if (c.fuel > 3 && chance(0.6)) { const k = pick(g.S.crates.concat({ x: 0, z: 0 })); g.aimBy(((Math.atan2(k.x - c.x, -(k.z - c.z)) * 180) / Math.PI - c.yaw + 720) % 360, 0); g.joy = [0, 1]; return; }
+        if (chance(0.7)) tap('fire'); return;
+      }
+      if (!this.aimed || chance(0.4)) { this.aimed = true; const cards = p.$('hand').children; if (cards.length && chance(0.8)) pick(cards).click(); const foe = pick(g.S.players.filter((q) => q.alive && q.id !== c.id)); if (foe) g.aimBy(((Math.atan2(foe.x - c.x, -(foe.z - c.z)) * 180) / Math.PI - c.yaw + 720) % 360 + (R() - 0.5) * 12, (R() - 0.5) * 20, (R() - 0.5) * 50); return; }
+      if (chance(0.95)) { this.aimed = false; tap('fire'); }
+    }
+    lobby(p, tap) {
+      code = p.$('code').textContent; const h = p.ses.host, set = (label, text) => { for (const w of p.$('settings').children) if (w.textContent.startsWith(label)) for (const b of w.querySelectorAll('button')) if (b.textContent === text) b.click(); };
+      if (h.cup && h.cup.done) { over = true; return; }
+      if (!this.ready) {
+        if (h.roster.filter((r) => !r.bot).length < count - (this.tvOn ? 1 : 0)) return;
+        this.ready = true; const mode = pick(['Most points', 'Most points', 'Last one standing', 'Battle royale']); set('Goal', mode); set('Rounds', '5'); set('Family Cup', '3 matches'); set('Firing', chance(0.25) ? 'Take turns' : 'All at once'); set('Time', pick(['20s', '30s', '30s', '45s'])); if (chance(0.25)) set('Teams', 'Santas v Elves');
+        for (let k = Math.floor(R() * 3); k--;) tap('b-bot');
+        W.note('settings', JSON.stringify(h.set)); return;
+      }
+      if (tv && !this.tvOn) { this.tvOn = true; p.$('tv').checked = true; p.$('tv').fire('change'); return; }
+      if (p.$('b-start').disabled && this.tvOn) return tap('b-bot'); // one guest and a TV: add an elf
+      if (!p.$('b-start').disabled && chance(0.5)) { matches++; W.note('start', matches); tap('b-start'); }
+    }
+    results(p, tap) {
+      const cup = p.ses.host.cup; if (cup && cup.done) { over = true; return; }
+      if (!chance(0.25)) return; if (chance(0.15)) { W.note('back to the lobby'); return tap('b-lobby'); }
+      matches++; W.note('again', matches); tap('b-again');
+    }
+    mishap() {
+      const p = this.phone, kind = pick(this.host ? ['reload', 'crash', 'pocket', 'wifi', 'blip'] : ['reload', 'crash', 'pocket', 'pocket', 'wifi', 'blip', 'blip', 'server']);
+      stats.faults[kind] = (stats.faults[kind] || 0) + 1; this.settled = false; W.note(this.name, '***', kind); if (this.host) this.woe = W.now;
+      if (kind === 'reload' || kind === 'crash') { p.kill(kind === 'crash'); W.after(1500 + R() * (kind === 'crash' ? 12000 : 2500), () => p.open(this.host ? '' : p.search)); } // same tab, same address
+      else if (kind === 'pocket') { p.freeze(); W.after(2000 + R() * (chance(0.4) ? 60000 : 8000), () => { if (p.frozen) { W.note(this.name, 'is back'); p.wake(); } }); }
+      else if (kind === 'wifi') p.lose(12000 + R() * 25000);
+      else if (kind === 'blip') p.lose(500 + R() * 5000);
+      else { W.serverUp = false; W.after(5000 + R() * 30000, () => { W.serverUp = true; }); }
+    }
+  }
+
+  const host = new Person('Host', true); await host.arrive(); await W.run(6000);
+  for (let k = 1; k < count; k++) { const q = new Person(NAMES[k]); await q.arrive(); await W.run(R() * 4000); }
+
+  // Nothing may stand still for long, whatever happened.
+  let key = '', moved = W.now; const LIMIT = 150e3;
+  const watch = () => {
+    if (stop) return; W.after(1000, watch);
+    const h = host.phone.win && host.phone.ses && host.phone.ses.host, k = h ? h.phase + (h.S ? h.S.n + h.S.cfg.seed : '') + (h.cup ? h.cup.played : '') + (h.phase === 'over' ? host.phone.$('results').hidden : '') : 'gone';
+    if (k !== key || host.phone.frozen) { key = k; moved = W.now; } else if (W.now - moved > LIMIT) fail(`stuck for ${LIMIT / 1000}s at "${key}"`);
+    if (h) { const ids = h.roster.map((r) => r.id), names = h.roster.filter((r) => !r.bot).map((r) => r.name); if (new Set(ids).size !== ids.length || new Set(names).size !== names.length) fail('someone is in the game twice: ' + names); if (h.roster.length > 8) fail('too many tanks'); }
+  };
+  watch();
+  const t0 = W.now; while (!over && !stop && W.now - t0 < 2.5 * 3600e3 && W.errors.length < 1) await W.run(1000);
+  if (!over && !stop && !W.errors.length) fail('the evening never ended');
+
+  // Peace returns. Every phone must now show the same ending.
+  calm = true; W.serverUp = true;
+  if (over && !W.errors.length) {
+    for (const q of people) if (q.phone.frozen) q.phone.wake();
+    await W.run(130e3);
+    const h = host.phone.ses.host, cup = h.cup, want = JSON.stringify(cup.table.map((e) => [e.id, e.pts]));
+    if (cup.played !== 3 || !cup.done) fail('cup did not finish: ' + cup.played);
+    if (matches < 3) fail('not enough matches');
+    for (const q of people) {
+      const p = q.phone; if (!p.win || !p.ses) { fail(`${q.name} is not in the game at the end (${p.win ? p.doc.querySelectorAll('.screen').filter((e) => !e.hidden).map((e) => e.id) : 'closed'})`); continue; }
+      const c = p.ses.last && p.ses.last.cup; if (!c || JSON.stringify(c.table.map((e) => [e.id, e.pts])) !== want) fail(`${q.name} has another cup table`);
+      if (h.S && p.game.S && !p.game.film && JSON.stringify(p.game.S.players.map((x) => [x.id, x.score])) !== JSON.stringify(h.S.players.map((x) => [x.id, x.score]))) fail(`${q.name} has other scores`);
+      if (h.S && p.$('results').hidden) fail(`${q.name} does not see the results`);
+    }
+    const humans = people.filter((q) => !(q.host && tv)).length; if (cup.table.length !== humans) fail(`${cup.table.length} people in the cup, expected ${humans}`);
+  }
+  stop = true;
+  return { seed, mood, count, tv, matches, minutes: Math.round((W.now - t0) / 6e4), faults: stats.faults, taps: stats.taps, notices: people.reduce((a, q) => a + (q.notices || 0), 0), bad: W.errors[0] || trouble, log: W.log, W, people };
+}
+
+if (process.argv[1] && process.argv[1].endsWith('chaos.mjs')) {
+  const [from = 1, n = 10, mood = 'rough'] = process.argv.slice(2), all = {}; let bad = 0, taps = 0, faults = 0, mins = 0; const t = performance.now();
+  for (let s = +from; s < +from + +n; s++) {
+    let r; try { r = await evening(s, mood); } catch (e) { r = { bad: 'lab broke: ' + e.stack.split('\n').slice(0, 3).join(' | '), log: [] }; }
+    if (r.bad) { bad++; console.log(`BAD seed ${s} ${mood}: ${r.bad}\n   ${JSON.stringify({ count: r.count, tv: r.tv, matches: r.matches })}\n   ${r.log.slice(-(process.env.LOG || 6)).join('\n   ')}`); }
+    for (const k in r.faults || {}) { all[k] = (all[k] || 0) + r.faults[k]; faults += r.faults[k]; } taps += r.taps || 0; mins += r.minutes || 0;
+  }
+  console.log(`${bad ? 'FAILED' : 'ok'} ${n - bad}/${n} ${mood} evenings (${(mins / 60).toFixed(1)} h of play, ${taps} taps, ${faults} mishaps ${JSON.stringify(all)}) in ${((performance.now() - t) / 1000).toFixed(0)}s`);
+  process.exitCode = bad ? 1 : 0;
+}

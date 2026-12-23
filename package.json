@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8080",
-    "test": "node --test tests/sim.test.mjs"
+    "test": "node --test tests/sim.test.mjs",
+    "test:fuzz": "node tests/fuzz.mjs 1 400",
+    "test:evening": "node --experimental-vm-modules --no-warnings tests/chaos.mjs"
   }
 }

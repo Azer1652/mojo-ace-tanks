@@ -640,6 +640,8 @@ export class View {
     (this.bubbles || (this.bubbles = [])).push({ el, i, ghost, x: at.x, y: at.y, z: at.z, t: 0, life: 2.3 + text.length * 0.03 });
   }
   /** Removes what tank i, or everyone, is saying. */
+  /** Has the phone taken the graphics chip away? */
+  lost() { return this.r.getContext().isContextLost(); }
   hush(i) { this.bubbles = (this.bubbles || []).filter((b) => { if (i !== undefined && b.i !== i) return true; b.el.remove(); return false; }); }
   placeBubbles(dt) {
     this.bubbles = (this.bubbles || []).filter((b) => {

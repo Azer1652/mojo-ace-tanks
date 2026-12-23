@@ -11,20 +11,25 @@ import { newCup, award } from './cup.js';
 
 const BOT_NAMES = ['Tinsel', 'Nutmeg', 'Jingle', 'Pudding', 'Rudolf', 'Frosty', 'Sprout', 'Marzipan'];
 const GRACE = 2500;
+const AWAY = 12000; // how long everyone waits for a phone that just dropped out
 export const DEFAULTS = { mode: 'party', turns: false, rounds: 8, secs: 30, map: 'random', teams: false, crackers: true, cup: 0 };
+
+/** Extras such as elves, the replay and the cup may fail. The match goes on without them. */
+function steady(fn, plan) { try { return fn(); } catch (e) { console.error(e); return plan && plan(); } }
 
 export class Host {
   /** deliver(msg) hands a message to this device's own screen; net may be null.
       cup: one to carry on with. keepCup(cup) stores it. demo: nobody is watching closely. */
-  constructor({ net, room, deliver, settings, saved, cup, keepCup, demo }) {
-    this.net = net; this.room = room || ''; this.deliver = deliver;
+  constructor({ net, room, token, deliver, settings, saved, cup, keepCup, demo }) {
+    this.net = net; this.room = room || ''; this.token = token || ''; this.deliver = deliver;
     this.set = { ...DEFAULTS, ...settings };
     this.roster = []; this.links = new Map(); // link -> player id
     this.phase = 'lobby'; this.S = null; this.done = new Map(); this.live = new Map(); this.joins = []; this.haunts = new Map(); // ghost id -> mischief waiting for its moment
+    this.past = new Map(); // id -> team and boost of someone who left the lobby; they may be back in a moment
     this.cup = cup || null; this.keepCup = keepCup || (() => {}); this.judge = demo ? null : new Judge();
     if (cup && !saved) this.set.cup = cup.paused ? 0 : cup.of;
     if (saved) {
-      this.set = saved.set; this.roster = saved.roster.map((r) => ({ ...r, on: !!(r.bot || r.local) }));
+      this.set = saved.set; this.roster = saved.roster.map((r) => ({ ...r, on: !!(r.bot || r.local), left: Date.now() + 8000 })); // finding the way back takes a while
       if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = 'resolve'; this.until = Date.now() + 6000; this.judge = new Judge(saved.best); }
     }
     this.timer = setInterval(() => this.tick(), 200);
@@ -45,6 +50,8 @@ export class Host {
       id: p.id, name: String(p.name || 'Player').slice(0, 14), color: color | 0, hat: p.hat | 0, assist: !!p.assist,
       team: count[1] < count[0] ? 1 : 0, bot: p.bot || null, boost: 0, local: !!p.local, on: true,
     };
+    const was = !p.bot && this.past.get(p.id);
+    if (was) Object.assign(r, was);
     this.roster.push(r);
     return r;
   }
@@ -109,9 +116,12 @@ export class Host {
     this.links.delete(link);
     const r = this.roster.find((q) => q.id === id);
     if (!r) return;
-    if (this.phase === 'lobby') this.roster = this.roster.filter((q) => q !== r); else r.on = false;
+    r.on = false; r.left = Date.now();
+    if (this.phase === 'lobby') this.drop();
     this.lobby();
   }
+  /** Takes everyone who is away off the list, but remembers how they were set up. */
+  drop() { for (const r of this.roster) if (!r.on) this.past.set(r.id, { team: r.team, boost: r.boost }); this.roster = this.roster.filter((r) => r.on); }
   /** A message from a player, whether over the network or on this device. */
   fromPlayer(id, m, link) {
     if (m.t === 'emote') return this.send({ t: 'emote', id, k: m.k | 0 });
@@ -161,7 +171,7 @@ export class Host {
     this.trips = [];
     this.stageAt = Date.now(); this.deadline = this.stageAt + this.secs() * 1000;
     const bots = [];
-    if (this.phase === 'move') for (const id of sim.activeIds(this.S)) if (this.roster.some((r) => r.id === id && r.bot)) { const m = botMove(this.S, id); this.done.set(id, m); bots.push(m); }
+    if (this.phase === 'move') for (const id of sim.activeIds(this.S)) if (this.roster.some((r) => r.id === id && r.bot)) { const m = steady(() => botMove(this.S, id), () => null); if (m) { this.done.set(id, m); bots.push(m); } }
     this.send(this.stageMsg());
     for (const b of bots) {
       const p = this.S.players.find((q) => q.id === b.id), dx = b.x - p.x, dz = b.z - p.z, len = Math.hypot(dx, dz) || 1;
@@ -189,7 +199,7 @@ export class Host {
     for (const id of ids) {
       const r = seat(id);
       let m = this.done.get(id);
-      if (!m && r) m = r.on && !r.bot ? sim.cleanMove(S, this.live.get(id), id) : botMove(S, id);
+      if (!m && r) m = r.on && !r.bot ? sim.cleanMove(S, this.live.get(id), id) : steady(() => botMove(S, id), () => null);
       if (m) moves.push(m);
     }
     const n = S.n, haunts = this.mischief();
@@ -205,14 +215,14 @@ export class Host {
     for (const p of S.players) {
       if (!sim.isGhost(S, p)) { this.haunts.delete(p.id); continue; }
       if (p.haunted === S.round) continue; // once a round; keep it for the next one
-      const r = this.roster.find((q) => q.id === p.id), c = sim.cleanHaunt(S, this.haunts.get(p.id) || (r && r.bot ? botHaunt(S, p.id) : null), p.id);
+      const r = this.roster.find((q) => q.id === p.id), c = sim.cleanHaunt(S, this.haunts.get(p.id) || (r && r.bot ? steady(() => botHaunt(S, p.id), () => null) : null), p.id);
       this.haunts.delete(p.id);
       if (c) out.push(c);
     }
     return out;
   }
   tick() {
-    const now = Date.now();
+    const now = Date.now(), gap = now - (this.ticked || now); this.ticked = now;
     if (this.phase === 'resolve' && now >= this.until) {
       if (this.S.over) { this.phase = 'over'; this.save(); } else this.beginStage();
       return;
@@ -220,8 +230,11 @@ export class Host {
     if (this.phase === 'haunt' && now >= this.until) return this.beginStage();
     if (!this.staged()) return;
     if (this.phase === 'move') this.botGrabs();
-    const ids = sim.activeIds(this.S), seat = (id) => this.roster.find((r) => r.id === id);
-    const waiting = ids.filter((id) => { const r = seat(id); return r && r.on && !r.bot && !this.done.has(id); });
+    const ids = sim.activeIds(this.S), seat = (id) => this.roster.find((r) => r.id === id), people = this.roster.filter((r) => !r.bot);
+    // This device was asleep, or everybody lost the connection at once: the clock waits too.
+    if (gap > 3000) this.deadline += gap;
+    if (people.length && !people.some((r) => r.on)) { this.deadline = Math.max(this.deadline, now + this.secs() * 500); return; }
+    const waiting = ids.filter((id) => { const r = seat(id); return r && !r.bot && !this.done.has(id) && (r.on || now - (r.left || 0) < AWAY); });
     if (waiting.length && !(this.set.secs && now > this.deadline + GRACE)) return;
     if (now - this.stageAt < 1200) return; // time to see the bots drive or take aim
     if (this.phase === 'move') this.park(ids, seat); else this.fire(ids, seat);
@@ -234,37 +247,38 @@ export class Host {
       // Ran out of time on a slow phone: use the last aim it reported.
       if (!c && r && r.on && !r.bot) c = sim.cleanCommand(S, this.live.get(id), id);
       // Bots, and players who dropped out, are driven by the computer.
-      else if (!c && r) c = botCommand(S, id, r.bot || 'normal');
+      else if (!c && r) c = steady(() => botCommand(S, id, r.bot || 'normal'), () => sim.cleanCommand(S, { w: 'snowball', yaw: 0, pitch: 45, power: 40 }, id));
       if (c) cmds.push(c);
     }
     const joins = this.joins; this.joins = [];
-    const n = S.n, J = this.judge;
-    if (J) J.start(S, cmds);
-    const ticks = sim.runRound(S, cmds, joins, J && (() => J.hear(S)));
-    if (J) J.close();
+    const n = S.n, J = this.judge, note = (fn) => steady(fn, () => { this.judge.best = null; }); // no replay is better than no match
+    if (J) note(() => J.start(S, cmds));
+    const ticks = sim.runRound(S, cmds, joins, J && (() => note(() => J.hear(S))));
+    if (J) note(() => J.close());
     this.phase = 'resolve';
     this.until = Date.now() + (ticks / 60) * 1000 + 1700 + (S.cracker === S.n && !S.over ? CRACKER.wait + CRACKER.end : 0);
     this.send({ t: 'round', n, cmds, joins, hash: sim.hashState(S) });
     this.save();
     if (!S.over || !J) return;
     // The result is known here before anyone has seen it. Screens wait for the end of the round.
-    if (this.set.cup) { this.cup = award(this.cup || newCup(this.set.cup), S, J.best); this.keepCup(this.cup); }
+    if (this.set.cup) steady(() => { this.cup = award(this.cup || newCup(this.set.cup), S, J.best); this.keepCup(this.cup); });
     this.send(this.shotMsg()); this.lobby();
   }
   /** Everyone here has seen enough of the cracker. Only used when one device plays alone. */
   skip() { if (this.phase === 'resolve' && this.S.cracker === this.S.n) this.until = Math.min(this.until, Date.now() + 250); }
   toLobby() {
     this.phase = 'lobby'; this.S = null;
-    this.roster = this.roster.filter((r) => r.on);
+    this.drop();
     this.lobby();
   }
   save() {
     if (!this.net) return;
     try {
-      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null, best: this.judge && this.S && !this.S.over ? this.judge.best : null }));
+      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, token: this.token, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null, best: this.judge && this.S && !this.S.over ? this.judge.best : null }));
     } catch { /* storage full or blocked: only costs reload recovery */ }
   }
-  close() { clearInterval(this.timer); if (this.net) this.net.close(); localStorage.removeItem('mat-host'); }
+  /** The saved match stays: leaving by accident must not end everyone's game. */
+  close() { clearInterval(this.timer); if (this.net) this.net.close(); }
 }
 
 /** A game this device was hosting before a reload, if recent. */

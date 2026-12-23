@@ -28,7 +28,7 @@ class Film {
     if (g.film !== this) return;
     g.film = null; $('film').hidden = true; document.body.classList.remove('film');
     Object.assign(V, { frac: 0, calm: 0, rate: 1, hideTags: false }); V.hush();
-    if (this.podium) V.world.remove(this.podium);
+    if (this.podium) { V.world.remove(this.podium); this.podium.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     g.S = this.back; g.ear = new Talk(); if (this.crown && !leaving) V.leaders = this.crown;
     if (!leaving) { V.load(g.S, g.seats); V.settle(); g.chips(); g.wind(); g.status(); g.measure(); }
   }

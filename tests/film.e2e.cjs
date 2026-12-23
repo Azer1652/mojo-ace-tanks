@@ -6,7 +6,7 @@ const part = process.argv[2] || 'replay', [w, h] = (process.argv[3] || '360,740'
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (/resync|no replay/.test(m.text())) errs.push(m.text()); });
+  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); p.on('console', (m) => { if (/resync|no replay/.test(m.text())) errs.push(m.text()); });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
   const film = (f, ms = 40000) => p.waitForFunction(f, null, { timeout: ms, polling: 50 });
   const at = (s) => film(`(() => { const g = window.__game.game; return g.phase === 'aim' && g.stage === '${s}' && performance.now() > g.readyAt; })()`);

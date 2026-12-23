@@ -27,16 +27,23 @@ class Link {
 }
 
 export class HostNet {
-  /** on: { open(), msg(m, link), leave(link), fail(text) } */
-  constructor(room, on) {
-    this.on = on; this.links = new Set(); this.closed = false; this.tries = 0; this.room = room;
+  /** on: { open(), msg(m, link), leave(link), fail(text) }. token: this room's secret, the same after a reload.
+      patient: never give up, because there is a match to go back to. */
+  constructor(room, on, token, patient) {
+    this.on = on; this.token = token; this.patient = patient; this.links = new Set(); this.closed = false; this.tries = 0; this.room = room;
     this.start();
   }
   start() {
     if (this.closed) return;
-    const peer = (this.peer = new window.Peer(PREFIX + this.room, peerOptions()));
+    const peer = (this.peer = new window.Peer(PREFIX + this.room, peerOptions(this.token)));
     let opened = false;
     peer.on('open', () => { opened = true; this.tries = 0; this.on.open(); });
+    // Taking our room back from a page that died, the server lets us in but does not say so.
+    let quiet = 0; const knock = setInterval(() => {
+      if (opened || peer.destroyed || this.closed) return clearInterval(knock);
+      const s = peer.socket && peer.socket._socket;
+      if (!s || s.readyState !== 1) quiet = 0; else if (++quiet > 3) peer._handleMessage({ type: 'OPEN' });
+    }, 400);
     peer.on('connection', (conn) => {
       conn.on('open', () => {
         const link = new Link(conn, this.on.msg, (l) => { this.links.delete(l); this.on.leave(l); });
@@ -48,9 +55,9 @@ export class HostNet {
     peer.on('error', (e) => {
       if (this.closed || opened) return;
       // After a page reload the old code can stay reserved for a few seconds.
-      if (++this.tries > (e.type === 'unavailable-id' ? 8 : 3)) return this.on.fail(e.type === 'unavailable-id' ? 'That room code is still in use. Try hosting a new game.' : 'Could not reach the matchmaking server. Check your internet connection.');
+      if (++this.tries > (e.type === 'unavailable-id' ? 8 : 3) && !this.patient) return this.on.fail(e.type === 'unavailable-id' ? 'That room code is still in use. Try hosting a new game.' : 'Could not reach the matchmaking server. Check your internet connection.');
       peer.destroy();
-      setTimeout(() => this.start(), 2500);
+      setTimeout(() => this.start(), this.tries > 8 ? 5000 : 2500);
     });
   }
   broadcast(m, except) { for (const l of this.links) if (l !== except) l.send(m); }
@@ -75,8 +82,9 @@ export class ClientNet {
       conn.on('open', () => {
         clearTimeout(this.timer);
         if (this.closed || this.peer !== peer) return;
-        this.fails = 0; this.ever = true;
-        this.link = new Link(conn, this.on.msg, () => { if (this.peer === peer && !this.closed) { this.on.lost(); this.retry(800); } });
+        // A connection only counts once the host has answered on it.
+        let heard = false; this.timer = setTimeout(() => { if (!heard && this.peer === peer) this.failed('timeout'); }, 7000);
+        this.link = new Link(conn, (m) => { heard = this.ever = true; this.fails = 0; this.on.msg(m); }, () => { if (this.peer === peer && !this.closed) { this.on.lost(); this.retry(800); } });
         this.on.open();
       });
     });
@@ -85,7 +93,7 @@ export class ClientNet {
   failed(type) {
     if (this.closed) return;
     clearTimeout(this.timer);
-    if (!this.ever && ++this.fails >= 2) {
+    if (!this.ever && ++this.fails >= 3) {
       this.close();
       return this.on.fail(type === 'peer-unavailable'
         ? `No game found with code ${this.room}. Check the code, and that the host still has the game open.`
