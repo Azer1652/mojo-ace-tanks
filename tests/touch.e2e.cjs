@@ -21,7 +21,9 @@ const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = pr
   const [jx, jy] = await box('#joy'); await T('touchStart', [[jx, jy]]); await T('touchMove', [[jx, jy - 45]]);
   await p.waitForFunction(() => !window.__game.game.S.crates.length, null, { timeout: 8000 });
   const during = await get(); assert.equal(during.hand, start.hand + 2, 'two weapons, while still driving'); await snap('gift');
-  await p.waitForTimeout(700); await T('touchEnd', []);
+  // Wait for the distance, not the clock: a slow machine draws, and so drives, slower.
+  await p.waitForFunction(([x, z]) => { const c = window.__game.game.cur; return Math.hypot(c.x - x, c.z - z) > 7.8; }, [start.x, start.z], { timeout: 8000 }).catch(async () => { throw new Error('stuck after the gift: ' + JSON.stringify(await p.evaluate(([x, z]) => { const g = window.__game.game, c = g.cur; return { went: Math.hypot(c.x - x, c.z - z), fuel: c.fuel, r: Math.hypot(c.x, c.z), near: Math.min(...g.S.players.filter((q, i) => i !== c.i).map((q) => { const o = g.pose(q); return Math.hypot(o.x - c.x, o.z - c.z); })) }; }, [start.x, start.z]))); });
+  await T('touchEnd', []);
   const past = await get(); assert.ok(Math.hypot(past.x - start.x, past.z - start.z) > 7.6, 'drove on past the gift');
   await p.locator('#fire').tap(); await at('aim'); assert.equal((await get()).hand, start.hand + 2);
   console.log('ok gift grabbed in passing');
