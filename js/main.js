@@ -228,7 +228,12 @@ $('m-help').onchange = (e) => { me.assist = e.target.checked; keep(); game.helpe
 $('m-full').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); $('menu').hidden = true; };
 $('m-full').hidden = !document.documentElement.requestFullscreen;
 $('m-leave').onclick = () => { $('menu').hidden = true; home(); };
-$('b-how').onclick = () => { $('how').hidden = false; }; $('how-ok').onclick = () => { $('how').hidden = true; }; $('m-how').onclick = () => { $('menu').hidden = true; $('how').hidden = false; };
+$('b-how').onclick = () => { $('how').hidden = false; }; $('how-ok').onclick = () => { $('how').hidden = true; };
+$('how-guide').onclick = () => { // straight away if someone is aiming, otherwise the next time they do
+  const c = game.cur && !game.demo && game.S.players[game.cur.i]; game.guide.reset(c && c.name);
+  if (c && game.phase === 'aim' && game.stage === 'aim') game.guide.start(c.name); else notice('The guide will show the next time you aim.');
+  $('how').hidden = true;
+}; $('m-how').onclick = () => { $('menu').hidden = true; $('how').hidden = false; };
 window.addEventListener('beforeunload', (e) => { if (ses && ses.host && ses.net && !game.demo) e.preventDefault(); });
 
 // ---------- go ----------

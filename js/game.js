@@ -4,6 +4,7 @@ import { WEAPONS } from './weapons.js';
 import { COLORS, css } from './models.js';
 import { sfx, buzz } from './audio.js';
 import { drawSlice, pullLength, relative } from './slice.js';
+import { Guide } from './guide.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -17,7 +18,7 @@ export class Game {
   /** send(id, msg) reaches the host. on: { over(S), sync() } */
   constructor(view, send, on) {
     Object.assign(this, { view, send, on, S: null, phase: 'none', seats: new Set(), helper: new Set(), live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 } });
-    try { this.tips = JSON.parse(localStorage.getItem('mat-tips')) || {}; } catch { this.tips = {}; }
+    this.guide = new Guide(() => { sfx.lock(); buzz(25); }, () => this.measure());
     this.bindControls();
   }
 
@@ -121,18 +122,16 @@ export class Game {
     this.send(c.id, { t: 'done', n, stage: this.stage, c: move ? sim.makeMove(c.id, c) : sim.makeCommand(c.id, c) });
   }
   /** How far down the bars at the top reach, so names can stay clear of them. */
-  measure() { this.view.hudBottom = Math.max(0, ...['chips', 'stage'].map((k) => ($(k).offsetParent ? $(k).getBoundingClientRect().bottom : 0))); }
+  measure() { this.view.hudBottom = Math.max(0, ...['chips', 'stage', 'g-card'].map((k) => ($(k).offsetParent ? $(k).getBoundingClientRect().bottom : 0))); }
   clearAim() { const v = this.view; v.setAim(null); v.setGhost(null); v.setRange(0, 0, 0); v.setBearing(null); v.from = null; v.lined = -1; }
   /** Turns the camera without touching the aim. */
   look(dyaw, dtilt) {
     const e = this.eye; e.yaw += dyaw; e.tilt = clamp(e.tilt + dtilt, 6, 86);
     if (this.stage === 'move' && this.cur) this.cur.yaw = (this.cur.yaw + dyaw + 720) % 360; else if (this.cur) e.off = wrap(e.yaw - this.cur.yaw);
-    e.free = true; this.dirty = true; this.eyeButton(); this.tip('look');
+    e.free = true; this.dirty = true; this.eyeButton();
   }
   recentre() { Object.assign(this.eye, EYE, { free: false }); this.eye.yaw = this.cur ? this.cur.yaw + (this.stage === 'aim' ? EYE.off : 0) : 0; this.view.zoom = 1; this.eyeButton(); }
   eyeButton() { $('b-eye').hidden = !(this.phase === 'aim' && !this.wide && (this.eye.free || this.view.zoom !== 1)); }
-  /** Remembers that a control has been found, so its hint can go. */
-  tip(k) { if (this.tips[k]) return; this.tips[k] = 1; try { localStorage.setItem('mat-tips', JSON.stringify(this.tips)); } catch { /* fine */ } $('hint').hidden = true; }
   /** While aiming, the camera holds still and the shot swings across the view.
       It only follows once the aim would leave the screen. */
   trail() {
@@ -200,7 +199,8 @@ export class Game {
     if (lined !== this.linedUp) { this.linedUp = lined; if (lined >= 0) { buzz(12); sfx.tick(); } }
     v.lined = lined;
     const before = this.pad.span;
-    drawSlice($('slice'), { S, cur: c, path, ghost: (this.mem[c.id] || {}).ghost, tanks, view: this.pad, me: me.color, hint: !this.tips.pull });
+    drawSlice($('slice'), { S, cur: c, path, ghost: (this.mem[c.id] || {}).ghost, tanks, view: this.pad, me: me.color });
+    this.guide.place(this.pad.tip);
     if (Math.abs(this.pad.span - before) > 0.05) this.dirty = true; // still easing to a new scale
   }
 
@@ -275,8 +275,8 @@ export class Game {
     if (this.phase === 'aim' || this.phase === 'wait') this.S.players.forEach((p, i) => { if (this.live[p.id]) poses[i] = this.pose(p); });
     if (this.cur) poses[this.cur.i] = { ...this.cur, mine: true };
     const tall = this.view.w < this.view.h, aiming = this.phase === 'aim' && this.stage === 'aim';
-    this.view.lift = this.view.h * (this.phase !== 'aim' ? 0 : !this.wide ? 0.2 : aiming ? (tall ? 0.13 : 0.1) : 0.04);
-    this.view.shrink = this.wide && aiming && !tall ? 1.4 : 1; // the whole globe has to fit above the controls
+    this.view.lift = this.view.h * (this.phase !== 'aim' ? 0 : !this.wide ? 0.2 : aiming ? (tall ? 0.13 : 0.14) : 0.04);
+    this.view.shrink = this.wide && aiming && !tall ? 1.65 : 1; // the whole globe has to fit above the controls
     this.view.side = this.demo && this.view.w > this.view.h ? this.view.w * 0.2 : 0; // globe beside the menu
     this.view.update(dt, poses, this.phase === 'resolve');
     this.compass();
@@ -302,7 +302,7 @@ export class Game {
   }
 
   // ---------- HUD ----------
-  show(what) { $('controls').hidden = what !== 'aim'; $('hint').hidden = !(what === 'aim' && this.stage === 'aim' && !this.tips.look && !this.demo); if (what !== 'aim') $('b-eye').hidden = true; this.measure(); document.body.dataset.stage = this.stage || 'move'; $('emotes').hidden = true; document.body.classList.toggle('aiming', what === 'aim'); if (what !== 'aim') this.view.hideTags = false; }
+  show(what) { $('controls').hidden = what !== 'aim'; if (what !== 'aim') $('b-eye').hidden = true; this.measure(); document.body.dataset.stage = this.stage || 'move'; $('emotes').hidden = true; document.body.classList.toggle('aiming', what === 'aim'); if (what !== 'aim') this.view.hideTags = false; if (what === 'aim' && this.stage === 'aim' && !this.demo) this.guide.start(this.S.players[this.cur.i].name); else this.guide.stop(); }
   chips() {
     const S = this.S, box = $('chips'), last = sim.knockout(S), firing = this.phase === 'resolve' ? S.shooter : S.cfg.turns && !S.over ? S.turn : -1;
     box.replaceChildren(...S.players.map((p, i) => {
@@ -382,15 +382,16 @@ export class Game {
     let two = null, camera = false, undo = null; // two: last two-finger pose; camera: this gesture moves the camera only
     const pose = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI }; };
     const down = (e) => {
-      cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); $('emotes').hidden = true;
+      cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); $('emotes').hidden = true; this.guide.busy(true);
       if (pts.size === 1) { camera = e.button === 2 || e.shiftKey; undo = this.cur && { yaw: this.cur.yaw, pitch: this.cur.pitch, eye: this.eye.yaw, t: performance.now() }; }
       if (pts.size === 2) {
-        two = pose(); camera = true;
+        two = pose(); camera = true; this.guide.forget('aim');
         // The first finger may have nudged the aim before the second landed.
         if (undo && this.cur && performance.now() - undo.t < 350) { this.cur.yaw = undo.yaw; this.cur.pitch = undo.pitch; this.eye.yaw = undo.eye; this.dirty = true; }
       }
     };
     const turn = (dyaw, dtilt) => {
+      if (two || camera) this.guide.did('look', Math.abs(dyaw) + Math.abs(dtilt));
       if (this.phase === 'aim' && !this.wide) this.look(dyaw, dtilt);
       else { this.touched = true; this.view.orbit.yaw -= dyaw; this.view.orbit.pitch = clamp(this.view.orbit.pitch + dtilt, 8, 88); }
     };
@@ -400,14 +401,14 @@ export class Game {
       p.x = e.clientX; p.y = e.clientY; p.t = now;
       if (this.demo) return;
       if (pts.size === 2 && two) { // slide to orbit and tilt, twist to turn, pinch to zoom
-        const q = pose(); turn((q.x - two.x) * 0.4 - wrap(q.a - two.a) * 0.8, (q.y - two.y) * 0.3); this.zoomBy(two.d / q.d); two = q; return;
+        const q = pose(); turn((q.x - two.x) * 0.4 - wrap(q.a - two.a) * 0.8, (q.y - two.y) * 0.3); this.zoomBy(two.d / q.d); this.guide.did('look', Math.abs(1 - two.d / q.d) * 100); two = q; return;
       }
       if (camera) { if (pts.size === 1 && !two) turn(dx * 0.35, dy * 0.25); return; } // right-drag; or one finger left over from two
-      if (this.phase === 'aim' && this.stage === 'aim') { const g = 0.07 + Math.min(0.2, v * 0.16); this.aimBy(dx * g, -dy * g * 0.8); } // slow drags are precise
+      if (this.phase === 'aim' && this.stage === 'aim') { const g = 0.07 + Math.min(0.2, v * 0.16); this.aimBy(dx * g, -dy * g * 0.8); this.guide.did('aim', Math.hypot(dx, dy)); } // slow drags are precise
       else if (this.phase === 'aim' && !this.wide) this.aimBy(dx * 0.25, 0);
       else turn(dx * 0.35, dy * 0.25);
     };
-    const up = (e) => { pts.delete(e.pointerId); if (!pts.size) { two = null; camera = false; } };
+    const up = (e) => { pts.delete(e.pointerId); if (!pts.size) { two = null; camera = false; this.guide.busy(false); } };
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.08 : 0.93); }, { passive: false });
 
@@ -424,16 +425,16 @@ export class Game {
     // Side view: drag anywhere on it to pull the arrow. Movement is relative, so
     // a thumb never hides what it is adjusting, and slow drags are finer.
     const pad = $('slice'); let grab = null;
-    pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); grab = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); grab = { x: e.clientX, y: e.clientY, t: performance.now() }; this.guide.busy(true); });
     pad.addEventListener('pointermove', (e) => {
       const c = this.cur; if (!grab || !c) return;
       const now = performance.now(), dx = e.clientX - grab.x, dy = e.clientY - grab.y, g = clamp(0.3 + (Math.hypot(dx, dy) / Math.max(1, now - grab.t)) * 1.6, 0.3, 1), R = pullLength(pad.clientHeight), a = (c.pitch * Math.PI) / 180, r = (c.power / 100) * R;
       grab = { x: e.clientX, y: e.clientY, t: now };
       const x = Math.cos(a) * r + dx * g, y = Math.sin(a) * r - dy * g;
       c.pitch = clamp((Math.atan2(Math.max(y, 0), Math.max(x, 0.01)) * 180) / Math.PI, 5, 88); c.power = clamp((Math.hypot(Math.max(x, 0), Math.max(y, 0)) / R) * 100, 5, 100);
-      this.dirty = true; this.tip('pull');
+      this.dirty = true; this.guide.did('pull', Math.hypot(dx, dy));
     });
-    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(k, () => { grab = null; });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(k, () => { grab = null; this.guide.busy(false); });
 
     for (const b of document.querySelectorAll('[data-nudge]')) {
       const [a, s] = b.dataset.nudge.split(','), n = +s; let t = 0, k = 0;
@@ -443,12 +444,12 @@ export class Game {
     }
     $('fire').addEventListener('click', () => this.fire());
     $('b-eye').addEventListener('click', () => this.recentre());
-    $('b-view').addEventListener('click', () => { this.wide = !this.wide; this.touched = true; if (this.wide) { this.view.orbit.yaw = 180 - (this.cur ? this.cur.yaw : this.view.heading()); this.view.orbit.pitch = this.cur && this.stage === 'aim' ? 60 : 30; } this.eyeButton(); $('b-view').classList.toggle('on', this.wide); });
+    $('b-view').addEventListener('click', () => { this.wide = !this.wide; this.touched = true; if (this.wide) { this.view.orbit.yaw = 180 - (this.cur ? this.cur.yaw : this.view.heading()); this.view.orbit.pitch = this.cur && this.stage === 'aim' ? 60 : 30; } this.eyeButton(); $('b-view').classList.toggle('on', this.wide); this.guide.away(this.wide); });
     $('emotes').replaceChildren(...EMOTES.map((e, k) => { const b = el('button', '', e); b.type = 'button'; b.onclick = () => { $('emotes').hidden = true; const id = this.cur ? this.cur.id : [...this.seats][0]; if (id) this.send(id, { t: 'emote', k }); }; return b; }));
     $('b-emote').addEventListener('click', () => { $('emotes').hidden = !$('emotes').hidden; });
 
     const typing = (e) => /INPUT|SELECT/.test(e.target.tagName);
-    window.addEventListener('resize', () => { this.measure(); this.dirty = true; });
+    window.addEventListener('resize', () => { this.measure(); this.guide.place(); this.dirty = true; });
     window.addEventListener('keydown', (e) => { if (typing(e) || this.demo) return; this.keys.add(e.code); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); this.fire(); } if (e.code === 'KeyV' && !e.repeat) $('b-view').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => this.keys.clear());
   }

@@ -19,7 +19,7 @@ function toGlass(c) {
   return -b + Math.sqrt(Math.max(1, b * b - (c.x * c.x + c.z * c.z) + (DOME_R - 1) ** 2));
 }
 
-/** o: { S, cur, path, ghost, tanks: [{x,z,color,name,me}], view: {span}, hint } */
+/** o: { S, cur, path, ghost, tanks: [{x,z,color,name,me}], view: {span} }; sets view.tip to the end of the arrow */
 export function drawSlice(cv, o) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return;
@@ -85,5 +85,5 @@ export function drawSlice(cv, o) {
   }
  
   g.fillStyle = '#fff4e0'; g.strokeStyle = hue; g.lineWidth = 4; g.beginPath(); g.arc(ex, ey, 8, 0, 7); g.fill(); g.stroke();
-  if (o.hint) { g.font = '800 12px Nunito, sans-serif'; g.textAlign = 'right'; g.lineWidth = 3; g.strokeStyle = 'rgba(30,14,20,.85)'; g.fillStyle = '#fff4e0'; g.strokeText('Pull the arrow', w - 9, 17); g.fillText('Pull the arrow', w - 9, 17); }
+  o.view.tip = [ex, ey];
 }
