@@ -22,15 +22,15 @@ export class Drive extends Play {
     if (m.t === 'start' || m.t === 'snap') return this.begin(m);
     const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) this.view.say(i, EMOTES[m.k] || ''); return; }
     if (m.n !== S.id) return;
-    if (m.t === 'cars') for (const [i, ...p] of m.l) this.news(i, p);
-    else if (m.t === 'go') { this.t0 = performance.now() - m.clock; S.wait = false; $('pass').hidden = true; }
+    if (m.t === 'cars') { this.heard(m.at); for (const [i, ...p] of m.l) this.news(i, p); }
+    else if (m.t === 'go') { if (S.wait) this.t0 = this.best = performance.now() - m.clock; else this.heard(m.clock); S.wait = false; $('pass').hidden = true; }
     else if (m.t === 'home') this.arrived(m); else if (m.t === 'last') S.close = performance.now() + m.left;
     else if (m.t === 'over') { S.over = m; S.close = 0; if (S.wait) $('pass').hidden = true; this.on.over(); }
   }
   begin(m) {
     const same = this.S && this.S.id === m.race.id && this.S.heat === m.heat && m.t === 'snap', old = this.S;
     const S = (this.S = { ...m.race, heat: m.heat, turn: m.turn, wait: m.wait, done: m.done.slice(), close: m.left === null ? 0 : performance.now() + m.left, over: null });
-    const t = (this.t = getTrack(S.track)); this.t0 = performance.now() - m.clock;
+    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock;
     S.me = S.players.findIndex((p) => (S.turn ? p.id === S.turn : true) && this.seats.has(p.id));
     this.cars = S.players.map((p, i) => { const c = newCar(t, i), l = m.cars[i]; if (l) unpack(c, l, t); return { c, on: !!l, news: l, off: { x: 0, z: 0, h: 0 }, steer: 0, bits: 0 }; });
     if (!same) this.view.build(S); else this.view.snap = true;
@@ -44,6 +44,10 @@ export class Drive extends Play {
     if (now < -3600 && !S.wait && !this.demo) this.banner(t.name, [`${S.laps} laps`, this.note].filter(Boolean).join('. '));
   }
   clock() { return this.S.wait ? -6000 : performance.now() - this.t0; }
+  /** The host says what time it is in the race. Whatever arrives has been on its way for a while, so the quickest message ever is the best one. */
+  heard(at) { if (!this.S.wait) this.best = Math.min(this.best, performance.now() - at); }
+  /** A clock that turns out to be slow is put right at once before the start, and too gently to notice after it. */
+  sync() { const p = performance.now(), gone = Math.min(1000, p - (this.synced || p)); this.synced = p; if (this.best < this.t0) this.t0 = this.clock() < 0 ? this.best : Math.max(this.best, this.t0 - gone * 0.06); }
   /** Word from another phone about its car. Rather than jump there, ours slides over. */
   news(i, p) {
     const k = this.cars[i]; if (!k || i === this.S.me) return; k.on = true;
@@ -77,7 +81,7 @@ export class Drive extends Play {
 
   // ---------- every frame ----------
   frame(dt) {
-    const S = this.S; if (!S) return; const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
+    const S = this.S; if (!S) return; this.sync(); const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
     if (this.beeps && now < 0 && Math.ceil(-now / 1000) < this.beeps) { this.beeps = Math.ceil(-now / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); sfx.count(); } }
     if (this.beeps && now >= 0) { this.beeps = 0; if (now < 1500) { this.banner('Go!', ''); sfx.go(); } }
     const inp = own ? this.hands() : null;

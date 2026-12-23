@@ -70,10 +70,12 @@ export class Race extends Room {
     if (first && !S.players[i].bot && !S.heats && this.racing().length) { this.closeAt = Date.now() + LAST; this.send({ t: 'last', n: S.id, left: LAST }); }
     this.save();
   }
-  /** People still on their way. */
-  racing() { return this.cars.map((_, i) => i).filter((i) => !this.S.players[i].bot && !this.cars[i].done && !this.cars[i].out); }
+  /** People still on their way, or elves if there is nobody else. */
+  racing() { const all = this.S.players.every((p) => p.bot); return this.cars.map((_, i) => i).filter((i) => (all || !this.S.players[i].bot) && !this.cars[i].done && !this.cars[i].out); }
 
   tick() {
+    // Until the start, keep telling everyone how long it is. A phone that was slow to get ready can then set its clock right.
+    if (this.phase === 'grid' && this.clock() < -300 && Date.now() - (this.told || 0) > 450) { this.told = Date.now(); this.send({ t: 'go', n: this.S.id, clock: this.clock() }); }
     if (this.phase === 'grid' && this.clock() >= 0) { this.phase = 'race'; for (const k of this.cars) k.heard = Math.max(k.heard, Date.now()); }
     if (this.phase !== 'race') return;
     const now = Date.now(), at = this.clock(), target = Math.floor(at / TICK), S = this.S;
@@ -82,7 +84,7 @@ export class Race extends Room {
     if (target - this.ran > 60 * 60) this.ran = target - 60 * 60;
     while (this.ran < target) this.step(++this.ran * TICK);
     const l = this.cars.map((k, i) => (k.out ? null : k.tape ? play(k.tape, at) : k.here || !k.news ? pack(k.c, this.ran * TICK, bitsOf(k.c, k.done)) : k.news)).map((p, i) => p && [i, ...p]).filter(Boolean);
-    this.cast({ t: 'cars', n: S.id, l }); this.deliver({ t: 'cars', n: S.id, l });
+    const m = { t: 'cars', n: S.id, at: Math.round(at), l }; this.cast(m); this.deliver(m);
     if (S.heats) for (const [i, ...p] of l) if (!this.cars[i].tape) this.film(i, p);
     if (now - (this.kept || 0) > 2000) { this.kept = now; this.save(); }
     if (!this.endAt) { if (!this.racing().length) this.endAt = now + 3000; else if (this.closeAt && now > this.closeAt + 700) this.endAt = now; }
