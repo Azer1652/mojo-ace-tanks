@@ -1,6 +1,6 @@
 // Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
 // a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
-// and the same with: reload, host, crash, ghost, cup, podium  (independent, can run together)
+// and the same with: reload, host, crash, ghost, cup, podium, lobby  (independent, can run together)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
@@ -41,6 +41,17 @@ const part = process.argv[2] || 'drop';
   const all = [host, ann, bob];
   // The next cracker gives everyone a shield, to check that it stops a ghost's snowball.
   if (part === 'ghost') for (const p of all) await p.evaluate(() => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host && ses.host.S]) if (S) S.pulled = ['moon', 'double', 'gale', 'icy', 'wide', 'overkill', 'gifts', 'parcel', 'cocoa']; });
+  if (part === 'lobby') {
+  // The host goes back to change something, one time after another. Everyone must be able to play each time.
+  const can = (k) => Promise.all(all.map((p) => until(`${p.nick} has the controls in match ${k}`, async () => { const s = await st(p); return !s.demo && s.phase === 'aim' && s.stage === 'move' && s.n === 0; }, 20000)));
+  await can(1); for (const p of all) await press(p); await Promise.all(all.map((p) => aim(p, 0)));
+  for (let k = 2; k < 4; k++) { await host.evaluate(() => window.__game.ses.host.toLobby()); await Promise.all(all.map((p) => p.waitForSelector('#lobby:not([hidden])'))); await host.waitForTimeout(700); await host.locator('#settings button', { hasText: k === 2 ? 'Battle royale' : 'Take turns' }).click(); await host.click('#b-start'); if (k === 2) await can(k); else await until('the first player has the controls', async () => (await Promise.all(all.map(st))).some((s) => !s.demo && s.phase === 'aim' && s.n === 0), 20000); }
+  console.log('ok back to the lobby and on');
+  // The same for two people on one phone.
+  const one = await open('Gran'); await one.click('#b-pass'); await one.fill('#local-name', 'Tom'); await one.click('#local-add'); await one.click('#b-start'); await one.click('#pass-go'); await until('Gran drives', async () => (await st(one)).phase === 'aim');
+  await one.evaluate(() => window.__game.ses.host.toLobby()); await one.waitForSelector('#lobby:not([hidden])'); await one.waitForTimeout(700); await one.click('#b-start'); await one.click('#pass-go', { timeout: 20000 }); await until('someone drives again', async () => (await st(one)).phase === 'aim');
+  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK', part); return;
+  }
   if (part === 'cup' || part === 'podium') {
   // The last round of the last match: everyone sees the same shot, the same points and the same podium.
   await Promise.all(all.map((p) => until(p.nick + ' at the next drive', async () => { const s = await st(p); return s.n === 0 && s.stage === 'move' && s.phase === 'aim'; })));

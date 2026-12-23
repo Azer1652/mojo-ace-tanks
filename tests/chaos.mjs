@@ -82,6 +82,12 @@ export async function evening(seed, mood = 'rough', o = {}) {
     if (stop) return; W.after(1000, watch);
     const h = host.phone.win && host.phone.ses && host.phone.ses.host, k = h ? h.phase + (h.S ? h.S.n + h.S.cfg.seed : '') + (h.cup ? h.cup.played : '') + (h.phase === 'over' ? host.phone.$('results').hidden : '') : 'gone';
     if (k !== key || host.phone.frozen) { key = k; moved = W.now; } else if (W.now - moved > LIMIT) fail(`stuck for ${LIMIT / 1000}s at "${key}"`);
+    // Whoever's turn it is must have the controls in their hands.
+    for (const q of people) {
+      const p = q.phone, g = p.win && !p.frozen && p.ses && p.game, id = g && (q.host ? !tv || !q.tvOn : true) && h && h.S && (h.roster.find((r) => r.name === q.name) || {}).id;
+      const idle = id && !g.demo && g.S && g.S.cfg.seed === h.S.cfg.seed && g.S.n === h.S.n && h.staged() && g.stage === h.phase && g.phase === 'wait' && !h.done.has(id) && (h.S.cfg.turns ? h.S.players[h.S.turn].id === id : h.S.players.some((x) => x.id === id && x.alive));
+      q.idle = idle ? (q.idle || 0) + 1 : 0; if (q.idle > 5 && W.now > p.offline + 5000) fail(`it is ${q.name}'s turn, but there are no controls`);
+    }
     if (h && h.S && h.S.over && h.phase !== 'lobby') finished.add(h.S.cfg.seed);
     if (h) { const ids = h.roster.map((r) => r.id), names = h.roster.filter((r) => !r.bot).map((r) => r.name); if (new Set(ids).size !== ids.length || new Set(names).size !== names.length) fail('someone is in the game twice: ' + names); if (h.roster.length > 8) fail('too many tanks'); }
   };

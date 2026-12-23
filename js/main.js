@@ -97,8 +97,6 @@ function hostGame(saved) {
   const host = new Host({ net, room, token, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved, cup: loadCup(!!saved), keepCup });
   ses = { role: 'host', host, net, room };
   if (!saved) host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
-  const mine = host.roster.some((r) => r.id === myId);
-  game.seats = new Set(mine ? [myId] : []);
   if (saved && host.S) { stopDemo(); game.demo = false; sound.quiet = false; onMsg(host.lobbyMsg()); host.catchUp({ send: onMsg }); $('link').hidden = false; }
 }
 const joinUrl = (room) => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', room); if (params.get('peer')) u.searchParams.set('peer', params.get('peer')); return u.href; };
@@ -119,16 +117,21 @@ function joinGame(room) {
     msg: (m) => { if (m.t === 'lobby') inRoom(room); onMsg(m); }, lost: () => { $('link').hidden = false; },
     fail: (t) => { home(); notice(t); },
   });
-  ses = { role: 'client', net, room }; game.seats = new Set([myId]);
+  ses = { role: 'client', net, room };
 }
 
+/** Who plays on this device. Set afresh for every match, because the elves behind the menus have no players. */
+function mySeats() {
+  if (ses.local) return new Set(ses.local.map((p) => p.id));
+  return new Set(!ses.host || ses.host.roster.some((r) => r.id === myId) ? [myId] : []);
+}
 /** Every message from the host, whether remote or on this device. */
 function onMsg(m) {
   if (!ses) return;
   if (m.t === 'no') { home(); notice(m.why); return; }
   if (m.t === 'lobby') { ses.last = m; if (!m.playing) { if (game.demo || $('lobby').hidden) toLobby(); lobby(m); } return; }
   if (m.t === 'start' || m.t === 'snap') {
-    stopDemo(); game.demo = false; sound.quiet = false; view.hideTags = false; game.touched = false;
+    stopDemo(); game.demo = false; sound.quiet = false; view.hideTags = false; game.touched = false; game.seats = mySeats();
     game.helper = new Set(ses.local ? ses.local.filter((p) => p.assist).map((p) => p.id) : me.assist ? [myId] : []);
     const cup = cupNow(); view.leaders = new Set(cup && !cup.done ? leaders(cup) : []); // the crown changes heads between matches
     game.note = !cup || cup.done ? '' : isFinal(cup) ? 'Family Cup final: double points!' : `Family Cup, match ${cup.played + 1} of ${cup.of}.`;
@@ -219,12 +222,12 @@ function passGame() {
   const host = new Host({ deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 }, cup: loadCup(), keepCup });
   ses = { role: 'local', host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
-  game.seats = new Set([myId]); $('local-name').value = ''; host.lobby();
+  $('local-name').value = ''; host.lobby();
 }
 function addLocal() {
   const i = $('local-name'), n = i.value.trim(); if (!n || ses.host.roster.length >= 8) { i.focus(); return; }
   const id = 'seat-' + Math.random().toString(36).slice(2, 8);
-  ses.local.push({ id, name: n, assist: $('local-help').checked }); game.seats.add(id);
+  ses.local.push({ id, name: n, assist: $('local-help').checked });
   ses.host.add({ id, name: n, color: Math.floor(Math.random() * 8), hat: Math.floor(Math.random() * 8), local: true });
   ses.host.lobby(); i.value = ''; $('local-help').checked = false; i.focus();
 }
@@ -233,7 +236,7 @@ function practice() {
   const host = new Host({ deliver: onMsg, settings: { secs: 0 } });
   ses = { role: 'local', solo: true, host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
-  game.seats = new Set([myId]); for (let k = 0; k < 3; k++) host.addBot(k ? 'normal' : 'easy');
+  for (let k = 0; k < 3; k++) host.addBot(k ? 'normal' : 'easy');
 }
 
 // ---------- results ----------
@@ -279,7 +282,7 @@ $('b-join').onclick = () => { $('join-code').value = ''; profile($('join-me')); 
 $('join-go').onclick = () => joinGame($('join-code').value); $('join-code').onkeydown = (e) => { if (e.key === 'Enter') joinGame(e.target.value); };
 for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => { history.replaceState(null, '', params.get('peer') ? `?peer=${params.get('peer')}` : location.pathname); home(); };
 $('b-start').onclick = () => { sfx.lock(); ses.host.start(); }; $('b-bot').onclick = () => { sfx.tap(); ses.host.addBot(); };
-$('tv').onchange = (e) => { const h = ses.host; if (e.target.checked) { game.seats = new Set(); h.remove(myId); } else { h.add({ id: myId, name: me.name || 'Host', color: me.color, hat: me.hat, local: true }); game.seats = new Set([myId]); h.lobby(); } };
+$('tv').onchange = (e) => { const h = ses.host; if (e.target.checked) h.remove(myId); else { h.add({ id: myId, name: me.name || 'Host', color: me.color, hat: me.hat, local: true }); h.lobby(); } };
 $('b-share').onclick = async () => { const url = joinUrl(ses.room); try { if (navigator.share) await navigator.share({ title: 'Mojo Ace Tanks', text: `Join my tank battle! Room ${ses.room}`, url }); else { await navigator.clipboard.writeText(url); $('b-share').textContent = 'Link copied'; setTimeout(() => { $('b-share').textContent = 'Share link'; }, 1800); } } catch { /* cancelled */ } };
 $('local-add').onclick = addLocal; $('local-name').onkeydown = (e) => { if (e.key === 'Enter') addLocal(); };
 $('b-again').onclick = () => ses.host.start(); $('b-lobby').onclick = () => ses.host.toLobby();
