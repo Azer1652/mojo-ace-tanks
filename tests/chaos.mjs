@@ -16,6 +16,7 @@ const cars = {
   /** Two thumbs, and not very precise ones. */
   play: (g, R) => { const k = g.S && g.cars && g.cars[g.S.me]; if (!k) return; const a = autopilot(k.c, g.t).steer + (R() - 0.5) * 0.3; g.touches.clear(); if (Math.abs(a) > 0.35) g.touches.set(1, { s: Math.sign(a), t: 0 }); },
 };
+const karts = { ...cars, name: 'Kart race', play: (g, R) => { cars.play(g, R); if (g.K && g.K.item && R() < 0.12) g.use(); } };
 const golf = {
   name: 'Mini golf', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.h}:${Object.values(h.M.balls).map((b) => b.n)}:${[...h.ready]}`, state: (h) => h.M,
   set: (set, pick) => { set('Holes', '3'); set('Time for', pick(['1 min', '1½ min', 'No limit'])); },
@@ -26,7 +27,7 @@ const golf = {
     g.aiming(Math.atan2(r.value.vx, r.value.vz), Math.max(0.08, lo)); g.shoot();
   },
 };
-const OTHERS = { race: cars, golf };
+const OTHERS = { race: cars, kart: karts, golf };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

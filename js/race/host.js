@@ -100,11 +100,13 @@ export class Race extends Room {
       const p = S.players[i], sk = skill(p.bot || 'normal'), was = k.c.dist, inp = this.wheel(k, i, t, sk, at);
       // Elves ease off a little when far ahead of everyone, and hurry when left behind.
       const pace = p.bot ? sk.top * (1 + Math.max(-0.08, Math.min(0.06, (ref - was) / 700))) : 0.97 * mercy(lead - was);
-      this.happen(i, stepCar(k.c, inp, t, { top: k.done ? 0.6 : pace * faster(p.boost) * slipstream(k.c, this.cars.filter((q) => q !== k && !q.out).map((q) => q.c)) }), at);
+      this.happen(i, stepCar(k.c, inp, t, { top: k.done ? 0.6 : pace * this.pace(k.c) * faster(p.boost) * slipstream(k.c, this.cars.filter((q) => q !== k && !q.out).map((q) => q.c)) }), at);
       this.laps(i, was, at, t);
     });
   }
   wheel(k, i, t, sk, at) { return autopilot(k.c, t, sk, k.own, at / 1000); }
+  /** For other kinds of races: extra speed, and whatever else happens to a car that is driven here. */
+  pace() { return 1; }
   happen() {}
   /** Counts laps for the cars driven here. */
   laps(i, was, at, t) {
@@ -123,9 +125,10 @@ export class Race extends Room {
       if (next < S.heats.length) { this.heat = next; return this.line(); }
     }
     this.phase = 'over'; this.send(this.verdict()); this.save();
-    const fast = this.cars.map((k, i) => ({ id: S.players[i].id, best: k.done && k.done.best, bot: S.players[i].bot })).filter((q) => q.best && !q.bot).sort((a, b) => a.best - b.best)[0];
-    this.settle({ rows: this.order().map((i) => { const p = S.players[i], k = this.cars[i]; return { id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, team: 0, key: k.done ? -k.done.time : -1e9 + k.c.dist }; }), star: fast && { id: fast.id, icon: '⏱️' } });
+    this.settle({ rows: this.order().map((i) => { const p = S.players[i], k = this.cars[i]; return { id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, team: 0, key: k.done ? -k.done.time : -1e9 + k.c.dist }; }), star: this.star() });
   }
+  /** Two extra points in the Family Cup for the fastest lap. */
+  star() { const fast = this.cars.map((k, i) => ({ id: this.S.players[i].id, best: k.done && k.done.best, bot: this.S.players[i].bot })).filter((q) => q.best && !q.bot).sort((a, b) => a.best - b.best)[0]; return fast ? { id: fast.id, icon: '⏱️' } : null; }
   order() { return this.cars.map((_, i) => i).sort((a, b) => { const p = this.cars[a], q = this.cars[b]; return p.done && q.done ? p.done.time - q.done.time : p.done ? -1 : q.done ? 1 : q.c.dist - p.c.dist; }); }
   verdict() { const len = getTrack(this.S.track).len, end = len * this.S.laps; return { t: 'over', n: this.S.id, rows: this.order().map((i) => ({ i, time: this.cars[i].done ? this.cars[i].done.time : null, best: this.cars[i].done ? this.cars[i].done.best : null, short: this.cars[i].done ? 0 : Math.max(1, Math.round(end - this.cars[i].c.dist)) })) }; }
 

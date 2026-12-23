@@ -81,13 +81,13 @@ export const mercy = (behind) => 1 + Math.max(0, Math.min(0.05, (behind - 25) / 
 const SKILL = { easy: { top: 0.84, wander: 1.7, late: 0.8 }, normal: { top: 0.92, wander: 0.9, late: 1 }, hard: { top: 0.985, wander: 0.25, late: 1.08 } };
 export const skill = (level) => SKILL[level] || SKILL.normal;
 
-/** Steering and brakes for car c. own: a number that gives each driver a line of their own. */
-export function autopilot(c, t, sk = SKILL.normal, own = 0, time = 0) {
+/** Steering and brakes for car c. own: a number that gives each driver a line of their own. aim: where on the road to be instead. */
+export function autopilot(c, t, sk = SKILL.normal, own = 0, time = 0, aim = null) {
   const v = Math.max(4, speed(c)), n = t.n, look = 5 + v * 0.42;
   const curve = (m) => t.k[(c.i + Math.round(m / t.step)) % n];
   // Cut the corner that is coming, but leave room for a wheel.
   let bend = 0; for (let m = 6; m < 34; m += 4) bend += curve(m) / 7;
-  const room = t.wide - 2.4, line = Math.max(-room, Math.min(room, bend * 95 * sk.late + Math.sin(own * 5 + time * 0.5) * sk.wander + (own % 1 - 0.5) * 2.6));
+  const room = t.wide - 2.4, line = Math.max(-room, Math.min(room, aim !== null ? aim : bend * 95 * sk.late + Math.sin(own * 5 + time * 0.5) * sk.wander + (own % 1 - 0.5) * 2.6));
   const p = spot(t, c.s + look, line), err = wrap(Math.atan2(p.x - c.x, -(p.z - c.z)) - Math.atan2(c.vx + Math.sin(c.h) * 3, -c.vz + Math.cos(c.h) * 3)) * 0.5 + wrap(Math.atan2(p.x - c.x, -(p.z - c.z)) - c.h) * 0.5;
   let sharp = 0; for (let m = 4; m < 10 + v * 0.7; m += 4) sharp = Math.max(sharp, Math.abs(curve(m)));
   return { steer: Math.max(-1, Math.min(1, err * 3.4)), brake: v > (TURN * 1.02) / Math.max(sharp, 0.02) + 2 && v > 12 };
@@ -102,8 +102,8 @@ export function helped(steer, c, t) {
 const cut = (v, f) => Math.round(v * f) / f;
 /** A car as it travels between phones; `at` is the race clock in ms. */
 export const pack = (c, at, bits = 0) => [Math.round(at), cut(c.x, 100), cut(c.z, 100), cut(c.h, 1000), cut(c.vx, 10), cut(c.vz, 10), cut(c.slew || 0, 100), cut(c.dist, 10), bits];
-export const BITS = { turbo: 1, sparks: 2, gold: 4, brake: 8, spin: 16, off: 32, done: 64 };
-export const bitsOf = (c, done) => (c.turbo > 0 ? BITS.turbo : 0) | (Math.abs(c.hold) >= SPARKS[1] ? BITS.gold : Math.abs(c.hold) >= SPARKS[0] ? BITS.sparks : 0) | (c.spin > 0 ? BITS.spin : 0) | (c.off ? BITS.off : 0) | (done ? BITS.done : 0);
+export const BITS = { turbo: 1, sparks: 2, gold: 4, brake: 8, spin: 16, off: 32, done: 64, shield: 128, star: 256, storm: 512 };
+export const bitsOf = (c, done) => (c.turbo > 0 ? BITS.turbo : 0) | (Math.abs(c.hold) >= SPARKS[1] ? BITS.gold : Math.abs(c.hold) >= SPARKS[0] ? BITS.sparks : 0) | (c.spin > 0 ? BITS.spin : 0) | (c.off ? BITS.off : 0) | (done ? BITS.done : 0) | (c.shield > 0 ? BITS.shield : 0) | (c.star > 0 ? BITS.star : 0) | (c.storm > 0 ? BITS.storm : 0);
 export const sane = (p) => Array.isArray(p) && p.length >= 9 && p.every((v) => typeof v === 'number' && isFinite(v)) && Math.abs(p[1]) < 1000 && Math.abs(p[2]) < 1000;
 /** Moves car c to where a packed one is. */
 export function unpack(c, p, t) {

@@ -27,4 +27,15 @@ export const race = {
   last: () => tune([784, 988, 1175, 1568], 0.09, 0.2),
   home: () => tune([523, 659, 784, 1047, 784, 1047, 1319], 0.13, 0.22),
   other: () => tune([659, 784], 0.08, 0.1),
+  // The kart race.
+  drum: () => ready() && Array.from({ length: 9 }, (_, k) => tone(620 + (k % 3) * 160, 620 + (k % 3) * 160, 0.07, 0.12, 'square', k * 0.095)),
+  toss: () => ready() && (hiss(0.18, 0.35, 900, 3200), tone(260, 520, 0.16, 0.18, 'triangle')),
+  star: () => tune([523, 659, 784, 659, 784, 1047, 784, 1047, 1319], 0.08, 0.18, 'square'),
+  shield: () => ready() && [330, 494, 740].forEach((f, k) => tone(f, f * 1.01, 0.5, 0.16, 'triangle', k * 0.06)),
+  crack: () => ready() && [2093, 3136, 4699].forEach((f, k) => tone(f, f * 0.995, 0.7 - k * 0.15, 0.13, 'sine', k * 0.012)),
+  bump: (v) => ready() && (tone(170, 80, 0.12, 0.25 + v * 0.3, 'square'), hiss(0.09, 0.3 * v + 0.1, 2200, 400)),
+  ouch: (kind) => ready() && (kind === 'pudding' ? tone(700, 160, 0.8, 0.25, 'sine') : hiss(0.25, 0.7, 2600, 300), [440, 370, 311, 233].forEach((f, k) => tone(f, f * 0.94, 0.17, 0.2, 'square', 0.05 + k * 0.13))),
+  yes: () => tune([784, 1175], 0.07, 0.16),
+  gallop: () => ready() && Array.from({ length: 9 }, (_, k) => tone(k % 3 === 2 ? 150 : 110, 45, 0.09, 0.4, 'triangle', Math.floor(k / 3) * 0.3 + (k % 3) * 0.085)),
+  gust: () => ready() && (hiss(1.4, 0.5, 400, 2600), hiss(0.8, 0.35, 2600, 300, 1.0)),
 };

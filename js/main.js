@@ -76,7 +76,7 @@ function profile(box) {
 }
 const needName = () => { if (me.name) return true; const i = document.querySelector('.screen:not([hidden]) .profile input'); if (i) { i.focus(); i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake'); } return false; };
 
-$('home-games').textContent = Object.values(GAMES).map((g) => `${g.icon} ${g.name}`).join('   ');
+$('home-games').textContent = Object.values(GAMES).map((g) => `${g.icon} ${g.name}`.replace(/ /g, '\u00a0')).join('   '); // an icon and its name stay on one line
 function home() {
   leaveSession(); if (!demo) startDemo();
   profile($('home-me')); screen('home');

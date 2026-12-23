@@ -8,22 +8,27 @@
 // To add a track, put it in TRACKS and run npm test: it checks that the road
 // never comes too close to itself and that the elves can drive it.
 
-/** at: [x, z, height]. pads: [part of the lap 0..1, d]: turbo strips. ice: [from, to] in parts of the lap. */
+/** at: [x, z, height]. pads: [part of the lap 0..1, d]: turbo strips. ice: [from, to] in parts of the lap. gifts: where the rows of boxes are in the kart race. */
 export const TRACKS = {
   ring: {
     name: 'Gingerbread Ring', look: 'dusk', wide: 6.6,
     at: [[-92, 34, 0], [-96, -14, 1], [-70, -52, 3], [-24, -58, 5], [2, -28, 4], [34, -20, 3], [60, -50, 4], [98, -44, 3], [108, 0, 1], [82, 38, 0], [36, 44, 0], [-8, 66, 1], [-56, 68, 0]],
-    pads: [[0.3, -1.5], [0.63, 2], [0.9, 0]], ice: [],
+    pads: [[0.3, -1.5], [0.63, 2], [0.9, 0]], ice: [], gifts: [0.12, 0.45, 0.78],
   },
   lake: {
     name: 'Frozen Lake', look: 'moon', wide: 7,
     at: [[-60, 62, 0], [-104, 40, 0], [-108, -8, 1], [-76, -34, 2], [-40, -16, 1], [-8, -40, 0], [-20, -84, 1], [26, -104, 2], [70, -80, 1], [66, -38, 0], [98, -6, 0], [92, 42, 1], [46, 58, 1], [8, 36, 0]],
-    pads: [[0.2, 0], [0.52, 1.5], [0.82, -1.5]], ice: [[0.36, 0.5], [0.7, 0.84]],
+    pads: [[0.2, 0], [0.52, 1.5], [0.82, -1.5]], ice: [[0.36, 0.5], [0.7, 0.84]], gifts: [0.1, 0.33, 0.62, 0.9],
   },
   pass: {
     name: 'Reindeer Pass', look: 'dawn', wide: 6.2,
     at: [[-30, 74, 0], [-84, 74, 1], [-112, 40, 4], [-92, 6, 8], [-52, 14, 11], [-24, -8, 13], [-50, -40, 15], [-94, -50, 14], [-96, -92, 11], [-46, -102, 8], [8, -88, 6], [30, -48, 7], [66, -64, 9], [104, -40, 7], [96, 4, 4], [56, 16, 3], [66, 54, 1], [28, 76, 0]],
-    pads: [[0.06, 0], [0.55, 0], [0.86, 1.5]], ice: [[0.44, 0.5]],
+    pads: [[0.06, 0], [0.55, 0], [0.86, 1.5]], ice: [[0.44, 0.5]], gifts: [0.16, 0.36, 0.62, 0.92],
+  },
+  market: {
+    name: 'Night Market', look: 'night', wide: 8,
+    at: [[-20, 82, 0], [-78, 78, 0], [-106, 44, 0], [-84, 8, 1], [-36, 12, 3], [-10, -14, 4], [-36, -46, 3], [-88, -42, 1], [-112, -76, 0], [-78, -112, 0], [-16, -108, 1], [40, -96, 2], [72, -58, 4], [44, -24, 5], [52, 12, 4], [96, 26, 2], [92, 70, 0], [44, 86, 0]],
+    pads: [[0.03, -2.5], [0.03, 2.5], [0.29, 0], [0.56, 2], [0.8, -2]], ice: [[0.4, 0.46]], gifts: [0.12, 0.34, 0.52, 0.72, 0.93],
   },
 };
 export const STEP = 2; // metres between two samples of the line, roughly
@@ -48,6 +53,7 @@ export function getTrack(key) {
   const raw = t.h.map((_, i) => wrap(t.h[(i + 1) % n] - t.h[(i + n - 1) % n]) / (2 * step));
   t.k = raw.map((_, i) => { let s = 0; for (let o = -3; o <= 3; o++) s += raw[(i + o + n) % n]; return s / 7; });
   t.pads = T.pads.map(([at, d]) => ({ s: at * len, d }));
+  t.gifts = T.gifts.flatMap((at, row) => [-0.72, -0.24, 0.24, 0.72].map((u) => ({ row, s: at * len, d: u * (T.wide - 1) })));
   t.ice = T.ice.map(([a, b]) => [a * len, b * len]);
   return (made[key] = t);
 }

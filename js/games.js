@@ -15,9 +15,15 @@ import { Race } from './race/host.js';
 import { Drive } from './race/play.js';
 import { View as RaceView } from './race/view.js';
 import { TRACKS } from './race/track.js';
+import { Karts } from './kart/host.js';
+import { KartDrive } from './kart/play.js';
+import { View as KartView } from './kart/view.js';
+import { ITEMS } from './kart/items.js';
 import { GolfHost } from './golf/host.js';
 import { Golf } from './golf/play.js';
 import { View as GolfView } from './golf/view.js';
+
+const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
 export const GAMES = {
   tanks: {
@@ -42,10 +48,7 @@ export const GAMES = {
     name: 'Race', icon: '🏁', blurb: 'Toy cars on snowy roads. Hold left or right to steer.',
     Referee: Race, Play: Drive, View: RaceView, need: 'Need a driver',
     boost: 'a faster car', help: ['Help me steer (for beginners)', 'Help them steer'],
-    options: () => [
-      ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]],
-      ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]],
-    ],
+    options: () => [tracks, laps],
     tips: ['The car drives by itself. You steer. First over the line after the last lap wins.',
       ['Hold the left or right side', 'of the screen to turn, or use the arrow keys. Let go and the car straightens itself.'],
       ['Hold both sides', 'to brake, and then to back up.'],
@@ -54,6 +57,16 @@ export const GAMES = {
       ['Stay right behind someone', 'and their car keeps the wind off you.'],
       ['Cars pass through each other,', 'so nobody can push you off the road.'],
       ['Sharing one phone?', 'Everyone drives in turn, against recordings of those before them.']],
+  },
+  kart: {
+    name: 'Kart race', icon: '🏎️', blurb: 'The race with gift boxes: snowballs, puddings, runaway reindeer. And cars bump!',
+    Referee: Karts, Play: KartDrive, View: KartView, need: 'Need a driver',
+    boost: 'a faster car', help: ['Help me steer (for beginners)', 'Help them steer'],
+    options: () => [tracks, laps, ['items', 'Surprises', [['all', 'All of them'], ['kind', 'Friendly (nothing is thrown)']]]],
+    tips: ['Steer as in the race: hold left or right, and let go of a long turn for a burst of speed. Now cars bump into each other, too.',
+      ['Drive through a blue gift', 'to get a surprise. Tap the big button to use it, or press the up arrow. The further behind you are, the better the gift.'],
+      ...Object.values(ITEMS).map((i) => [`${i.icon} ${i.name}.`, i.does + '.']),
+      ['Sharing one phone?', 'Everyone drives in turn. Watch out for the puddings the others left behind.']],
   },
   golf: {
     name: 'Mini golf', icon: '⛳', blurb: 'Fewest strokes wins. Mind the puddings.',

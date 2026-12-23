@@ -3,6 +3,8 @@
 //   node tests/race.e2e.cjs shared                                    one phone, several people
 //   node tests/race.e2e.cjs net       two phones and a TV (needs a PeerServer on port 9000, see multiplayer.e2e.cjs)
 //   node tests/race.e2e.cjs drop      the same, with a phone that drops out and someone who comes in halfway
+//   KIND=kart node tests/race.e2e.cjs solo (or any of the above)      the same with gift boxes
+//   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
 const { chromium } = require('playwright'), assert = require('assert');
 const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), BASE = process.env.BASE || 'http://localhost:8123/', KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
 const errs = [];
@@ -27,7 +29,7 @@ async function evening(b) {
   const U = BASE + '?peer=127.0.0.1:9000'; const tv = await phone(b, { viewport: { width: 1100, height: 620 }, hasTouch: false, isMobile: false });
   await tv.goto(U); await light(tv); await tv.fill('#home-me input', 'Screen'); await tv.click('#b-host'); await tv.waitForSelector('#code:not(:empty)', { timeout: 20000 }); const code = await tv.textContent('#code'); await tv.click('#tv');
   const ps = []; for (const n of ['Gran', 'Tom']) { const p = await phone(b); await p.goto(`${U}&room=${code}`); await light(p); await p.fill('#join-me input', n); await p.click('#join-go'); await p.waitForSelector('#lobby:not([hidden])', { timeout: 20000 }); ps.push(p); }
-  const [gran, tom] = ps; await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars/i); await tv.click('#b-start');
+  const [gran, tom] = ps; await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars|race/i); await tv.click('#b-start');
   for (const p of ps) { await until(p, () => window.__game.game.S && document.body.dataset.game !== 'tanks'); await light(p); await driver(p); }
   await light(tv);
   return { U, code, tv, gran, tom };
@@ -73,6 +75,21 @@ const parts = {
     const off = await Promise.all([tv, gran, tom].map((p) => p.evaluate(() => Date.now() - window.__game.game.clock()))); assert.ok(Math.max(...off) - Math.min(...off) < 150, 'the clocks agree: ' + off.map((o) => Math.round(o - off[0]))); await gran.click('#b-emote'); await gran.locator('#emotes button').first().click(); await until(tom, () => [...document.querySelectorAll('.tag em')].some((e) => e.textContent === '😂'));
     await nearly(gran); await until(gran, () => window.__game.game.S.fin); await until(tom, () => /seconds left/.test(document.getElementById('status').textContent), null, 8000); await snap(tom, 'last'); await nearly(tom);
     for (const p of [tv, gran, tom]) await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); const list = await Promise.all([tv, gran, tom].map((p) => p.textContent('#res-list'))); assert.ok(list.every((t) => t === list[0]), 'the same result everywhere'); assert.match(list[0], /Gran/); await snap(tv, 'results');
+  },
+  async items(b) {
+    const { tv, gran, tom } = await evening(b), me = (p) => p.evaluate(() => { const g = window.__game.game, c = g.cars[g.S.me].c; return { item: g.K.item, spin: c.spin, turbo: c.turbo, shield: c.shield, storm: c.storm, bits: g.cars.map((k) => k.bits), things: g.K.things.length, toasts: document.getElementById('toasts').textContent }; });
+    const give = async (p, item) => { await tv.evaluate(([n, item]) => { const h = window.__game.ses.host, i = h.S.players.findIndex((q) => q.name === n); h.K.hold[i] = { item, at: 0 }; }, [p === gran ? 'Gran' : 'Tom', item]); await p.evaluate((item) => { const g = window.__game.game; g.K.item = item; g.K.from = 0; g.button(); }, item); assert.ok(await inside(p, '#r-item')); };
+    // Someone drives through a box by themselves, and the box is gone for everyone.
+    await clock(gran, 0); await until(gran, () => window.__game.game.K.boxes.some((t) => t > 0), null, 30000); await until(tom, () => window.__game.game.K.boxes.some((t) => t > 0), null, 5000);
+    // A bauble: everyone sees it, and it stops exactly one hit.
+    await give(tom, 'shield'); await tom.locator('#r-item').tap(); assert.ok((await me(tom)).shield > 0); await until(gran, () => window.__game.game.cars.some((k, i) => i !== window.__game.game.S.me && k.bits & 128), null, 5000);
+    const lay = () => tom.evaluate(() => { const g = window.__game.game, c = g.cars[g.S.me].c; return { x: c.x + Math.sin(c.h) * 14, z: c.z - Math.cos(c.h) * 14, y: c.y, h: c.h }; }), drop = async () => { const at = await lay(); await tv.evaluate((at) => { const h = window.__game.ses.host, i = h.S.players.findIndex((q) => q.name === 'Gran'); const e = { id: ++h.K.last, kind: 'pudding', by: i, t0: 0, ...at }; h.K.things.push(e); h.send({ t: 'use', n: h.S.id, i, item: 'pudding', e }); }, at); };
+    await tom.evaluate(() => { const g = window.__game.game; g.S.me >= 0 && (g.cars[g.S.me].c.safe = 0); }); for (let k = 0; k < 5 && (await me(tom)).shield > 0; k++) { await drop(); await tom.waitForTimeout(1300); } assert.equal((await me(tom)).shield || 0, 0, 'the bauble broke'); assert.ok(!((await me(tom)).spin > 0.9));
+    // Now a real hit: Tom spins, Gran hears about it, and the pudding is gone from every screen.
+    await tom.waitForTimeout(900); const was = await tv.evaluate(() => window.__game.ses.host.K.hits.slice()); for (let k = 0; k < 6 && !/You got Tom/.test((await me(gran)).toasts); k++) { await drop(); await tom.waitForTimeout(1300); } assert.match((await me(gran)).toasts, /You got Tom/); await snap(gran, 'got'); assert.ok((await tv.evaluate(() => window.__game.ses.host.K.hits.slice())).some((n, i) => n > was[i]));
+    // Candy and a real throw, with a thumb.
+    await give(gran, 'candy'); await gran.locator('#r-item').tap(); assert.ok((await me(gran)).turbo > 0.8); assert.ok(await gran.locator('#r-item').isHidden(), 'and then your hands are empty'); await give(gran, 'snowball'); await gran.locator('#r-item').tap(); await until(tom, () => window.__game.game.K.things.some((e) => e.kind === 'snowball'), null, 3000); await until(tom, () => !window.__game.game.K.things.some((e) => e.kind === 'snowball'), null, 6000);
+    await nearly(gran); await nearly(tom); for (const p of [tv, gran, tom]) await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); assert.match(await tv.textContent('#awards'), /Best aim/); await snap(tv, 'results');
   },
   async drop(b) {
     const { U, code, tv, tom } = await evening(b); await clock(tv, 4000);

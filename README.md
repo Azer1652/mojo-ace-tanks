@@ -48,9 +48,27 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 
 Toy cars on snowy roads, for 1–8 drivers. The car drives by itself: hold the left or right side of the screen to steer, both to brake and then back up (arrow keys work too). Hold a turn until sparks fly and let go for a burst of speed. Orange strips give one as well, deep snow slows you down, ice makes you slide, and driving close behind someone keeps the wind off you. Cars pass through each other.
 
-There are three tracks and 2, 3 or 5 laps. Each phone times its own driver, so a slow connection costs nobody a place. Once the first person is home, the others have 40 seconds. If someone drops out, the computer drives on for them until they are back. On a shared phone everyone drives in turn, against recordings of those before them.
+There are four tracks and 2, 3 or 5 laps. Each phone times its own driver, so a slow connection costs nobody a place. Once the first person is home, the others have 40 seconds. If someone drops out, the computer drives on for them until they are back. On a shared phone everyone drives in turn, against recordings of those before them.
 
 💪 makes a car faster, and *Help me steer* in the in-game menu fills in what a beginner leaves out. In the Family Cup the fastest lap earns 2 extra points.
+
+### Kart race
+
+The race with gift boxes, and with cars that bump into each other. Drive through a blue box for a surprise and tap the big button to use it (or press the up arrow). The further behind you are, the better the gift.
+
+| | Surprise | What it does |
+| --- | --- | --- |
+| 🍬 | Candy | A burst of speed. |
+| ❄️ | Snowball | Rolls along the road and spins the first car it meets. |
+| 🦌 | Reindeer | Runs after whoever is just ahead of you. |
+| 🍮 | Pudding | Drops behind you and stays there until someone slips on it. |
+| 🛡️ | Glass bauble | Stops one hit. |
+| ⭐ | Star | You go faster, nothing can stop you, and whoever touches you spins. |
+| 🌨️ | Blizzard | Snows in and slows down everyone ahead of you. |
+
+With small children, set *Surprises* to **Friendly**: then nothing is thrown. On a shared phone everyone drives in turn, and the puddings stay on the road for whoever comes next. In the Family Cup, whoever hits the most cars earns the 2 extra points.
+
+Your own phone decides whether something hits you, so you are never hit by something that was nowhere near you on your own screen.
 
 ### Mini golf
 
@@ -121,6 +139,14 @@ The race, in `js/race/`:
 | `play.js` | Steering, your own car and the HUD. |
 | `view.js`, `models.js`, `sounds.js` | The landscape, the cars, the cameras and the engine. |
 
+The kart race, in `js/kart/`, adds to the race:
+
+| File | Job |
+| --- | --- |
+| `items.js` | What is in the boxes and how likely, what it does, and how cars bump. |
+| `host.js` | Hands out the boxes, keeps track of what is on the road, and plays the elves' surprises. |
+| `play.js`, `view.js` | The button, bumping your own car, and what it all looks like. |
+
 Mini golf:
 
 | File | Job |
@@ -142,9 +168,9 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `... rough golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart` or `golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
-| `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. |
+| `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/live.e2e.cjs` | A match over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |

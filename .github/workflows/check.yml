@@ -42,7 +42,7 @@ jobs:
         run: |
           for s in 1 101 201 301; do npm run -s test:evening -- $((s + GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} & done | tee "$RUNNER_TEMP/out"
           test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 4
-          for g in race golf; do npm run -s test:evening -- $((GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} $g || touch "$RUNNER_TEMP/bad" & done; wait; test ! -e "$RUNNER_TEMP/bad"
+          for g in race kart golf; do npm run -s test:evening -- $((GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} $g || touch "$RUNNER_TEMP/bad" & done; wait; test ! -e "$RUNNER_TEMP/bad"
 
   live:
     name: Real server, ${{ matrix.browsers }}

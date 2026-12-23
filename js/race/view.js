@@ -8,6 +8,7 @@ import { BITS } from './car.js';
 import { makeCar, wheel, windup, makeGate, arrow, makePad, SCENERY } from './models.js';
 
 const LOOKS = {
+  night: { sun: 0xffd9a8, sunI: 2.4, dir: [36, 40, 20], sky: 0xc9b8ff, ground: 0x8a5a5a, hemi: 1.8, top: '#0c0820', mid: '#2b1a4e', low: '#84507c', hill: '#4a2f63', stars: 200, snow: 0xf4ebff, shade: 0xcbb9e8, road: 0x8a4a4f, road2: 0x7e4349, dash: 0xffe9b0, lamp: [0xffd23f, 0xff5a4a, 0x5cff9a, 0x5cc8ff] },
   dusk: { sun: 0xffc48a, sunI: 2.7, dir: [-40, 34, -26], sky: 0xffd9e8, ground: 0x8a6a8a, hemi: 1.75, top: '#1b1240', mid: '#6b3a78', low: '#e58a72', hill: '#8d5275', stars: 90, snow: 0xfff3f2, shade: 0xe6cfe6, road: 0xa9693a, road2: 0x9d6034, dash: 0xfff6e6, lamp: [0xffc24a, 0xff6b4a, 0xffe08a] },
   moon: { sun: 0xbfd2ff, sunI: 2.5, dir: [34, 46, -30], sky: 0xb9ccff, ground: 0x59649a, hemi: 1.75, top: '#060a22', mid: '#152a5c', low: '#4a72b4', hill: '#2c4b86', stars: 240, snow: 0xe9f0ff, shade: 0xb6c8ef, road: 0x5f6f9e, road2: 0x586795, dash: 0xffffff, lamp: [0x7fe0ff, 0xb59aff, 0xffd98a] },
   dawn: { sun: 0xfff0d0, sunI: 3, dir: [30, 44, 34], sky: 0xdff0ff, ground: 0x9aa3b8, hemi: 1.7, top: '#3f78c4', mid: '#8fbfe6', low: '#ffdcb8', hill: '#b7b4cf', stars: 0, snow: 0xffffff, shade: 0xd3e2f4, road: 0x8d86a8, road2: 0x857e9f, dash: 0xffffff, lamp: [0xe0342f, 0x2fa35a, 0xffd23f] },
@@ -117,7 +118,7 @@ export class View extends Scene3D {
     const lamps = [], signs = { 1: [], [-1]: [] };
     for (let i = 3; i < t.n; i += 7) for (const s of [-1, 1]) { const p = spot(t, i * t.step, s * (edge + 1.1)); lamps.push([p.x, p.y + 1.55, p.z, 0, 1]); }
     for (let i = 0, last = -9; i < t.n; i++) if (Math.abs(t.k[i]) > 1 / 32 && i - last > 5) { const s = Math.sign(t.k[i]), p = spot(t, i * t.step, -s * (edge + 1.4)); signs[s].push([p.x, p.y + 0.6, p.z, -p.h - s * 0.5, 1.15]); last = i; }
-    const l = many(new T.SphereGeometry(0.34, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false }), lamps); lamps.forEach((_, k) => l.setColorAt(k, C(look.lamp[(k >> 1) % look.lamp.length])));
+    const l = many(new T.SphereGeometry(0.27, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false }), lamps); lamps.forEach((_, k) => l.setColorAt(k, C(look.lamp[(k >> 1) % look.lamp.length])));
     for (const s of [1, -1]) { const [g, m] = arrow(s); many(g, m, signs[s]); }
   }
 
@@ -177,7 +178,7 @@ export class View extends Scene3D {
       if (k.on) {
         for (const [sx, sz] of [[-1, -1.05], [1, -1.05], [-1, 1], [1, 1]]) { this.e.set(-k.roll, sz < 0 ? -k.steer * 0.42 : 0, 0); this.m4.compose(this.v.set(sx * 0.98, 0.42, sz), this.q.setFromEuler(this.e), this.one).premultiply(k.root.matrixWorld.compose(k.root.position, k.root.quaternion, this.one)); this.wheels.setMatrixAt(w++, this.m4); }
         this.e.set(0, 0, k.turn); this.m4.compose(this.v.set(0, 0.95, 1.35), this.q.setFromEuler(this.e), this.one).premultiply(k.root.matrixWorld); this.keys.setMatrixAt(n++, this.m4);
-        const inWay = this.solid || i === me || how !== 'chase' || !own ? 1 : Math.min(Math.hypot(k.x - own.x, k.z - own.z) / 4.4, (Math.hypot(k.x - cp.x, k.z - cp.z) - 2) / 8); k.fade = inWay < 1 ? Math.max(0.16, inWay * inWay) : 1;
+        const inWay = i === me || how !== 'chase' || !own ? 1 : Math.min(this.solid && !(k.bits & BITS.done) ? 1 : Math.hypot(k.x - own.x, k.z - own.z) / 4.4, (Math.hypot(k.x - cp.x, k.z - cp.z) - 2) / 8); k.fade = inWay < 1 ? Math.max(0.16, inWay * inWay) : 1;
         const m = k.body.material; if (m.transparent !== k.fade < 1) { m.transparent = k.fade < 1; m.needsUpdate = true; } m.opacity = k.fade;
       }
       const far = Math.hypot(k.x - cp.x, k.z - cp.z), show = k.on && !this.hideTags && far < 85; k.tag.classList.toggle('self', i === me && how === 'chase'); if (show) this.place(k.tag, k.x, k.y + 4, k.z); else k.tag.style.display = 'none';

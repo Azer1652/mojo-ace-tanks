@@ -73,7 +73,7 @@ export class Drive extends Play {
   }
   /** { steer: -1, 0 or 1, brake }. Both sides at once is the brake, but thumbs that change over get a moment. */
   hands() {
-    const on = (...k) => k.some((c) => this.keys.has(c)); let l = on('ArrowLeft', 'KeyA'), r = on('ArrowRight', 'KeyD'), brake = on('ArrowDown', 'KeyS', 'Space'), late = 0, first = 1e18, last = 0;
+    const on = (...k) => k.some((c) => this.keys.has(c)); let l = on('ArrowLeft', 'KeyA'), r = on('ArrowRight', 'KeyD'), brake = on('ArrowDown', 'KeyS'), late = 0, first = 1e18, last = 0;
     for (const q of this.touches.values()) { if (q.s < 0) l = true; else r = true; if (q.t > last) { last = q.t; late = q.s; } first = Math.min(first, q.t); }
     if (l && r) { if (performance.now() - last > 160) brake = true; return { steer: brake ? 0 : late, brake }; }
     return { steer: l ? -1 : r ? 1 : 0, brake };
@@ -92,6 +92,7 @@ export class Drive extends Play {
       const c = k.c, up = (spot(t, c.s + 1.5).y - spot(t, c.s - 1.5).y) / 3 * Math.cos(c.h - c.road || 0); this.view.put(i, { x: c.x, y: i === me ? c.y : lerpTo(k, c.y, dt), z: c.z, h: c.h, s: c.s, v: Math.max(0, speed(c)), steer: k.steer, up: Math.atan(up), bits: k.bits }, dt);
       const w = this.view.cars && this.view.cars[i]; if (w) w.s = c.s;
     });
+    this.dress(now, dt);
     // Nobody of ours is driving: follow whoever is in front, as on television.
     let at = me, how = 'chase'; if (!own || (S.fin && now - S.fin.time > 2600)) { const l = this.standing(); at = own && !S.over ? me : l.find((i) => !S.done[i]) ?? l[0]; how = own ? 'win' : now < 0 ? 'grid' : 'side'; } else if (now < 0) how = 'grid';
     this.view.update(dt, at, how, clamp((now + 6000) / 3000, 0, 1));
@@ -104,9 +105,9 @@ export class Drive extends Play {
   drive(own, inp, now) {
     const S = this.S, t = this.t, c = own.c, p = S.players[S.me], target = Math.floor(now / TICK), help = this.helper.has(p.id) || S.fin;
     if (target - this.ran > 45) this.ran = target - 45; // the phone was busy with something else: the clock did not wait
-    const rest = this.cars.filter((k) => k !== own && k.on && !S.heats).map((k) => k.c), lead = S.heats ? 0 : Math.max(0, ...rest.map((q) => q.dist)), top = S.fin ? 0.6 : faster(p.boost) * mercy(lead - c.dist);
+    const rest = this.cars.filter((k) => k !== own && k.on && !S.heats).map((k) => k.c), lead = S.heats ? 0 : Math.max(0, ...rest.map((q) => q.dist)), top = () => (S.fin ? 0.6 : this.pace(c) * faster(p.boost) * mercy(lead - c.dist));
     while (this.ran < target) {
-      const at = ++this.ran * TICK, was = c.dist, ev = stepCar(c, help ? (S.fin ? autopilot(c, t) : { ...helped(inp.steer, c, t), ...(inp.brake && { steer: 0, brake: true }) }) : inp, t, { top: top * slipstream(c, rest) });
+      const at = ++this.ran * TICK, was = c.dist, ev = stepCar(c, help ? (S.fin ? autopilot(c, t) : { ...helped(inp.steer, c, t), ...(inp.brake && { steer: 0, brake: true }) }) : inp, t, { top: top() * slipstream(c, rest) });
       for (const e of ev) this.felt(e, c);
       this.extra(c, at);
       // Facing the wrong way for a while: someone picks the car up and puts it down again.
@@ -115,7 +116,10 @@ export class Drive extends Play {
     }
     if (now - this.sent > 48) { this.sent = now; this.send(p.id, { t: 'pos', n: S.id, c: pack(c, this.ran * TICK, bitsOf(c, S.fin)) }, true); }
   }
+  /** For other kinds of races: extra speed, what else happens to my car each tick, and what else there is to draw. */
+  pace() { return 1; }
   extra() {}
+  dress() {}
   felt(e, c) { if (e === 'wall') { sfx.wall(); this.view.thud(this.S.me); } else if (e === 'spark') sfx.spark(Math.abs(c.hold) > 1); else if (e === 'turbo' || e === 'pad') sfx.turbo(); }
   crossed(n, at) {
     const S = this.S, L = this.lap; if (L.at !== null) { const lap = at - L.at; L.best = L.best ? Math.min(L.best, lap) : lap; if (n < S.laps) this.view.float(this.cars[S.me].c.x, this.cars[S.me].c.y + 4, this.cars[S.me].c.z, lapTime(lap)); } L.n = n; L.at = at;
