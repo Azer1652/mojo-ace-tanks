@@ -15,6 +15,9 @@ import { Race } from './race/host.js';
 import { Drive } from './race/play.js';
 import { View as RaceView } from './race/view.js';
 import { TRACKS } from './race/track.js';
+import { GolfHost } from './golf/host.js';
+import { Golf } from './golf/play.js';
+import { View as GolfView } from './golf/view.js';
 
 export const GAMES = {
   tanks: {
@@ -51,5 +54,24 @@ export const GAMES = {
       ['Stay right behind someone', 'and their car keeps the wind off you.'],
       ['Cars pass through each other,', 'so nobody can push you off the road.'],
       ['Sharing one phone?', 'Everyone drives in turn, against recordings of those before them.']],
+  },
+  golf: {
+    name: 'Mini golf', icon: '⛳', blurb: 'Fewest strokes wins. Mind the puddings.',
+    Referee: GolfHost, Play: Golf, View: GolfView,
+    need: 'Need a player', boost: 'a bigger hole to aim for',
+    help: ['Show where my ball will roll (for beginners)', 'Show them where the ball will roll'],
+    options: (set, alone) => [
+      ['holes', 'Holes', [[3, '3'], [6, '6'], [9, '9']]],
+      !alone && ['puttSecs', 'Time for each hole', [[60, '1 min'], [90, '1½ min'], [150, '2½ min'], [0, 'No limit']]],
+    ],
+    tips: ['Get your ball into the hole in as few strokes as you can. Everyone plays at the same time, and balls roll right through each other.',
+      ['Drag back, let go.', 'Put a finger anywhere, pull it back like a slingshot, and let go. The arrow shows where the ball goes, and how hard.'],
+      ['Changed your mind?', 'Slide back to where you started and let go there.'],
+      ['Look around.', 'The flag button shows the whole hole. Two fingers turn the view and bring it closer.'],
+      ['Use the walls.', 'A good bounce is often the quickest way round a corner.'],
+      ['Off the grass.', 'Ice is slippery, deep snow stops a ball short, and water costs a stroke. Puddings bounce you away.'],
+      ['Chimneys', 'are short cuts. Nobody knows how the ball gets through so quickly.'],
+      ['Too many strokes?', 'At four over par you pick up the ball, and everyone goes on to the next hole.'],
+      ['With a keyboard:', 'arrow keys aim, up and down set the strength, space putts.']],
   },
 };

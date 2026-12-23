@@ -1,0 +1,32 @@
+/* Mini golf: the pull, the turn, and the scorecard. Shared looks are in style.css. */
+#golf > div { position: absolute; }
+.gf-ring, .gf-knob, .gf-band { left: 0; top: 0; will-change: transform; }
+#golf > :is(.gf-ring, .gf-knob, .gf-band) { position: fixed; }
+.gf-ring { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, .85); background: rgba(0, 0, 0, .18); }
+.gf-knob { width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255, 255, 255, .9); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+.gf-band { height: 6px; margin-top: -3px; border-radius: 3px; transform-origin: 0 50%; background: rgba(255, 255, 255, .6); }
+.gf-power { left: 50%; bottom: calc(22px + var(--sb)); width: min(240px, 56vw); height: 18px; transform: translateX(-50%); background: var(--glass); border-radius: 99px; padding: 4px; } .gf-power i { display: block; height: 100%; width: 0; min-width: 10px; border-radius: 99px; }
+
+/* A finger that shows how, until the first putt. */
+.gf-hint { left: 50%; bottom: calc(92px + var(--sb)); width: 0; height: 118px; } .gf-hint i { position: absolute; left: -3px; top: 0; width: 6px; height: 92px; border-radius: 3px; background: linear-gradient(rgba(255, 255, 255, .15), rgba(255, 255, 255, .8)); transform-origin: top; animation: gf-line 2.2s infinite; } .gf-hint b { position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 12px rgba(0, 0, 0, .45); animation: gf-pull 2.2s infinite; }
+@keyframes gf-pull { 0% { opacity: 0; transform: scale(1.5); } 15% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateY(92px); } 80%, 100% { opacity: 0; transform: translateY(92px) scale(1.5); } }
+@keyframes gf-line { 0%, 15% { transform: scaleY(0); opacity: 1; } 65% { transform: none; opacity: 1; } 80%, 100% { opacity: 0; } }
+
+.gf-eye { order: -1; } [data-game=golf] #status { max-width: calc(100vw - 134px); } #status.gf-turn { background: var(--c); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+[data-game=golf] .chip { padding: 6px 8px 8px; } [data-game=golf] .chip span { white-space: nowrap; } [data-game=golf] .chip.locked { background: rgba(24, 116, 71, .92); } [data-game=golf] .chip.locked span::after { content: ' ✓'; }
+.gf-tight .chip { max-width: 88px; font-size: 12px; gap: 4px; }
+[data-game=golf] #toasts { top: calc(132px + var(--st)); } [data-game=golf] .gf-tight ~ #toasts { top: calc(168px + var(--st)); }
+.gf-tag b { color: color-mix(in srgb, var(--c) 45%, #fff); }
+
+/* Scorecard. Nine holes have to fit on a small phone. */
+#golf > .gf-card { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(60px + var(--st)) calc(8px + var(--sr)) calc(10px + var(--sb)) calc(8px + var(--sl)); overflow-y: auto; } #golf > .gf-card[hidden] { display: none; }
+.gf-card .sheet { max-width: 520px; padding: 12px 10px 14px; gap: 10px; pointer-events: auto; animation: gf-in .35s both; } @keyframes gf-in { 0% { opacity: 0; transform: translateY(24px) scale(.96); } }
+.gf-card h2 { font-size: 25px; } .gf-card table { border-collapse: collapse; width: 100%; table-layout: fixed; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+.gf-card th { text-align: left; width: 27%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; padding-right: 4px; } .gf-card :is(td, th) { height: 27px; } .gf-card td { text-align: center; padding: 0; border-bottom: 1px solid var(--line); } .gf-card tr > th { border-bottom: 1px solid var(--line); }
+.gf-card tr:first-child, .gf-card .par { color: var(--soft); font-size: 13px; } .gf-card tr[style] th { border-left: 7px solid var(--c); padding-left: 6px; } .gf-card .mine { background: #fff3d6; }
+.gf-card .now { background: rgba(245, 181, 42, .22); } .gf-card .sum { width: 36px; font-size: 17px; font-weight: 900; } .gf-card tr:first-child .sum { font-size: 13px; } .gf-card .good { color: var(--green-d); } .gf-card .bad { color: var(--red); } .gf-card .ace { color: #fff; background: radial-gradient(circle, var(--green) 11px, transparent 12px); }
+.gf-foot .big { width: 100%; padding: 14px 10px; } .gf-foot p { font-weight: 800; color: var(--soft); padding: 8px; }
+@media (min-aspect-ratio: 1/1) { #golf > .gf-card { padding-top: calc(8px + var(--st)); } [data-game=golf] #toasts, [data-game=golf] .gf-tight ~ #toasts { top: calc(96px + var(--st)); } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { [data-game=golf] #chips { left: calc(214px + var(--sl)); right: calc(76px + var(--sr)); } .gf-card :is(td, th) { height: 23px; } .gf-card h2 { font-size: 21px; } .gf-card .sheet { gap: 6px; padding: 8px 12px 10px; } .gf-foot .big { padding: 10px; font-size: 18px; } .gf-foot p { padding: 4px; } .gf-hint { left: 74%; bottom: calc(80px + var(--sb)); } }
+@media (min-width: 1000px) and (min-height: 700px) { .gf-card .sheet { max-width: 680px; } .gf-card table { font-size: 19px; } .gf-card :is(td, th) { height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .gf-hint i, .gf-hint b, .gf-card .sheet { animation: none; } .gf-hint b { transform: translateY(92px); } }

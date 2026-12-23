@@ -52,6 +52,19 @@ There are three tracks and 2, 3 or 5 laps. Each phone times its own driver, so a
 
 💪 makes a car faster, and *Help me steer* in the in-game menu fills in what a beginner leaves out. In the Family Cup the fastest lap earns 2 extra points.
 
+### Mini golf
+
+Pick **Mini golf** at the top of the lobby and choose 3, 6 or 9 holes. They are drawn from twelve, from a gentle first lane to Santa's workshop. Everyone plays the same hole at the same time, and balls roll right through each other. Fewest strokes wins.
+
+- **To putt,** put a finger anywhere, pull back like a slingshot and let go. The arrow shows direction and strength. Slide back to where you started to cancel. Two fingers turn the view and zoom, and the flag button shows the whole hole. On a computer, use the mouse, or the arrow keys and space.
+- **Ice** is slippery, **deep snow** stops a ball short, **water** costs a stroke, **puddings** bounce you away and **chimneys** are short cuts. The windmill and the train do not wait for anyone.
+- Four strokes over par and you pick up the ball. Anyone who comes in late joins at the next hole, with two over par for each hole they missed.
+- **One phone:** everyone putts once, then it is the next person's turn. You can also play all by yourself.
+- **For beginners:** *Show where my ball will roll* draws the path, bounces included, and 💪 gives someone a bigger hole.
+- In the Family Cup, a hole in one, or else the best single hole of the match, earns the 2 extra points.
+
+To add a hole, describe it in `js/golf/courses.js` and run `npm test`, which checks that it can be finished, that par is fair and that no ball escapes.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -108,20 +121,34 @@ The race, in `js/race/`:
 | `play.js` | Steering, your own car and the HUD. |
 | `view.js`, `models.js`, `sounds.js` | The landscape, the cars, the cameras and the engine. |
 
+Mini golf:
+
+| File | Job |
+| --- | --- |
+| `js/golf/courses.js` | The holes. Add one here. |
+| `js/golf/sim.js` | How a ball rolls. Identical on every device, so only the putts are sent. |
+| `js/golf/score.js` | Counting strokes, standings and the star of the match. |
+| `js/golf/host.js` | The referee: clock, strokes and late arrivals. |
+| `js/golf/bot.js` | The elves' putts. |
+| `js/golf/play.js`, `css/golf.css` | Aiming, turns and the scorecard. |
+| `js/golf/view.js`, `js/golf/models.js` | The camera, and everything there is to see. |
+| `js/golf/sounds.js` | Taps, bounces and splashes. |
+
 Run locally with `npm start`, then open http://localhost:8080.
 
 ## Tests
 
 | Command | What it proves |
 | --- | --- |
-| `npm test` | The rules, on every map and in every mode. |
+| `npm test` | The rules, on every map and in every mode, and on every hole. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `... rough golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/live.e2e.cjs` | A match over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
+| `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |
 
 The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and (without the Safari ones) every morning in December against the live game.
 
