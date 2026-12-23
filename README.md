@@ -24,7 +24,7 @@ Beginners can turn on *Show my full aim line* from the in-game menu.
 
 ## Publish
 
-Every push to the published branch runs `.github/workflows/pages.yml`, which tests the game rules and then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
+Every push to `main` runs `.github/workflows/pages.yml`, which tests the game rules and then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
 
 ## How it works
 

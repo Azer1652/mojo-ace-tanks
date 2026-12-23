@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, claude/relaxed-rubin-pdglpt]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
