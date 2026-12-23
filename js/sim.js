@@ -18,6 +18,8 @@ export const DT = 1 / 60;
 export const FUEL = 14;
 export const MAX_HAND = 6;
 export const MAX_PLAYERS = 8;
+export const MAX_SHIELD = 60;
+export const GIFT_HEAL = 30, GIFT_SHIELD = 30;
 // Battle royale: the island loses SHRINK metres of radius per round, down to
 // MIN_LAND. SHRINK is well under FUEL, so one drive is enough to get to safety.
 export const SHRINK = 5;
@@ -198,7 +200,7 @@ function newPlayer(r) {
   return {
     id: r.id, name: r.name, color: r.color, hat: r.hat, team: r.team | 0, bot: r.bot || null, assist: !!r.assist,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 45, hull: 0,
-    hp: 100, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1,
+    hp: 100, shield: 0, frozen: false, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1,
     st: { self: 0, best: 0, glass: 0, far: 0, crates: 0 },
   };
 }
@@ -218,7 +220,7 @@ function place(S, p, x, z) {
 
 function drawCard(S, p) {
   const u = rnd(S);
-  const pool = TIERS[u < 0.58 ? 1 : u < 0.91 ? 2 : 3];
+  const pool = TIERS[u < 0.52 ? 1 : u < 0.83 ? 2 : u < 0.95 ? 3 : 4];
   let c = pick(S, pool);
   if (p.hand.includes(c)) c = pick(S, pool); // one reroll: fewer duplicates
   return c;
@@ -308,13 +310,17 @@ export function makeCommand(id, a) {
     w: a.w,
   };
 }
+/** How far this tank can drive: frozen ones stay put. */
+export const fuelOf = (p) => (p.frozen ? 0 : FUEL);
+
 /** Rejects or repairs a move that came from another device. */
 export function cleanMove(S, m, id) {
   const p = S.players.find((q) => q.id === id);
   if (!p || !m || !num(m.x) || !num(m.z)) return null;
   let { x, z } = m;
   const dx = x - p.x, dz = z - p.z, d = Math.sqrt(dx * dx + dz * dz);
-  if (d > FUEL + 0.5) { x = p.x + (dx / d) * FUEL; z = p.z + (dz / d) * FUEL; }
+  const fuel = fuelOf(p);
+  if (d > fuel + (fuel && 0.5)) { x = p.x + (dx / d) * fuel; z = p.z + (dz / d) * fuel; }
   return makeMove(id, { x, z, hull: num(m.hull) ? m.hull : p.hull });
 }
 /** Rejects or repairs a shot that came from another device. */
@@ -338,8 +344,8 @@ export function grabCrate(S, id, crate) {
 export function canReach(S, id, crate) {
   const p = S.players.find((q) => q.id === id), c = S.crates.find((q) => q.id === crate);
   if (!p || !c || !p.alive) return false;
-  const dx = c.x - p.x, dz = c.z - p.z;
-  return dx * dx + dz * dz < (FUEL + REACH + 0.5) * (FUEL + REACH + 0.5);
+  const dx = c.x - p.x, dz = c.z - p.z, far = fuelOf(p) + REACH + 0.5;
+  return dx * dx + dz * dz < far * far;
 }
 
 /** Ends the driving stage: parks everyone, then moves on to aiming. */
@@ -348,7 +354,7 @@ export function applyMoves(S, moves) {
   for (const p of S.players) {
     const m = moves.find((q) => q.id === p.id);
     if (!m || !p.alive) continue;
-    p.x = m.x; p.z = m.z; p.hull = m.hull;
+    p.x = m.x; p.z = m.z; p.hull = m.hull; p.frozen = false; // thawed: only that one drive was lost
     const r = Math.sqrt(p.x * p.x + p.z * p.z);
     const max = landLimit(S.land);
     if (r > max) { p.x *= max / r; p.z *= max / r; }
@@ -381,7 +387,7 @@ export function applyMoves(S, moves) {
 // ---------- resolving a volley ----------
 
 export function startRound(S, cmds) {
-  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.rest = []; S.still = 0; S.since = 0; S.shooter = -1;
+  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.rest = []; S.burn = []; S.still = 0; S.since = 0; S.shooter = -1;
   const n = S.players.length;
   for (let k = 0; k < n; k++) {
     const i = (S.n + k) % n, p = S.players[i]; // a different tank fires first each round
@@ -402,13 +408,28 @@ function takeCrate(S, c, i) {
   const at = S.crates.indexOf(c);
   if (at < 0) return;
   S.crates.splice(at, 1);
-  const p = S.players[i], got = [];
-  for (let k = 0; k < 2 && p.hand.length < MAX_HAND + 2; k++) {
-    const card = pick(S, TIERS[rnd(S) < 0.6 ? 2 : 3]);
-    p.hand.push(card); got.push(card);
+  const p = S.players[i], got = [], hp = p.hp, shield = p.shield;
+  // Two to four things: a weapon for certain, then any mix.
+  const u = rnd(S), n = u < 0.4 ? 2 : u < 0.8 ? 3 : 4;
+  for (let k = 0; k < n; k++) {
+    const v = rnd(S), room = p.hand.length < MAX_HAND + 2;
+    let what = k === 0 || v < 0.4 ? 'card' : v < 0.7 ? 'heal' : 'shield';
+    // Swap anything that would be wasted for something useful.
+    if (what === 'card' && !room) what = 'heal';
+    if (what === 'heal' && p.hp >= 100) what = 'shield';
+    if (what === 'shield' && p.shield >= MAX_SHIELD) what = p.hp < 100 ? 'heal' : 'card';
+    if (!p.alive) what = 'card'; // blasted open by someone's last shot
+    if (what === 'heal') p.hp = Math.min(100, p.hp + GIFT_HEAL);
+    else if (what === 'shield') p.shield = Math.min(MAX_SHIELD, p.shield + GIFT_SHIELD);
+    else if (room) {
+      const c = rnd(S), pool = TIERS[c < 0.5 ? 2 : c < 0.8 ? 3 : 4];
+      let card = pick(S, pool);
+      for (let t = 0; t < 4 && p.hand.includes(card); t++) card = pick(S, pool);
+      p.hand.push(card); got.push(card);
+    }
   }
   p.st.crates++;
-  S.events.push({ e: 'crate', id: c.id, x: c.x, z: c.z, i, got });
+  S.events.push({ e: 'crate', id: c.id, x: c.x, z: c.z, i, got, heal: p.hp - hp, shield: p.shield - shield });
 }
 
 export function muzzle(p, yaw, pitch) {
@@ -420,22 +441,32 @@ function addProj(S, w, o, x, y, z, vx, vy, vz, wait) {
   S.proj.push({ id: (S.pid = (S.pid | 0) + 1), w, o, x, y, z, vx, vy, vz, age: 0, st: 0, b: 0, glass: 0, wait: wait | 0, x0: x, z0: z });
 }
 
+/** Used on yourself: nothing is fired. */
+export const onSelf = (W) => W.kind === 'heal' || W.kind === 'shield';
+
 function launch(S, q) {
   const p = S.players[q.i], W = WEAPONS[q.w];
   // Knocked out while waiting to fire? You still get your shot.
-  if (!p.alive) { if (W.kind === 'heal') return; p.y = heightAt(S.H, p.x, p.z); }
+  if (!p.alive) { if (onSelf(W)) return; p.y = heightAt(S.H, p.x, p.z); }
   if (W.kind === 'heal') {
     const was = p.hp;
     p.hp = Math.min(100, p.hp + W.heal);
-    S.events.push({ e: 'heal', i: q.i, amt: p.hp - was });
+    S.events.push({ e: 'heal', i: q.i, w: q.w, amt: p.hp - was });
     return;
   }
-  const n = W.kind === 'cluster' || W.kind === 'strike' ? 1 : W.n || 1, v = (q.power / 100) * VMAX;
+  if (W.kind === 'shield') {
+    const was = p.shield;
+    p.shield = Math.min(MAX_SHIELD, p.shield + W.shield);
+    S.events.push({ e: 'shield', i: q.i, w: q.w, amt: p.shield - was });
+    return;
+  }
+  const n = W.sub ? 1 : W.n || 1; // with fragments, n counts those
   for (let k = 0; k < n; k++) {
+    const v = (q.power / 100) * VMAX * (1 + (W.line ? (k - (n - 1) / 2) * W.line : 0));
     const yaw = p.yaw + (W.fan ? (k - (n - 1) / 2) * W.fan : 0);
     let [x, y, z, dx, dy, dz] = muzzle(p, yaw, p.pitch);
     if (W.scatter) { dx += (rnd(S) - 0.5) * 2 * W.scatter; dy += (rnd(S) - 0.5) * 2 * W.scatter; dz += (rnd(S) - 0.5) * 2 * W.scatter; }
-    addProj(S, q.w, q.i, x, y, z, dx * v, dy * v, dz * v);
+    addProj(S, q.w, q.i, x, y, z, dx * v, dy * v, dz * v, W.rate ? k * W.rate : 0);
   }
   const m = muzzle(p, p.yaw, p.pitch);
   S.events.push({ e: 'fire', i: q.i, w: q.w, last: !p.alive, x: m[0], y: m[1], z: m[2] });
@@ -446,14 +477,15 @@ const enemies = (S, a, b) => a !== b && !(S.cfg.teams && S.players[a].team === S
 /** Late rounds of the knockout modes hit harder so matches always end. */
 export const suddenDeath = (S) => (knockout(S) && S.round > 8 ? 1 + (S.round - 8) * 0.25 : 1);
 
+/** Damages a tank, shield first. Returns how much it took. */
 function hurt(S, i, amount, o, glass = 0) {
   const p = S.players[i];
-  if (!p.alive) return;
+  if (!p.alive) return 0;
   const amt = Math.round(amount * suddenDeath(S));
-  if (amt < 1) return;
-  const real = Math.min(amt, p.hp);
-  p.hp -= real;
-  S.events.push({ e: 'dmg', i, amt: real, o, glass });
+  if (amt < 1) return 0;
+  const soak = Math.min(amt, p.shield), loss = Math.min(amt - soak, p.hp), real = soak + loss;
+  p.shield -= soak; p.hp -= loss;
+  S.events.push({ e: 'dmg', i, amt: loss, soak, o, glass });
   if (o >= 0) {
     const s = S.players[o];
     if (o === i) s.st.self += real;
@@ -464,11 +496,13 @@ function hurt(S, i, amount, o, glass = 0) {
     if (o >= 0 && enemies(S, o, i)) { S.players[o].score += 50; S.players[o].kos++; }
     S.events.push({ e: 'ko', i, o, x: p.x, y: p.y, z: p.z });
   }
+  return real;
 }
 
 function boom(S, pr, x, y, z, r, dmg, opt = {}) {
-  const o = pr.o;
-  if (opt.dig !== 0) carve(S, x, y, z, r * (opt.dig || 0.9));
+  const o = pr.o, W = WEAPONS[pr.w], dig = opt.dig === undefined ? W.dig : opt.dig, push = W.push || 1;
+  let drained = 0;
+  if (dig !== 0) carve(S, x, y, z, r * (dig || 0.9));
   S.events.push({ e: 'boom', x, y, z, r, w: pr.w, o });
   S.players.forEach((p, i) => {
     if (!p.alive || (opt.spare && i === o)) return;
@@ -484,25 +518,46 @@ function boom(S, pr, x, y, z, r, dmg, opt = {}) {
         sh.st.glass = Math.max(sh.st.glass, pr.glass);
         p.by = o;
       }
-      hurt(S, i, dmg * f * (i === o ? 0.5 : 1), o, pr.glass);
+      const took = hurt(S, i, dmg * f * (i === o ? 0.5 : 1), o, pr.glass);
+      if (W.drain && i !== o) drained += took * W.drain;
+      if (W.freeze && p.alive && !p.frozen) { p.frozen = true; S.events.push({ e: 'freeze', i, x: p.x, y: p.y, z: p.z }); }
     }
-    const k = (3 + r * 0.9) * f / Math.max(d, 0.6);
-    p.vx += dx * k; p.vz += dz * k; p.vy += (3 + r * 0.5) * f; S.rest[S.players.indexOf(p)] = null;
+    const k = ((3 + r * 0.9) * f * push) / Math.max(d, 0.6);
+    p.vx += dx * k; p.vz += dz * k; p.vy += (3 + r * 0.5) * f * Math.min(push, 1.3); S.rest[S.players.indexOf(p)] = null;
   });
+  const sh = S.players[o];
+  if (drained >= 1 && sh.alive && sh.hp < 100) {
+    const was = sh.hp;
+    sh.hp = Math.min(100, sh.hp + Math.round(drained));
+    S.events.push({ e: 'drain', i: o, amt: sh.hp - was, x, y, z });
+  }
   for (const c of S.crates.slice()) {
     const dx = c.x - x, dz = c.z - z, dy = heightAt(S.H, c.x, c.z) - y;
     if (dx * dx + dz * dz + dy * dy < (r + 1) * (r + 1)) takeCrate(S, c, o);
   }
 }
 
-function nearestEnemy(S, o, x, z) {
-  let best = null, bd = 1e9;
+/** Index of the living tank nearest to a point that `ok` accepts, or -1. */
+function nearest(S, x, z, max, ok) {
+  let best = -1, bd = max * max;
   S.players.forEach((q, i) => {
-    if (!q.alive || !enemies(S, o, i)) return;
+    if (!q.alive || !ok(i)) return;
     const d = (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z);
-    if (d < bd) { bd = d; best = q; }
+    if (d < bd) { bd = d; best = i; }
   });
   return best;
+}
+const nearestEnemy = (S, o, x, z) => S.players[nearest(S, x, z, 1e4, (i) => enemies(S, o, i))] || null;
+
+/** How high up something can start falling, just inside the glass. */
+const skyAt = (x, z) => Math.min(46, DOME_Y + Math.sqrt(Math.max((DOME_R - 3) * (DOME_R - 3) - x * x - z * z, 9)));
+
+/** Adds one of a weapon's fragments, credited to the same shot. */
+function addSub(S, b, W, x, y, z, vx, vy, vz, wait) {
+  addProj(S, W.sub, b.o, x, y, z, vx, vy, vz, wait);
+  const c = S.proj[S.proj.length - 1];
+  c.x0 = b.x0; c.z0 = b.z0; c.age = 30; c.glass = b.glass;
+  return c;
 }
 
 /** Bounces a body off the inside of the glass. Returns true if it touched. */
@@ -520,6 +575,10 @@ function fly(S, b, W) {
   const wind = W.wind === undefined ? 1 : W.wind;
   b.vy -= G * (W.g === undefined ? 1 : W.g) * DT;
   b.vx += S.wind[0] * wind * DT; b.vz += S.wind[1] * wind * DT;
+  if (W.curve) {
+    const l = Math.sqrt(b.vx * b.vx + b.vz * b.vz) || 1, ax = (-b.vz / l) * W.curve, az = (b.vx / l) * W.curve;
+    b.vx += ax * DT; b.vz += az * DT;
+  }
   b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
 }
 
@@ -535,8 +594,11 @@ function hitTank(S, b) {
 
 /** Advances one projectile. Returns false when it is finished. */
 function stepProj(S, b) {
-  if (b.wait > 0) { b.wait--; return true; }
   const W = WEAPONS[b.w];
+  if (b.wait > 0) {
+    if (--b.wait === 0 && W.rate) S.events.push({ e: 'pop', i: b.o, x: b.x, y: b.y, z: b.z });
+    return true;
+  }
   b.age++;
   if (b.age > 60 * 12) { boom(S, b, b.x, b.y, b.z, W.r, W.dmg); return false; }
 
@@ -549,6 +611,38 @@ function stepProj(S, b) {
     if (++b.b < 80) return true;
     boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
     return false;
+  }
+
+  if (W.kind === 'fuse' && b.st === 1) {
+    b.y = heightAt(S.H, b.x, b.z) + 0.7;
+    if (++b.b < W.fuse) return true;
+    boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
+    return false;
+  }
+
+  if (W.kind === 'train' && b.st === 1) {
+    const s = Math.sqrt(b.vx * b.vx + b.vz * b.vz) || 1;
+    b.vx *= W.speed / s; b.vz *= W.speed / s; b.vy = 0;
+    b.x += b.vx * DT; b.z += b.vz * DT; b.y = heightAt(S.H, b.x, b.z) + 0.7;
+    if (glassBounce(b, 1)) S.events.push({ e: 'glass', x: b.x, y: b.y, z: b.z });
+    if (hitTank(S, b) >= 0 || ++b.b > W.life) { boom(S, b, b.x, b.y, b.z, W.r, W.dmg); return false; }
+    return true;
+  }
+
+  if (W.kind === 'flame') {
+    const [gx, gz] = gradAt(S.H, b.x, b.z);
+    b.vx = (b.vx - gx * G * 0.5 * DT) * 0.95; b.vz = (b.vz - gz * G * 0.5 * DT) * 0.95;
+    b.x += b.vx * DT; b.z += b.vz * DT; b.y = heightAt(S.H, b.x, b.z) + 0.4;
+    if (++b.b % 12 === 0) S.players.forEach((p, i) => {
+      // Standing in several flames burns no faster than standing in one.
+      if (!p.alive || S.burn[i] === S.t || !(i === b.o || enemies(S, b.o, i))) return;
+      const dx = p.x - b.x, dy = p.y + 0.4 - b.y, dz = p.z - b.z;
+      if (dx * dx + dz * dz > 5.3 || dy * dy > 6) return;
+      S.burn[i] = S.t;
+      if (i !== b.o) p.by = b.o;
+      hurt(S, i, i === b.o ? W.burn / 2 : W.burn, b.o);
+    });
+    return b.b < W.life;
   }
 
   if (W.kind === 'roller' && b.st === 1) {
@@ -599,11 +693,14 @@ function stepProj(S, b) {
     S.events.push({ e: 'split', x: b.x, y: b.y, z: b.z, w: b.w });
     for (let k = 0; k < W.n; k++) {
       const a = (k * 360) / W.n + rnd(S) * 30, s = k === 0 ? 0 : 2.2 + rnd(S) * 3;
-      addProj(S, W.sub, b.o, b.x, b.y, b.z, b.vx + dsin(a) * s, rnd(S) * 3, b.vz + dcos(a) * s);
-      const c = S.proj[S.proj.length - 1];
-      c.x0 = b.x0; c.z0 = b.z0; c.age = 30; c.glass = b.glass;
+      addSub(S, b, W, b.x, b.y, b.z, b.vx + dsin(a) * s, rnd(S) * 3, b.vz + dcos(a) * s);
     }
     return false;
+  }
+  if (W.kind === 'dropper' && b.vy < 0 && b.b < W.n && b.age % 8 === 0) {
+    b.b++;
+    addSub(S, b, W, b.x, b.y - 0.8, b.z, b.vx * 0.5, -1, b.vz * 0.5);
+    S.events.push({ e: 'lay', x: b.x, y: b.y, z: b.z });
   }
 
   if (glassBounce(b, 0.88)) {
@@ -616,6 +713,7 @@ function stepProj(S, b) {
   if (tank < 0 && b.y > ground) return true;
 
   switch (W.kind) {
+    case 'train':
     case 'roller':
       if (tank >= 0) break;
       b.st = 1; b.y = ground + 0.6; b.vx *= 0.75; b.vz *= 0.75;
@@ -641,6 +739,86 @@ function stepProj(S, b) {
       boom(S, b, b.x, b.y, b.z, 3.5, W.dmg, { dig: 0 });
       S.events.push({ e: 'mound', x: b.x, y: b.y, z: b.z });
       return false;
+    case 'wall': {
+      const l = Math.sqrt(b.vx * b.vx + b.vz * b.vz) || 1, ux = b.vx / l, uz = b.vz / l;
+      for (let k = -3; k <= 3; k++) raise(S, b.x - uz * k * 2.1, b.z + ux * k * 2.1, 2.9, 4.6);
+      boom(S, b, b.x, b.y, b.z, W.r, W.dmg, { dig: 0 });
+      S.events.push({ e: 'mound', x: b.x, y: b.y, z: b.z });
+      return false;
+    }
+    case 'fuse':
+      b.st = 1; b.b = 0; b.vx = b.vy = b.vz = 0;
+      S.events.push({ e: 'hush', x: b.x, y: b.y, z: b.z });
+      return true;
+    case 'smasher':
+      boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
+      if (++b.b >= W.hops) return false;
+      b.vx = b.vz = 0; b.vy = 6.5; b.y += 0.5;
+      return true;
+    case 'stampede': {
+      boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
+      const l = Math.sqrt(b.vx * b.vx + b.vz * b.vz) || 1, ux = b.vx / l, uz = b.vz / l;
+      for (let k = 0; k < W.n; k++) {
+        const side = (k - (W.n - 1) / 2) * 2.8, back = 5 + rnd(S) * 3, x = b.x - ux * back - uz * side, z = b.z - uz * back + ux * side;
+        if (x * x + z * z < 46 * 46) addSub(S, b, W, x, heightAt(S.H, x, z) + 0.7, z, ux, 0, uz).st = 1;
+      }
+      S.events.push({ e: 'gallop', x: b.x, y: b.y, z: b.z });
+      return false;
+    }
+    case 'judge': {
+      S.events.push({ e: 'flare', x: b.x, y: b.y, z: b.z });
+      let k = 0;
+      S.players.forEach((q, i) => {
+        if (!q.alive || !enemies(S, b.o, i)) return;
+        for (let j = 0; j < W.n; j++) addSub(S, b, W, q.x + (rnd(S) - 0.5) * 4, skyAt(q.x, q.z), q.z + (rnd(S) - 0.5) * 4, 0, -16, 0, 25 + k++ * 16);
+      });
+      return false;
+    }
+    case 'spill':
+    case 'fire': {
+      const hot = W.kind === 'fire';
+      boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
+      for (let k = 0; k < W.n; k++) {
+        const a = (k * 360) / W.n + rnd(S) * 30, s = hot ? (k ? 5 + rnd(S) * 6 : 0) : 6 + rnd(S) * 3;
+        const c = addSub(S, b, W, b.x, heightAt(S.H, b.x, b.z) + 0.6, b.z, b.vx * 0.2 + dsin(a) * s, 0, b.vz * 0.2 + dcos(a) * s);
+        if (W.toss) c.vy = W.toss + rnd(S) * 3; else c.st = 1;
+      }
+      return false;
+    }
+    case 'hopper': {
+      const q = tank < 0 && b.b < W.hops ? nearestEnemy(S, b.o, b.x, b.z) : null;
+      if (!q) break;
+      const dx = q.x - b.x, dz = q.z - b.z, d = Math.sqrt(dx * dx + dz * dz), up = 8.5;
+      if (d < 2.2) break;
+      const v = Math.min(d, W.leap) / ((2 * up) / G);
+      b.b++; b.vx = (dx / d) * v; b.vz = (dz / d) * v; b.vy = up; b.y = Math.max(b.y, ground) + 0.4; b.age = 30;
+      S.events.push({ e: 'leap', x: b.x, y: b.y, z: b.z });
+      return true;
+    }
+    case 'zap': {
+      boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
+      let x = b.x, y = b.y + 0.5, z = b.z;
+      const hit = [];
+      for (const dmg of W.chain) {
+        const i = nearest(S, x, z, W.reach, (k) => enemies(S, b.o, k) && !hit.includes(k)), q = S.players[i];
+        if (!q) break;
+        hit.push(i); q.by = b.o;
+        S.events.push({ e: 'zap', x, y, z, x2: q.x, y2: q.y + 1, z2: q.z });
+        hurt(S, i, dmg, b.o, b.glass);
+        x = q.x; y = q.y + 1; z = q.z;
+      }
+      return false;
+    }
+    case 'swap': {
+      const me = S.players[b.o], j = nearest(S, b.x, b.z, W.reach, (k) => k !== b.o), q = S.players[j];
+      if (!me.alive || !q) break;
+      S.events.push({ e: 'swap', i: b.o, j, x: me.x, y: me.y, z: me.z, x2: q.x, y2: q.y, z2: q.z });
+      const [x, z] = [me.x, me.z];
+      me.x = q.x; me.z = q.z; q.x = x; q.z = z;
+      for (const k of [b.o, j]) { const p = S.players[k]; p.y = heightAt(S.H, p.x, p.z) + 0.6; p.vx = p.vy = p.vz = 0; S.rest[k] = null; }
+      if (enemies(S, b.o, j)) { q.by = b.o; hurt(S, j, W.dmg, b.o, b.glass); }
+      return false;
+    }
     case 'vortex':
       b.st = 1; b.b = 0; b.y = Math.max(b.y, ground) + 1.2; b.vx = b.vy = b.vz = 0;
       S.events.push({ e: 'vortex', x: b.x, y: b.y, z: b.z });
@@ -660,12 +838,10 @@ function stepProj(S, b) {
       S.events.push({ e: 'flare', x: b.x, y: b.y, z: b.z });
       for (let k = 0; k < W.n; k++) {
         const off = (k - (W.n - 1) / 2) * 2.7, side = (rnd(S) - 0.5) * 3;
-        const x = b.x + ux * off - uz * side, z = b.z + uz * off + ux * side;
-        const room = (DOME_R - 3) * (DOME_R - 3) - x * x - z * z;
-        const top = DOME_Y + Math.sqrt(Math.max(room, 9));
-        addProj(S, W.sub, b.o, x, Math.min(46, top), z, 0, -16, 0, 25 + k * 9);
-        const c = S.proj[S.proj.length - 1];
-        c.x0 = b.x0; c.z0 = b.z0; c.glass = b.glass; c.age = 30;
+        let x = b.x + ux * off - uz * side, z = b.z + uz * off + ux * side;
+        if (W.wide) { const a = rnd(S) * 360, d = Math.sqrt(rnd(S)) * W.wide; x = b.x + dsin(a) * d; z = b.z + dcos(a) * d; }
+        if (W.all) { const a = rnd(S) * 360, d = Math.sqrt(rnd(S)) * (S.land - 1); x = dsin(a) * d; z = dcos(a) * d; }
+        addSub(S, b, W, x, skyAt(x, z), z, 0, -16, 0, 25 + k * (W.all ? 5 : W.wide ? 6 : 9));
       }
       return false;
     }
@@ -787,7 +963,7 @@ export function finishRound(S, joins = []) {
     for (const p of S.players) {
       if (p.alive) continue;
       const [x, z] = openSpot(S, 0);
-      p.alive = true; p.hp = 100;
+      p.alive = true; p.hp = 100; p.shield = 0; p.frozen = false;
       place(S, p, x, z);
       for (const q of S.players) if (q.alive) q.y = heightAt(S.H, q.x, q.z);
     }
@@ -863,7 +1039,7 @@ export function saveState(S) {
   const bytes = new Uint8Array(S.H.buffer, S.H.byteOffset, S.H.byteLength);
   let s = '';
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-  return JSON.stringify({ ...S, H: btoa(s), events: [], proj: [], queue: [], rest: [] });
+  return JSON.stringify({ ...S, H: btoa(s), events: [], proj: [], queue: [], rest: [], burn: [] });
 }
 export function loadState(str) {
   const S = JSON.parse(str), bin = atob(S.H), bytes = new Uint8Array(bin.length);
@@ -877,7 +1053,7 @@ export function hashState(S) {
   let h = 2166136261;
   const add = (v) => { f[0] = v + 0; h = Math.imul(h ^ u[0], 16777619); h = Math.imul(h ^ u[1], 16777619); };
   add(S.rng); add(S.round); add(S.land);
-  for (const p of S.players) { add(p.x); add(p.y); add(p.z); add(p.hp); add(p.score); add(p.hand.length); }
+  for (const p of S.players) { add(p.x); add(p.y); add(p.z); add(p.hp); add(p.shield); add(p.frozen ? 1 : 0); add(p.score); add(p.hand.length); }
   for (let k = 0; k < S.H.length; k += 3) add(S.H[k]);
   return h >>> 0;
 }

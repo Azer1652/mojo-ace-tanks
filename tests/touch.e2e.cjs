@@ -20,12 +20,13 @@ const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = pr
   const start = await p.evaluate(() => { const g = window.__game.game, h = window.__game.ses.host, c = g.cur, a = (c.yaw * Math.PI) / 180; for (const S of [g.S, h.S]) { S.crates = [{ id: 900, x: c.x + Math.sin(a) * 4.5 + Math.cos(a) * 1.5, z: c.z - Math.cos(a) * 4.5 + Math.sin(a) * 1.5 }]; S.H.fill(5); } h.trips = []; window.__game.view.refresh(); return { x: c.x, z: c.z, hand: g.S.players[c.i].hand.length }; });
   const [jx, jy] = await box('#joy'); await T('touchStart', [[jx, jy]]); await T('touchMove', [[jx, jy - 45]]);
   await p.waitForFunction(() => !window.__game.game.S.crates.length, null, { timeout: 8000 });
-  const during = await get(); assert.equal(during.hand, start.hand + 2, 'two weapons, while still driving'); await snap('gift');
+  const during = await get(), gift = await p.evaluate(() => { const { game: g, ses } = window.__game, q = g.S.players[g.cur.i], h = ses.host.S.players.find((o) => o.id === q.id), pick = (o) => [o.hand.join(), o.hp, o.shield].join('|'); return { shield: q.shield, same: pick(q) === pick(h), toast: document.getElementById('toasts').textContent, bubble: window.__game.view.tanks[g.cur.i].sh }; });
+  assert.ok(during.hand > start.hand, 'a new weapon, while still driving'); assert.ok(during.hand - start.hand + gift.shield / 30 >= 2, 'and more in the same gift'); assert.ok(gift.same, 'host agrees'); assert.match(gift.toast, /opened a gift: .+( and | \+)/); await snap('gift');
   // Wait for the distance, not the clock: a slow machine draws, and so drives, slower.
   await p.waitForFunction(([x, z]) => { const c = window.__game.game.cur; return Math.hypot(c.x - x, c.z - z) > 7.8; }, [start.x, start.z], { timeout: 8000 }).catch(async () => { throw new Error('stuck after the gift: ' + JSON.stringify(await p.evaluate(([x, z]) => { const g = window.__game.game, c = g.cur; return { went: Math.hypot(c.x - x, c.z - z), fuel: c.fuel, r: Math.hypot(c.x, c.z), near: Math.min(...g.S.players.filter((q, i) => i !== c.i).map((q) => { const o = g.pose(q); return Math.hypot(o.x - c.x, o.z - c.z); })) }; }, [start.x, start.z]))); });
   await T('touchEnd', []);
   const past = await get(); assert.ok(Math.hypot(past.x - start.x, past.z - start.z) > 7.6, 'drove on past the gift');
-  await p.locator('#fire').tap(); await at('aim'); assert.equal((await get()).hand, start.hand + 2);
+  await p.locator('#fire').tap(); await at('aim'); assert.equal((await get()).hand, during.hand);
   console.log('ok gift grabbed in passing');
 
   // The first-round guide asks for each gesture and moves on once it is made.

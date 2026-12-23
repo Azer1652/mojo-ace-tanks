@@ -1,9 +1,9 @@
 // Everything you see: the globe, terrain, tanks, effects and camera.
 // Reads the simulation state, never changes it.
 import * as T from '../vendor/three.min.js';
-import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand } from './sim.js';
+import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
 import { WEAPONS } from './weapons.js';
-import { COLORS, css, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
+import { COLORS, css, shotModels, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
 
 const EDGE = 50.5, RAD = Math.PI / 180;
 const THEMES = {
@@ -16,6 +16,20 @@ const C = (h) => new T.Color(h);
 const lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, t) => { let d = b - a; d -= Math.round(d / 360) * 360; return a + d * t; };
 const MAXP = 1800, SNOW = 1100;
+
+// Shots that are not simply round, and which ones stretch along their path.
+const LONG = { log: 2.1, drill: 2.1, rocket: 2.1, cracker: 2.1, train: 1, icicle: 2.2, bell: 1, doves: 1, geese: 1, reindeer: 1 };
+const GLOW = new Set(['rocket', 'buckshot', 'brandy', 'lights', 'rings']);
+const S0 = (v) => (Math.random() - 0.5) * 2 * v;
+const shapes = {};
+function shotShape(w) {
+  const make = {
+    rings: () => new T.TorusGeometry(1.1, 0.36, 10, 20), santa: () => new T.BoxGeometry(1.7, 1.7, 1.7), wall: () => new T.BoxGeometry(2.4, 1.3, 1.1),
+    icicle: () => new T.ConeGeometry(0.8, 2, 7).rotateX(Math.PI / 2), bell: () => new T.CylinderGeometry(0.45, 1.15, 1.9, 14).rotateX(-Math.PI / 2),
+    flake: () => new T.CylinderGeometry(1.5, 1.5, 0.3, 6), lump: () => new T.DodecahedronGeometry(1.1, 0), coal: () => new T.DodecahedronGeometry(1.1, 0), lolly: () => new T.CylinderGeometry(1.2, 1.2, 0.5, 18),
+  }[w] || shotModels[w];
+  return make && (shapes[w] || (shapes[w] = make()));
+}
 
 export class View {
   constructor(canvas, tags) {
@@ -305,7 +319,16 @@ export class View {
       const tag = (k.tag = document.createElement('div')); tag.className = 'tag'; tag.style.setProperty('--c', css(COLORS[p.color % 8].hex));
       const nm = document.createElement('b'); nm.textContent = p.name;
       const hp = document.createElement('i'); hp.append(document.createElement('s')); k.bar = hp.firstChild; k.say = document.createElement('em'); k.far = document.createElement('u'); nm.append(k.far);
-      tag.append(k.say, nm, hp); this.tagBox.append(tag);
+      const sh = document.createElement('i'); sh.className = 'sh'; sh.append(document.createElement('s')); k.shBar = sh.firstChild; k.shBox = sh;
+      tag.append(k.say, nm, hp, sh); this.tagBox.append(tag);
+      k.bubble = new T.Mesh(this.bubbleGeo || (this.bubbleGeo = new T.SphereGeometry(2.75, 28, 18)), new T.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { a: { value: 0 }, hit: { value: 0 } },
+        vertexShader: 'varying vec3 vN,vP;void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}',
+        fragmentShader: 'varying vec3 vN,vP;uniform float a,hit;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vP))),2.2);gl_FragColor=vec4(mix(vec3(.12,.5,1.),vec3(.75,.93,1.),hit*.6+f*.25),min(.92,(f*1.1+.13+hit*.4)*a));}',
+      }));
+      k.bubble.position.y = 1.1; k.bubble.renderOrder = 3; k.bubble.visible = false; k.sh = 0; k.hit = 0;
+      k.ice = new T.Mesh(this.iceGeo || (this.iceGeo = new T.IcosahedronGeometry(2.35, 0)), new T.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x2a6f9a, roughness: 0.08, transparent: true, opacity: 0.55, depthWrite: false, flatShading: true }));
+      k.ice.position.y = 1; k.ice.scale.y = 0.85; k.ice.visible = false; k.root.add(k.bubble, k.ice);
       if (S.cfg.teams) {
         const m = new T.Mesh(new T.RingGeometry(1.9, 2.3, 28), new T.MeshBasicMaterial({ color: p.team ? 0x3fd07a : 0xff5148, transparent: true, opacity: 0.85, side: T.DoubleSide }));
         m.rotation.x = -Math.PI / 2; m.position.y = 0.3; k.root.add(m); tag.classList.add(p.team ? 'elves' : 'santas');
@@ -429,8 +452,13 @@ export class View {
         this.tanks[ev.i].kick = 1; if (ev.last) this.burst(x, y, z, 26, 9, [0x5a5566, 0xffb347, 0xffffff], { g: 10, life: 1.2, size: 0.8, up: 4 }); this.burst(x, y, z, 9, 5, [0xffe2a8, 0xffffff, 0xd9d9e8], { life: 0.5, size: 0.7, grow: 1.5 }); this.fireball(x, y, z, 1.5, 0xffc060, 0.18); this.addShake(x, y, z, 0.25); break;
       }
       case 'boom': {
-        this.fireball(x, y, z, ev.r * 1.05, W.color === 0xffffff ? 0xffd9a0 : W.color);
+        this.fireball(x, y, z, W.dig === 0 ? 2.2 : ev.r * 1.05, W.color === 0xffffff ? 0xffd9a0 : W.color, ev.r > 12 ? 1.1 : 0.45);
+        if (ev.r > 12) { this.shake = 2.6; this.fireball(x, y + 4, z, ev.r * 0.7, 0xffffff, 0.7); this.burst(x, y + 4, z, 120, 34, [0xffffff, 0x9a5a2c, 0xffd23f, 0x6d3f22], { g: 17, life: 2.6, size: 1, up: 14 }); this.burst(x, y, z, 40, 9, [0xd8d2dd, 0xf4f1f5], { life: 3, size: 5, grow: 3, a: 0.5, drag: 1, up: 6 }); }
         const n = Math.min(70, 12 + ev.r * 8);
+        if (W.dig === 0) { // a gust or a ring of sound, not an explosion
+          for (let k = 0; k < 44; k++) { const a = (k / 44) * 6.283, v = ev.r * 2.6; this.puff(x, y + 0.6, z, Math.cos(a) * v, 1, Math.sin(a) * v, 0.7, 1.1, k % 2 ? W.color : 0xffffff, { a: 0.7, grow: 1.5, drag: 1.6 }); }
+          this.smash(x, y, z, ev.r * 0.6); this.touch(x, z, ev.r + 2); this.addShake(x, y, z, ev.r * 0.14); break;
+        }
         this.burst(x, y, z, n, 4 + ev.r * 2, [0xffb347, 0xff7a3d, 0xffe08a], { glow: true, life: 0.55, size: 0.5 + ev.r * 0.12, drag: 2 });
         this.burst(x, y, z, n, 6 + ev.r * 1.7, [0xffffff, 0xf3e6d8, 0x9a5a2c, 0x6d3f22], { g: 19, life: 1.3, size: 0.42, up: 5 });
         this.burst(x, y, z, 10, 3 + ev.r * 0.5, [0xd8d2dd, 0xf4f1f5], { life: 1.5, size: 1 + ev.r * 0.35, grow: 1.4, a: 0.45, drag: 1.5, up: 1.5 });
@@ -440,7 +468,7 @@ export class View {
       case 'dig': this.burst(x, y, z, 4, 5, [0x9a5a2c, 0xffffff], { g: 16, life: 0.7, size: 0.4, up: 4 }); break;
       case 'thud': this.burst(x, y, z, 8, 5, [0xffffff], { g: 14, life: 0.6, up: 3 }); break;
       case 'split': this.burst(x, y, z, 18, 8, [0xfff6e6, 0xd8232a, 0xffd23f], { life: 0.7, size: 0.5 }); break;
-      case 'mound': this.touch(x, z, 9); this.burst(x, y + 3, z, 40, 9, [0xffffff, 0xdff4ff], { g: 12, life: 1.3, size: 0.7, up: 6 }); break;
+      case 'mound': this.touch(x, z, 12); this.burst(x, y + 3, z, 40, 9, [0xffffff, 0xdff4ff], { g: 12, life: 1.3, size: 0.7, up: 6 }); break;
       case 'vortex': this.fireball(x, y, z, 4, 0x5cc8ff, 0.8); break;
       case 'flare': this.burst(x, y, z, 26, 4, [0xff3b3b, 0xff8a6a], { glow: true, life: 1.4, size: 0.8, up: 9 }); break;
       case 'hop': for (const [a, b, c] of [[x, y, z], [ev.x2, ev.y2, ev.z2]]) this.burst(a, b + 1, c, 26, 6, [0x44405c, 0xb98cff, 0xffffff], { life: 0.9, size: 0.9, grow: 1 }); this.tanks[ev.i].warp = true; break;
@@ -448,17 +476,38 @@ export class View {
       case 'ko': this.fireball(x, y + 1, z, 5, 0xffd23f, 0.6); this.burst(x, y + 1, z, 60, 15, [0xe0342f, 0xffd23f, 0x35cfc0, 0xffffff, 0x9a5be0], { g: 14, life: 2, size: 0.5, up: 7 }); this.addShake(x, y, z, 1.6); break;
       case 'shrink': this.breakRim(ev.to); break;
       case 'plunge': this.burst(x, 1, z, 40, 9, [0x9fdcf5, 0xffffff, 0x2b6f9e], { g: 16, life: 1.2, size: 0.6, up: 9 }); this.tanks[ev.i].warp = true; break;
+      case 'dmg': if (ev.soak) { const t = this.tanks[ev.i]; t.hit = 1; if (!this.S.players[ev.i].shield) this.burst(t.x, t.y + 1.3, t.z, 26, 9, [0x9fdcff, 0xffffff], { glow: true, life: 0.7, size: 0.5 }); } break;
+      case 'shield': { const t = this.tanks[ev.i]; t.hit = 1; this.burst(t.x, t.y + 1.3, t.z, 20, 4, [0x6cc4ff, 0xffffff], { glow: true, life: 0.9, size: 0.5, up: 2 }); break; }
+      case 'freeze': this.burst(x, y + 1, z, 34, 8, [0xbfeaff, 0xffffff, 0x7fc8f0], { g: 10, life: 1.1, size: 0.5, up: 4 }); break;
+      case 'drain': { // hearts fly from the victim to the shooter
+        const t = this.tanks[ev.i];
+        for (let k = 0; k < 26; k++) { const l = 0.7 + Math.random() * 0.6; this.puff(x, y + 1, z, (t.x - x) / l + Math.random() * 4 - 2, (t.y + 1 - y) / l + 3, (t.z - z) / l + Math.random() * 4 - 2, l, 0.7, k % 2 ? 0xff6b8a : 0x7ff0b0, { glow: true, drag: 0 }); }
+        break;
+      }
+      case 'zap': {
+        const n = 22; let ox = 0, oy = 0, oz = 0;
+        for (let k = 0; k <= n; k++) {
+          const u = k / n, w = Math.sin(u * Math.PI) * 1.1; ox = (ox + Math.random() - 0.5) * 0.8; oy = (oy + Math.random() - 0.5) * 0.8; oz = (oz + Math.random() - 0.5) * 0.8;
+          this.puff(x + (ev.x2 - x) * u + ox * w, y + (ev.y2 - y) * u + oy * w + w, z + (ev.z2 - z) * u + oz * w, 0, 0, 0, 0.55, 1.1, k % 3 ? 0xfff6b0 : [0xff5a5a, 0x5affa0, 0x6cc4ff][(k / 3 | 0) % 3], { glow: true });
+        }
+        this.fireball(ev.x2, ev.y2, ev.z2, 2.4, 0xfff27a, 0.3); this.addShake(ev.x2, ev.y2, ev.z2, 0.5); break;
+      }
+      case 'swap': for (const [a, b, c] of [[x, y, z], [ev.x2, ev.y2, ev.z2]]) this.burst(a, b + 1, c, 30, 7, [0xe23b32, 0xffffff, 0xffd23f], { life: 1, size: 0.8, grow: 1 }); this.tanks[ev.i].warp = this.tanks[ev.j].warp = true; break;
+      case 'pop': this.tanks[ev.i].kick = 0.7; this.fireball(x, y, z, 0.9, 0xffc060, 0.09); break;
+      case 'hush': this.fireball(x, y, z, 3, 0xfff0a8, 1.4); break;
+      case 'gallop': this.burst(x, y, z, 30, 12, [0xffffff], { life: 1.2, size: 1.2, grow: 1.5, a: 0.6 }); this.addShake(x, y, z, 1.2); break;
+      case 'leap': this.burst(x, y, z, 10, 5, [0xffffff, 0x7a4fd0], { g: 14, life: 0.6, up: 3 }); break;
       case 'heal': { const t = this.tanks[ev.i]; this.burst(t.x, t.y + 1.5, t.z, 24, 3, [0xff8a9a, 0xffd9a0], { glow: true, life: 1.3, size: 0.6, up: 4 }); break; }
     }
   }
   addShake(x, y, z, a) { this.shake = Math.min(1.6, this.shake + a / (1 + Math.hypot(this.pos.x - x, this.pos.y - y, this.pos.z - z) / 60)); }
   floater(i, amt, cls) {
-    const t = this.tanks[i], sign = cls === 'heal' ? '+' : '-';
+    const t = this.tanks[i], sign = cls === 'heal' || cls === 'guard' ? '+' : '-';
     // Rapid hits add up in one number instead of piling on top of each other.
     const old = this.floaters.find((f) => f.i === i && f.cls === cls && f.t < 0.7);
     if (old) { old.amt += amt; old.t = 0; old.el.textContent = sign + old.amt; return; }
     const el = document.createElement('div'); el.className = 'floater ' + cls; el.textContent = sign + amt; this.tagBox.append(el);
-    this.floaters.push({ el, amt, cls, x: t.x, y: t.y + 4.6, z: t.z, t: 0, i });
+    this.floaters.push({ el, amt, cls, x: t.x, y: t.y + (cls === 'guard' || cls === 'soak' ? 6.6 : 4.6), z: t.z, t: 0, i });
   }
   say(i, text) { const t = this.tanks[i]; if (!t) return; t.say.textContent = text; t.say.classList.remove('on'); void t.say.offsetWidth; t.say.classList.add('on'); }
 
@@ -475,22 +524,35 @@ export class View {
         s = this.shotPool.pop();
         if (!s) {
           s = { m: new T.Mesh(this.shotGeo || (this.shotGeo = new T.IcosahedronGeometry(1, 2)), new T.MeshStandardMaterial({ roughness: 0.3 })), sh: new T.Mesh(this.shadeGeo, new T.MeshBasicMaterial({ color: 0x1a1030, transparent: true, opacity: 0.4, depthWrite: false })) };
-          s.m.castShadow = false; this.scene.add(s.m, s.sh);
+          s.mat = s.m.material; s.m.castShadow = false; this.scene.add(s.m, s.sh);
         }
-        s.m.material.color.set(W.color); s.m.material.emissive.set(W.color).multiplyScalar(0.35);
-        const long = b.w === 'log' || b.w === 'drill' || b.w === 'rocket' || b.w === 'cracker';
-        s.long = long; s.m.scale.set(W.size, W.size, W.size * (long ? 2.1 : 1)); s.m.visible = s.sh.visible = true;
+        s.m.material = shotModels[b.w] ? this.toyMat || (this.toyMat = toyMaterial()) : s.mat; s.mat.color.set(W.color); s.mat.emissive.set(W.color).multiplyScalar(0.35);
+        const long = LONG[b.w];
+        s.long = !!long; s.m.geometry = shotShape(b.w) || this.shotGeo; s.m.scale.set(W.size, W.size, W.size * (long || 1)); s.m.visible = s.sh.visible = true;
         this.shots.set(b.id, s);
       }
       s.m.position.set(b.x, b.y, b.z);
-      if (s.long && b.st === 0) s.m.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz); else if (b.w === 'log') s.m.rotation.set(0, Math.atan2(b.vx, b.vz) + Math.PI / 2, 0); else s.m.rotation.set(this.time * 6, this.time * 4, 0);
+      if (s.long && (b.st === 0 || W.kind === 'train')) s.m.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz); else if (b.w === 'log') s.m.rotation.set(0, Math.atan2(b.vx, b.vz) + Math.PI / 2, 0); else s.m.rotation.set(this.time * 6, this.time * 4, 0);
       if (W.kind === 'vortex' && b.st === 1) {
         s.m.scale.setScalar(1.2 + Math.sin(this.time * 20) * 0.2);
         for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28, r = 4 + Math.random() * 9; this.puff(b.x + Math.cos(a) * r, b.y + Math.random() * 3, b.z + Math.sin(a) * r, -Math.cos(a) * r * 1.8 - Math.sin(a) * 9, 1, -Math.sin(a) * r * 1.8 + Math.cos(a) * 9, 0.55, 0.6, 0xaee4ff, { glow: true }); }
       }
+      if (b.w === 'reindeer') { // galloping
+        s.m.position.y += 0.5 + Math.abs(Math.sin(this.time * 11 + b.id * 1.7)) * 1.1; s.m.rotateX(Math.sin(this.time * 11 + b.id * 1.7) * 0.18);
+        if (Math.random() < 0.35) this.puff(b.x, b.y - 0.3, b.z, S0(1.5), 1.5, S0(1.5), 0.6, 0.8, 0xffffff, { a: 0.6, grow: 1 });
+      } else if (W.kind === 'smasher') s.m.rotation.set(0, this.time * 2, 0);
+      else if (W.kind === 'fuse' && b.st === 1) {
+        const u = b.b / W.fuse; // all is calm, all is bright
+        s.m.scale.setScalar(W.size * (1 + u * 1.6 + Math.sin(this.time * (4 + u * 26)) * 0.12)); this.flash.position.set(b.x, b.y + 4, b.z); this.flash.color.set(0xfff0a8); this.flash.intensity = 60 + u * 700;
+        if (Math.random() < 0.5) this.puff(b.x + S0(5), b.y + Math.random() * 7, b.z + S0(5), 0, 1, 0, 1, 0.5, 0xfff0a8, { glow: true });
+      }
+      if (W.kind === 'flame') {
+        s.m.visible = false;
+        for (let k = 0; k < 2; k++) this.puff(b.x + Math.random() * 1.6 - 0.8, b.y - 0.2, b.z + Math.random() * 1.6 - 0.8, S0(1), 2.5 + Math.random() * 2.5, S0(1), 0.5, 0.9, [0xff7a1f, 0xffb347, 0xff4a2a][(Math.random() * 3) | 0], { glow: true, grow: -0.8 });
+      } else if (b.w === 'train' && b.st === 1) this.puff(b.x, b.y + 0.9, b.z, S0(0.6), 2.6, S0(0.6), 0.9, 0.6, 0xe8e4ee, { a: 0.7, grow: 1.4 });
       const h = heightAt(this.S.H, b.x, b.z);
       s.sh.position.set(b.x, h + 0.2, b.z); s.sh.scale.setScalar(W.size * 1.2 + Math.max(0, b.y - h) * 0.02); s.sh.visible = b.y > h;
-      if (b.st === 0) this.puff(b.x, b.y, b.z, 0, 0.3, 0, 0.65, W.size * 0.95, b.w === 'snowball' ? 0xdfeeff : W.color, { a: 0.6, glow: b.w === 'rocket' || b.w === 'buckshot', drag: 0 });
+      if (b.st === 0) this.puff(b.x, b.y, b.z, 0, 0.3, 0, 0.65, W.size * 0.95, b.w === 'snowball' ? 0xdfeeff : W.color, { a: 0.6, glow: GLOW.has(b.w), drag: 0 });
     }
     for (const [id, s] of this.shots) if (!now.has(id)) { this.freeShot(s); this.shots.delete(id); }
   }
@@ -509,6 +571,11 @@ export class View {
         const x = o ? o.x : p.x, z = o ? o.z : p.z, y = o ? heightAt(S.H, x, z) : p.y;
         const f = k.warp || k.wasDead ? 1 : fast ? 0.6 : o && o.mine ? 1 : 1 - Math.exp(-9 * dt), fa = o && o.mine ? 1 : 1 - Math.exp(-12 * dt);
         k.warp = k.wasDead = false;
+        // Shield bubble (brighter the stronger it is) and a block of ice.
+        k.sh = lerp(k.sh, p.shield ? 0.55 + p.shield / 130 : 0, 1 - Math.exp(-6 * dt)); k.hit *= Math.exp(-5 * dt);
+        k.bubble.visible = p.alive && (k.sh > 0.02 || k.hit > 0.05);
+        k.bubble.material.uniforms.a.value = Math.max(k.sh, k.hit); k.bubble.material.uniforms.hit.value = k.hit; k.bubble.scale.setScalar(1 + k.hit * 0.12 + Math.sin(this.time * 2.4 + i) * 0.012);
+        k.ice.visible = p.alive && p.frozen;
         if (fast || f === 1) { k.x = lerp(k.x, x, f); k.y = lerp(k.y, y, f); k.z = lerp(k.z, z, f); } else {
           // Between volleys, others drive to their spot instead of sliding there.
           const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz), s = d > 0.01 ? Math.min(f, (13 * dt) / d) : 1;
@@ -572,8 +639,8 @@ export class View {
       P.set(c.x - (c.vx / s) * 15, c.y + 8, c.z - (c.vz / s) * 15); L.set(c.x, c.y - 1, c.z);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 3); k = 4.5;
     } else if (c.mode === 'spot') {
-      const a = Math.atan2(this.pos.x - c.x, this.pos.z - c.z), d = 21 * fit;
-      P.set(c.x + Math.sin(a) * d, c.y + 14, c.z + Math.cos(a) * d); L.set(c.x, c.y, c.z);
+      const a = Math.atan2(this.pos.x - c.x, this.pos.z - c.z), far = c.far || 1, d = 21 * fit * far;
+      P.set(c.x + Math.sin(a) * d, c.y + 14 * far, c.z + Math.cos(a) * d); L.set(c.x, c.y, c.z);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 3); k = 3.5;
     } else {
       const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom * (this.shrink || 1) * (this.S ? 0.62 + 0.38 * (this.S.land / 46) : 1), a = o.yaw * RAD, e = o.pitch * RAD;
@@ -613,6 +680,7 @@ export class View {
       const far = this.from && this.from.i !== i ? ` ${Math.round(Math.hypot(k.x - this.from.x, k.z - this.from.z))} m` : '';
       if (k.ft !== far) { k.ft = far; k.far.textContent = far; }
       k.tag.classList.toggle('lined', this.lined === i);
+      if (k.shown !== p.shield) { k.shown = p.shield; k.shBar.style.width = (p.shield / MAX_SHIELD) * 100 + '%'; k.shBox.hidden = !p.shield; }
       if (k.hp !== p.hp) { k.hp = p.hp; k.bar.style.width = p.hp + '%'; k.bar.className = p.hp < 35 ? 'low' : ''; }
     });
     this.floaters = this.floaters.filter((f) => {

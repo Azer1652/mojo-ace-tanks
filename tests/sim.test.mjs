@@ -61,7 +61,96 @@ test('every weapon resolves and does something', () => {
     assert.equal(p.hand.length, w === 'snowball' ? 1 : 0, w + ' consumed');
     if (w === 'cocoa') assert.equal(p.hp, 90);
     else if (w === 'chimney') assert.ok(seen.has('hop'));
+    else if (w === 'armour') assert.equal(p.shield, 50);
+    else if (w === 'santa') assert.ok(seen.has('swap') || seen.has('boom')); // a lonely landing just goes bang
+    else if (WEAPONS[w].dig === 0) assert.ok(seen.has('boom') && !before.some((h, k) => h !== S.H[k]), w + ' leaves no crater');
     else assert.ok(before.some((h, k) => h !== S.H[k]), w + ' changed the ground');
+  }
+});
+
+// Flat ground, no wind, and rivals placed relative to where a shot comes down.
+function range(w, spots, o = {}) {
+  const S = match({ roster: roster(spots.length + 1), ...o }), p = S.players[0];
+  S.H.fill(6); S.wind = [0, 0]; S.crates = []; Object.assign(p, { x: -20, z: 0, y: 6, hp: 50, hand: [w] });
+  const aim = shot(S, 0, { yaw: 90, pitch: 45, power: 60, w }), end = sim.tracePath(S, p, aim, w, 700);
+  spots.forEach(([ahead, side], k) => Object.assign(S.players[k + 1], { x: end.x + ahead, z: end.z + side, y: 6 }));
+  const log = []; sim.applyMoves(S, []); sim.startRound(S, [aim]);
+  while (sim.stepRound(S)) { log.push(...S.events.map((e) => ({ ...e, t: S.t }))); S.events.length = 0; }
+  return { S, p, foes: S.players.slice(1), end, log, of: (e) => log.filter((q) => q.e === e) };
+}
+const FAR = [0, 40];
+
+test('new weapons: each does what its card says', () => {
+  let r = range('frost', [[0, 0]]);
+  assert.ok(r.foes[0].frozen && !r.p.frozen, 'frost freezes the one it hits');
+  r = range('mistletoe', [[0, 0]]); assert.ok(r.p.hp > 65 && r.p.hp - 50 <= 100 - r.foes[0].hp, 'mistletoe gives health back');
+  r = range('lights', [[4, 0], [12, 0], [20, 0], [28, 0]]);
+  assert.equal(r.of('zap').length, 3); assert.deepEqual(r.foes.map((q) => q.hp < 100), [true, true, true, false], 'lights jump along three rivals');
+  r = range('santa', [[5, 0], FAR]); assert.ok(Math.hypot(r.p.x - r.end.x - 5, r.p.z) < 0.5 && Math.abs(r.foes[0].x + 20) < 0.5, 'santa swaps places');
+  r = range('wall', [FAR]); assert.ok(sim.heightAt(r.S.H, r.end.x, 5) > 10 && sim.heightAt(r.S.H, r.end.x, -5) > 10 && sim.heightAt(r.S.H, r.end.x + 6, 0) < 7, 'wall stands across the shot');
+  r = range('train', [[14, 0], FAR]); assert.ok(r.of('boom')[0].x > r.end.x + 10 && r.foes[0].hp < 70, 'train drives on into someone');
+  r = range('lord', [[10, 6], FAR]); assert.ok(r.of('leap').length >= 2 && r.foes[0].hp < 85, 'lord leaps at a rival');
+  r = range('brandy', [[2, 0], FAR]); assert.ok(r.of('dmg').filter((e) => e.i === 1).length > 4 && r.foes[0].hp > 25, 'brandy burns bit by bit');
+  r = range('geese', [FAR]); assert.equal(r.of('lay').length, 6); assert.equal(r.of('boom').length, 7);
+  r = range('rings', [FAR]); { const x = r.of('boom').map((e) => e.x).sort((a, b) => a - b); assert.equal(x.length, 5); assert.ok(x[4] - x[0] > 6 && r.of('boom').every((e) => Math.abs(e.z) < 0.5), 'rings land in a line'); }
+  r = range('lolly', [FAR]); assert.ok(r.end.z > 6, 'lolly curves right, ended at ' + r.end.z);
+  r = range('chestnuts', [FAR]); assert.equal(r.of('boom').length, 6);
+  r = range('hail', [FAR]); assert.equal(r.of('boom').length, 12);
+  r = range('doves', [[6, 6], [6, -6]]); assert.ok(r.foes.every((q) => q.hp < 100), 'each dove finds someone');
+  r = range('sneeze', [[1.5, 0]]); assert.ok(r.foes[0].x - r.end.x > 7 && r.foes[0].hp >= 65, 'sneeze moves more than it hurts: ' + (r.foes[0].x - r.end.x) + ', ' + r.foes[0].hp);
+  r = range('bell', [[8, 0], [0, 8], [-8, 0]]); assert.ok(r.foes.every((q) => q.hp < 100), 'bell reaches everyone near');
+  r = range('gatling', [[0, 0]]); assert.equal(r.of('pop').length, 23); assert.equal(r.of('boom').length, 24);
+  r = range('silent', [[9, 0], [30, 0]]); assert.ok(r.of('boom')[0].t - r.of('hush')[0].t > 150 && r.foes[0].hp < 60 && r.foes[1].hp === 100, 'a long silence, then a very big bang');
+  r = range('fruitcake', [[2, 0], FAR]); assert.equal(r.of('boom').length, 5); assert.ok(sim.heightAt(r.S.H, r.end.x, r.end.z) < 1);
+  r = range('stampede', [[12, 9], [14, -9], FAR]); assert.ok(r.foes[0].hp < 80 && r.foes[1].hp < 80, 'the herd is wide');
+  r = range('clementines', [FAR]); assert.equal(r.of('boom').length, 6);
+  r = range('naughty', [[20, 20], [-10, -25], FAR]); assert.ok(r.foes.every((q) => q.hp < 100) && r.p.hp === 50, 'every rival, not you');
+  r = range('blizzard', [FAR]); assert.equal(r.of('boom').length, 40);
+  r = range('shovel', [FAR]); assert.ok(sim.heightAt(r.S.H, r.end.x, r.end.z) < 1, 'shovel digs right down');
+});
+
+test('a shield takes damage before health does, and counts as damage dealt', () => {
+  const plain = range('bauble', [[0, 0]]), S = plain.S, took = 100 - plain.foes[0].hp;
+  assert.ok(took > 35 && plain.p.score === took);
+  for (const shield of [10, 60]) {
+    const T = match({ roster: roster(2) }), [a, b] = T.players;
+    T.H.fill(6); T.wind = [0, 0]; T.crates = []; Object.assign(a, { x: -20, z: 0, hand: ['bauble'] });
+    const aim = shot(T, 0, { yaw: 90, pitch: 45, power: 60, w: 'bauble' }), end = sim.tracePath(T, { ...a, y: 6 }, aim, 'bauble', 700);
+    Object.assign(b, { x: end.x, z: end.z, shield }); sim.applyMoves(T, []); sim.runRound(T, [aim]);
+    assert.equal(b.shield, Math.max(0, shield - took)); assert.equal(b.hp, 100 - Math.max(0, took - shield)); assert.equal(a.score, took);
+    assert.notEqual(sim.hashState(T), sim.hashState({ ...T, players: [a, { ...b, shield: b.shield + 1 }] }), 'phones compare shields too');
+  }
+  assert.ok(S);
+});
+
+test('a frozen tank misses exactly one drive', () => {
+  const S = match(), p = S.players[0]; p.frozen = true;
+  const m = sim.cleanMove(S, { x: p.x + 9, z: p.z, hull: 0 }, 'p0'); assert.ok(Math.abs(m.x - p.x) < 0.01, 'cannot drive');
+  S.crates = [{ id: 5, x: p.x + 9, z: p.z }]; assert.equal(sim.canReach(S, 'p0', 5), false);
+  const b = botMove(S, 'p0'); assert.ok(Math.hypot(b.x - p.x, b.z - p.z) < 0.02);
+  sim.applyMoves(S, [m]); assert.equal(p.frozen, false); sim.runRound(S, []);
+  assert.ok(Math.abs(sim.cleanMove(S, { x: p.x + 9, z: p.z, hull: 0 }, 'p0').x - p.x - 9) < 0.02, 'drives again');
+});
+
+test('gifts hold two to four things: weapons, health and shields', () => {
+  const sizes = new Set(), mixes = new Set();
+  for (let seed = 1; seed <= 300; seed++) {
+    const S = match({ seed }), p = S.players[0]; Object.assign(p, { hp: 20, hand: [] });
+    S.crates = [{ id: 1, x: p.x, z: p.z }]; S.events = []; sim.grabCrate(S, 'p0', 1);
+    const e = S.events.find((q) => q.e === 'crate'), n = e.got.length + e.heal / sim.GIFT_HEAL + e.shield / sim.GIFT_SHIELD;
+    assert.ok(e.got.length >= 1, 'always a weapon'); assert.equal(new Set(e.got).size, e.got.length, 'all different'); assert.deepEqual(p.hand, e.got); assert.equal(p.hp, 20 + e.heal); assert.equal(p.shield, e.shield);
+    if (e.shield < sim.MAX_SHIELD && p.hp < 100) sizes.add(n);
+    mixes.add(`${e.got.length > 1 ? 'W' : 'w'}${e.heal ? 'h' : ''}${e.shield ? 's' : ''}`);
+  }
+  assert.deepEqual([...sizes].sort(), [2, 3, 4]); assert.deepEqual([...mixes].sort(), ['W', 'Wh', 'Whs', 'Ws', 'wh', 'whs', 'ws'].sort());
+});
+
+test('nothing in a gift goes to waste', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const full = match({ seed }), p = full.players[0]; p.hand = Array(8).fill('bauble'); p.hp = 60;
+    full.crates = [{ id: 1, x: p.x, z: p.z }]; sim.grabCrate(full, 'p0', 1); assert.equal(p.hand.length, 8); assert.ok(p.hp > 60 || p.shield > 0, 'full hand');
+    const fit = match({ seed }), q = fit.players[0]; q.hand = [];
+    fit.crates = [{ id: 1, x: q.x, z: q.z }]; sim.grabCrate(fit, 'p0', 1); assert.equal(q.hp, 100); assert.ok(q.hand.length + q.shield / 30 >= 2, 'full health');
   }
 });
 
@@ -129,11 +218,12 @@ test('a gift is grabbed by driving past it, first come first served', () => {
   assert.ok(sim.canReach(S, 'p0', 7) && !sim.canReach(S, 'p0', 99));
   assert.equal(sim.canReach(S, 'p2', 7), Math.hypot(S.players[2].x - p.x - 5, S.players[2].z - p.z) < sim.FUEL + sim.REACH + 0.5);
   for (const M of [S, T]) { assert.equal(sim.grabCrate(M, 'p0', 7), true); assert.equal(sim.grabCrate(M, 'p1', 7), false); }
-  assert.equal(p.hand.length, 2); assert.equal(q.hand.length, 0);
+  const got = p.hand.length;
+  assert.ok(got >= 1); assert.equal(q.hand.length, 0); assert.equal(q.shield, 0);
   // Drives on and parks far from where the gift was: it keeps the weapons.
   const away = sim.makeMove('p0', { x: p.x - 6, z: p.z });
   for (const M of [S, T]) sim.applyMoves(M, [away]);
-  assert.equal(p.hand.length, 2); assert.equal(sim.hashState(S), sim.hashState(T));
+  assert.equal(p.hand.length, got); assert.equal(sim.hashState(S), sim.hashState(T));
   assert.equal(sim.grabCrate(S, 'p0', 7), false, 'not once aiming has begun');
 });
 
@@ -141,7 +231,7 @@ test('a gift you drive onto can be used in the same round', () => {
   const S = match(), p = S.players[0];
   S.crates = [{ id: 1, x: p.x + 4, z: p.z }]; p.hand = [];
   sim.applyMoves(S, [sim.makeMove('p0', { x: p.x + 4, z: p.z })]);
-  assert.equal(p.hand.length, 2); assert.equal(S.crates.length, 0);
+  assert.ok(p.hand.length >= 1); assert.equal(S.crates.length, 0);
   assert.equal(sim.cleanCommand(S, shot(S, 0, { w: p.hand[0] }), 'p0').w, p.hand[0]);
 });
 
@@ -206,7 +296,7 @@ test('shots play one at a time, and the order rotates', () => {
     while (more) {
       const flying = new Set(S.proj.map((b) => b.o));
       more = sim.stepRound(S);
-      for (const e of S.events) if (e.e === 'fire' || e.e === 'heal') { assert.equal(flying.size, 0, 'fired while another shell was in the air'); order.push(e.i); }
+      for (const e of S.events) if (e.e === 'fire' || e.e === 'heal' || e.e === 'shield') { assert.equal(flying.size, 0, 'fired while another shell was in the air'); order.push(e.i); }
       assert.ok(new Set(S.proj.map((b) => b.o)).size <= 1);
       S.events.length = 0;
     }

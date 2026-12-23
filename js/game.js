@@ -99,7 +99,7 @@ export class Game {
   takeSeat(id) {
     const i = this.S.players.findIndex((p) => p.id === id), p = this.S.players[i], m = this.mem[id] || {};
     const w = m.w && p.hand.includes(m.w) ? m.w : 'snowball';
-    this.cur = { id, i, x: p.x, z: p.z, hull: p.hull, fuel: sim.FUEL, yaw: m.n === this.S.n ? m.yaw : p.yaw, pitch: m.pitch || 45, power: m.power || 55, w };
+    this.cur = { id, i, x: p.x, z: p.z, hull: p.hull, fuel: sim.fuelOf(p), full: sim.fuelOf(p), yaw: m.n === this.S.n ? m.yaw : p.yaw, pitch: m.pitch || 45, power: m.power || 55, w };
     this.phase = 'aim'; this.joy = [0, 0]; this.pad.span = 0; this.linedUp = -1;
     this.eye.yaw = this.cur.yaw + (this.stage === 'aim' ? this.eye.off : 0);
     this.readyAt = performance.now() + 800;
@@ -171,7 +171,7 @@ export class Game {
       this.dirty = false;
       const at = { x: c.x, z: c.z, y: sim.heightAt(this.S.H, c.x, c.z) }, W = WEAPONS[c.w];
       let path = null;
-      if (this.stage === 'move' || W.kind === 'heal') this.view.setAim(null);
+      if (this.stage === 'move' || sim.onSelf(W)) this.view.setAim(null);
       else { path = sim.aimHint(this.S, at, c, c.w, this.helper.has(c.id)); this.view.setAim(path); }
       if (this.stage === 'aim') this.sight(path);
       this.readout(); if (this.stage === 'move') this.describe(); this.unsent = true;
@@ -240,20 +240,36 @@ export class Game {
     const S = this.S, nm = (i) => S.players[i].name, sunk = new Set();
     for (const ev of S.events) {
       this.view.event(ev);
-      if (ev.e === 'boom') { this.focus = { x: ev.x, y: ev.y, z: ev.z, t: this.view.time, mine: ev.o === this.me }; sfx.boom(ev.r); if (ev.o === this.me) buzz(Math.min(120, ev.r * 14)); }
+      if (ev.e === 'boom') { this.focus = { x: ev.x, y: ev.y, z: ev.z, t: this.view.time, mine: ev.o === this.me, far: ev.r > 12 ? 2 : 1 }; (WEAPONS[ev.w].dig === 0 && sfx[ev.w] ? sfx[ev.w] : sfx.boom)(ev.r); if (ev.o === this.me) buzz(Math.min(120, ev.r * 14)); }
       else if (ev.e === 'dmg') {
-        this.view.floater(ev.i, ev.amt, ev.i === this.me ? 'ouch' : '');
+        if (ev.soak) { this.view.floater(ev.i, ev.soak, 'soak'); sfx.soak(); }
+        if (ev.amt) this.view.floater(ev.i, ev.amt, ev.i === this.me ? 'ouch' : '');
         if (ev.glass > 0 && ev.o >= 0 && ev.o !== ev.i) this.toast(`${nm(ev.o)}: trick shot off the glass!`, S.players[ev.o].color);
         this.chips();
       } else if (ev.e === 'ko') { this.toast(sunk.has(ev.i) ? `${nm(ev.i)} went down with the ice` : ev.o === ev.i ? `${nm(ev.i)} knocked themselves out` : `${nm(ev.o)} knocked out ${nm(ev.i)}`, S.players[ev.o].color); sfx.ko(); if (ev.i === this.me) buzz([80, 60, 160]); }
-      else if (ev.e === 'crate') { this.toast(`${nm(ev.i)} opened a gift` + (this.seats.has(S.players[ev.i].id) ? ': ' + ev.got.map((g) => WEAPONS[g].name).join(' and ') : ''), S.players[ev.i].color); sfx.crate(); }
-      else if (ev.e === 'heal') { this.view.floater(ev.i, ev.amt, 'heal'); sfx.heal(); this.chips(); }
-      else if (ev.e === 'fire') { if (ev.last) this.toast(`${nm(ev.i)} gets one last shot`, S.players[ev.i].color); this.follow = null; this.focus = null; this.shotW = ev.w; sfx.fire(); this.chips(); this.status(); }
+      else if (ev.e === 'crate') { this.gift(ev); }
+      else if (ev.e === 'heal' || ev.e === 'shield') {
+        const p = S.players[ev.i];
+        this.view.floater(ev.i, ev.amt, ev.e === 'heal' ? 'heal' : 'guard'); sfx[ev.e]();
+        this.follow = null; this.focus = { x: p.x, y: p.y, z: p.z, t: this.view.time }; this.shotW = ev.w; this.chips(); this.status();
+      } else if (ev.e === 'drain') { this.view.floater(ev.i, ev.amt, 'heal'); sfx.heal(); this.chips(); }
+      else if (ev.e === 'freeze') { this.toast(`${nm(ev.i)} is frozen: no driving next round`, S.players[ev.i].color); sfx.freeze(); }
+      else if (ev.e === 'swap') { this.toast(`${nm(ev.i)} and ${nm(ev.j)} swapped places`, S.players[ev.i].color); sfx.swap(); }
+      else if (ev.e === 'fire') { if (ev.last) this.toast(`${nm(ev.i)} gets one last shot`, S.players[ev.i].color); this.follow = null; this.focus = null; this.shotW = ev.w; sfx.fire(); this.chips(); this.status(); if (WEAPONS[ev.w].tier === 4 && !this.demo) { this.banner(WEAPONS[ev.w].name, `with love from ${nm(ev.i)}`); sfx.overkill(); } }
       else if (ev.e === 'shrink') { this.focus = null; sfx.crack(); if (this.seats.size) buzz([60, 40, 60, 40, 120]); }
       else if (ev.e === 'plunge') { sunk.add(ev.i); this.toast(`${nm(ev.i)} fell off the edge`, S.players[ev.i].color); sfx.splash(); }
       else if (sfx[ev.e]) sfx[ev.e]();
     }
     S.events.length = 0;
+  }
+  /** Says what was inside. Which weapons someone got stays between them and Santa. */
+  gift(ev) {
+    const p = this.S.players[ev.i], mine = this.seats.has(p.id), n = ev.got.length;
+    const has = mine ? ev.got.map((g) => WEAPONS[g].name) : n ? [n > 1 ? `${n} weapons` : 'a weapon'] : [];
+    if (ev.heal) { has.push(`+${ev.heal} health`); this.view.floater(ev.i, ev.heal, 'heal'); }
+    if (ev.shield) { has.push(`+${ev.shield} shield`); this.view.floater(ev.i, ev.shield, 'guard'); this.view.event({ e: 'shield', i: ev.i }); }
+    this.toast(`${p.name} opened a gift` + (has.length ? ': ' + (has.length > 1 ? has.slice(0, -1).join(', ') + ' and ' : '') + has.at(-1) : ''), p.color);
+    sfx.crate(); this.chips();
   }
   finish() { this.phase = 'over'; this.show(null); this.status(); if (!this.demo) { sfx.win(); } this.on.over(this.S); }
 
@@ -290,6 +306,9 @@ export class Game {
       const air = S.proj.filter((q) => !(q.wait > 0)), since = this.focus ? this.view.time - this.focus.t : 99;
       let b = air.find((q) => q.id === this.follow);
       if (!b && air.length) { b = air[air.length >> 1]; this.follow = b.id; }
+      const big = WEAPONS[this.shotW || 'snowball'];
+      if (b && b.st !== 0 && big.kind === 'fuse') return { mode: 'spot', x: b.x, y: b.y, z: b.z, far: 2 };
+      if (big.all || big.kind === 'judge') if (b ? WEAPONS[b.w].tier < 0 : S.proj.length || since < 1.6) return { mode: 'orbit', spin: 6 }; // it is happening everywhere
       if (b && b.st === 0 && WEAPONS[b.w].tier >= 0) return { mode: 'chase', ...b };
       if (b) return { mode: 'spot', x: b.x, y: b.y, z: b.z };
       if (this.focus && (S.proj.length || since < 0.8 || (!S.queue.length && since < 1.6))) return { mode: 'spot', ...this.focus };
@@ -306,11 +325,12 @@ export class Game {
   chips() {
     const S = this.S, box = $('chips'), last = sim.knockout(S), firing = this.phase === 'resolve' ? S.shooter : S.cfg.turns && !S.over ? S.turn : -1;
     box.replaceChildren(...S.players.map((p, i) => {
-      const c = el('div', 'chip'); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', p.hp + '%');
+      const c = el('div', 'chip'); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', p.hp + '%'); c.style.setProperty('--sh', (p.shield / sim.MAX_SHIELD) * 100 + '%');
       if (this.seats.has(p.id)) c.classList.add('me'); if (!p.alive) c.classList.add('dead');
       if (i === firing) c.classList.add('turn'); if (this.locked.has(p.id)) c.classList.add('locked');
       if (S.cfg.teams) c.classList.add(p.team ? 'elves' : 'santas');
       c.append(el('b', '', p.name), el('span', '', last ? (p.alive ? '♥' + p.hp : 'out') : String(p.score)));
+      if (last && p.alive && p.shield) c.append(el('span', 'sh', '+' + p.shield));
       return c;
     }));
     $('round').textContent = last ? `Round ${S.round}` : `Round ${Math.min(S.round, S.cfg.rounds)}/${S.cfg.rounds}`;
@@ -326,7 +346,7 @@ export class Game {
       if (me && !me.alive) t = 'You are out. ' + t;
       if (this.seats.size === 1 && !me) t = 'You join next round';
     }
-    if (this.phase === 'resolve' && !this.demo && S.shooter >= 0) t = `${S.players[S.shooter].name} fires ${WEAPONS[this.shotW || 'snowball'].name}`;
+    if (this.phase === 'resolve' && !this.demo && S.shooter >= 0) { const W = WEAPONS[this.shotW || 'snowball']; t = `${S.players[S.shooter].name} ${W.kind === 'heal' ? 'drinks' : W.kind === 'shield' ? 'puts on' : 'fires'} ${W.name}`; }
     $('status').textContent = t; $('status').hidden = !t;
     $('stage').hidden = this.demo || !(this.phase === 'aim' || (this.phase === 'wait' && this.stage)); $('stage').dataset.at = this.stage || '';
   }
@@ -344,7 +364,7 @@ export class Game {
     const c = this.cur; if (!c) return;
     $('v-yaw').textContent = Math.round(c.yaw * 10) / 10 + '°'; $('v-pitch').textContent = Math.round(c.pitch * 10) / 10 + '°'; $('v-power').textContent = Math.round(c.power);
     $('fuel').style.setProperty('--f', c.fuel / sim.FUEL);
-    if (this.stage === 'move') $('fire-t').textContent = c.fuel < sim.FUEL ? 'DONE' : 'STAY';
+    if (this.stage === 'move') $('fire-t').textContent = c.fuel < c.full ? 'DONE' : 'STAY';
   }
   hand() {
     const c = this.cur, p = this.S.players[c.i], box = $('hand');
@@ -362,11 +382,11 @@ export class Game {
   }
   describe() {
     if (this.stage === 'move') { $('about').classList.remove('brief'); $('w-name').textContent = 'Drive'; const c = this.cur, out = Math.hypot(c.x, c.z) > sim.landLimit(sim.nextLand(this.S));
-      $('w-desc').textContent = out ? 'Get inside the red ring! The ground out here breaks off this round.' : 'Find cover, or drive into a gift to grab it. The green ring shows your fuel.'; $('about').classList.toggle('danger', out); return; }
+      $('w-desc').textContent = !c.full ? 'Frozen solid! You cannot drive this round, but you can still shoot.' : out ? 'Get inside the red ring! The ground out here breaks off this round.' : 'Find cover, or drive into a gift to grab it. The green ring shows your fuel.'; $('about').classList.toggle('danger', out); return; }
     $('about').classList.remove('danger');
     const W = WEAPONS[this.cur.w];
     const box = $('about'); box.classList.remove('brief'); void box.offsetWidth; box.classList.add('brief'); // fades, so it never sits on the view
-    $('w-name').textContent = W.name; $('w-desc').textContent = W.desc; $('fire-t').textContent = W.kind === 'heal' ? 'DRINK' : 'FIRE';
+    $('w-name').textContent = W.name; $('w-desc').textContent = W.desc; $('fire-t').textContent = W.kind === 'heal' ? 'DRINK' : W.kind === 'shield' ? 'WEAR' : 'FIRE';
   }
   toast(text, color) {
     if (this.demo) return;

@@ -2,7 +2,9 @@
 // the view reads `color`/`size`, the UI reads `name`/`icon`/`desc`.
 //
 // r = blast radius, dmg = damage at the centre, n = shells per shot,
-// g = gravity multiplier, wind = wind multiplier, tier 1..3 = common..rare.
+// g = gravity multiplier, wind = wind multiplier, tier 1..3 = common..rare, 4 = overkill,
+// dig = crater size (0 = none), push = knockback multiplier, drain = share of
+// the damage you get back as health, curve = sideways pull to the right.
 export const WEAPONS = {
   snowball: { name: 'Snowball', icon: '⚪', desc: 'Never runs out.', kind: 'shell', r: 3.4, dmg: 32, color: 0xffffff, size: 0.55, tier: 0 },
   bauble: { name: 'Big Bauble', icon: '🔴', desc: 'A bigger, shinier bang.', kind: 'shell', r: 5, dmg: 46, color: 0xe23b32, size: 0.8, tier: 1 },
@@ -13,18 +15,55 @@ export const WEAPONS = {
   sprout: { name: 'Bouncing Sprout', icon: '🥬', desc: 'Pops every time it bounces. Four pops.', kind: 'bouncer', bounces: 4, r: 3, dmg: 22, color: 0x7ccf4e, size: 0.6, tier: 1 },
   mound: { name: 'Snow Mountain', icon: '🏔️', desc: 'Raises a hill where it lands. Build cover or bury a view.', kind: 'mound', r: 7, dmg: 8, color: 0xdff4ff, size: 0.8, tier: 1 },
   cocoa: { name: 'Hot Cocoa', icon: '☕', desc: 'Skip your shot and get 40 health back.', kind: 'heal', heal: 40, color: 0xb06b3a, size: 0.5, tier: 1 },
+  coal: { name: 'Lump of Coal', icon: '⚫', desc: 'Heavy and tiny. A direct hit really hurts.', kind: 'shell', g: 1.7, wind: 0.2, r: 2.3, dmg: 60, color: 0x35323c, size: 0.6, tier: 1 },
+  rings: { name: 'Five Gold Rings', icon: '💍', desc: 'Five shots in a line, from near to far.', kind: 'shell', n: 5, line: 0.045, r: 2.4, dmg: 18, color: 0xffcf3a, size: 0.42, tier: 1 },
+  flake: { name: 'Giant Snowflake', icon: '❄️', desc: 'Floats a long way. The wind carries it.', kind: 'shell', g: 0.45, wind: 1.6, r: 5.2, dmg: 44, color: 0xbfe9ff, size: 0.75, tier: 1 },
+  lolly: { name: 'Swirly Lolly', icon: '🍭', desc: 'Curves hard to the right. Shoot around hills.', kind: 'shell', curve: 9, r: 4, dmg: 42, color: 0xff6fb5, size: 0.6, tier: 1 },
+  sneeze: { name: 'Santa\'s Sneeze', icon: '🤧', desc: 'Barely hurts, but blows tanks away. Great near an edge.', kind: 'shell', dig: 0, push: 2.2, r: 6, dmg: 10, color: 0xd9f7e4, size: 0.7, tier: 1 },
+  chestnuts: { name: 'Hot Chestnuts', icon: '🌰', desc: 'Bursts into five that roll downhill.', kind: 'spill', n: 5, sub: 'chestnut', r: 2.6, dmg: 14, color: 0x9a5528, size: 0.65, tier: 1 },
+  wall: { name: 'Gingerbread Wall', icon: '🧱', desc: 'Builds a wall across your line of fire.', kind: 'wall', r: 3, dmg: 8, color: 0xc27a3a, size: 0.75, tier: 1 },
+  armour: { name: 'Cookie Armour', icon: '🛡️', desc: 'Skip your shot and get a 50 point shield.', kind: 'shield', shield: 50, color: 0x6cc4ff, size: 0.5, tier: 1 },
   pudding: { name: 'Pudding Cluster', icon: '🍮', desc: 'Bursts into seven at the top of its arc.', kind: 'cluster', n: 7, sub: 'berry', r: 3, dmg: 24, color: 0x6b3b22, size: 0.8, tier: 2 },
   drill: { name: 'Icicle Drill', icon: '🧊', desc: 'Tunnels through hills, then blows from inside.', kind: 'digger', r: 5.2, dmg: 48, color: 0x8fe0ff, size: 0.55, tier: 2 },
   robin: { name: 'Homing Robin', icon: '🐦', desc: 'Swoops at the nearest rival on the way down.', kind: 'homing', r: 3.2, dmg: 36, color: 0xff7043, size: 0.55, tier: 2 },
   ornament: { name: 'Glass Pinger', icon: '🔮', desc: 'Bounce it off the globe: +18 damage per bounce.', kind: 'shell', maxGlass: 5, glassDmg: 18, r: 4, dmg: 30, color: 0xb98cff, size: 0.65, tier: 2 },
   chimney: { name: 'Chimney Hop', icon: '🎩', desc: 'You teleport to wherever it lands.', kind: 'teleport', r: 4, dmg: 20, color: 0x44405c, size: 0.6, tier: 2 },
   vortex: { name: 'Polar Vortex', icon: '🌀', desc: 'Sucks tanks in, then bursts.', kind: 'vortex', r: 5.4, dmg: 42, color: 0x5cc8ff, size: 0.6, tier: 2 },
+  doves: { name: 'Two Turtle Doves', icon: '🕊️', desc: 'Two birds that both look for a rival.', kind: 'homing', n: 2, fan: 14, r: 2.6, dmg: 21, color: 0xf4f1ff, size: 0.45, tier: 2 },
+  geese: { name: 'Six Geese a-Laying', icon: '🥚', desc: 'Drops six eggs on the way down.', kind: 'dropper', n: 6, sub: 'egg', r: 2.6, dmg: 20, color: 0xfff3d6, size: 0.7, tier: 2 },
+  train: { name: 'Toy Train', icon: '🚂', desc: 'Lands, then chugs straight on, over any hill.', kind: 'train', speed: 12, life: 210, r: 4.2, dmg: 46, color: 0xd63a34, size: 0.75, tier: 2 },
+  lord: { name: 'Leaping Lord', icon: '🕺', desc: 'Lands, then leaps at the nearest rival. Three leaps.', kind: 'hopper', hops: 3, leap: 6, r: 3.2, dmg: 34, color: 0x7a4fd0, size: 0.65, tier: 2 },
+  brandy: { name: 'Flaming Brandy', icon: '🔥', desc: 'Splashes fire that runs downhill and keeps burning.', kind: 'fire', dig: 0, n: 7, sub: 'flame', r: 2.6, dmg: 16, color: 0xff7a1f, size: 0.6, tier: 2 },
+  mistletoe: { name: 'Mistletoe Kiss', icon: '💋', desc: 'Steals health: most of the damage comes back to you.', kind: 'shell', drain: 0.75, r: 3.6, dmg: 32, color: 0x54c46a, size: 0.6, tier: 2 },
+  frost: { name: 'Jack Frost', icon: '🥶', desc: 'Freezes whoever it hits: no driving next round.', kind: 'shell', freeze: true, r: 4, dmg: 24, color: 0x9fe6ff, size: 0.65, tier: 2 },
+  santa: { name: 'Secret Santa', icon: '🎅', desc: 'Swap places with the tank nearest to where it lands.', kind: 'swap', reach: 12, r: 3, dmg: 15, color: 0xe23b32, size: 0.65, tier: 2 },
+  shovel: { name: 'Snow Shovel', icon: '⛏️', desc: 'Scoops out a huge hole. It is a long way down.', kind: 'shell', dig: 1.15, push: 0.3, r: 7.5, dmg: 16, color: 0x9aa3b5, size: 0.7, tier: 2 },
   sleigh: { name: 'Sleigh Drop', icon: '🛷', desc: 'Marks a spot. Six presents fall on it.', kind: 'strike', n: 6, sub: 'present', r: 0, dmg: 0, color: 0xff3b3b, size: 0.4, tier: 3 },
   cracker: { name: 'Mega Cracker', icon: '🧨', desc: 'The big one. Stand well back.', kind: 'shell', r: 8.5, dmg: 70, color: 0xffb52e, size: 1, tier: 3 },
+  lights: { name: 'Tangled Lights', icon: '⚡', desc: 'Zaps the nearest rival, then jumps to the next two.', kind: 'zap', chain: [38, 28, 20], reach: 13, r: 2.2, dmg: 12, color: 0xfff27a, size: 0.55, tier: 3 },
+  bell: { name: 'Church Bell', icon: '🔔', desc: 'One almighty DING. Rattles everyone within 12 metres.', kind: 'shell', dig: 0, push: 0.45, r: 11, dmg: 48, color: 0xe8b23a, size: 0.95, tier: 3 },
+  hail: { name: 'Hailstorm', icon: '🌨️', desc: 'Twelve icicles rain down over a wide area.', kind: 'strike', n: 12, sub: 'icicle', wide: 7.5, r: 0, dmg: 0, color: 0x8fd4ff, size: 0.4, tier: 3 },
+  gatling: { name: 'Nutcracker Gatling', icon: '🥜', desc: 'Twenty-four walnuts in under two seconds.', kind: 'shell', n: 24, rate: 4, scatter: 0.05, wind: 0.5, r: 1.8, dmg: 8, color: 0xb9814a, size: 0.32, tier: 3 },
+  // Overkill. Rare, unfair and very loud.
+  silent: { name: 'Silent Night', icon: '🌟', desc: 'All is calm. All is bright. Then most of the island is gone.', kind: 'fuse', fuse: 165, r: 16, dmg: 110, color: 0xfff0a8, size: 0.7, tier: 4 },
+  fruitcake: { name: 'Grandma\'s Fruitcake', icon: '🎂', desc: 'Falls from the sky and smashes down through the island. Five times.', kind: 'strike', n: 1, sub: 'cake', r: 0, dmg: 0, color: 0x7a3b1c, size: 0.5, tier: 4 },
+  stampede: { name: 'Reindeer Stampede', icon: '🦌', desc: 'Nine reindeer charge across the island, side by side.', kind: 'stampede', n: 9, sub: 'reindeer', r: 3, dmg: 20, color: 0x9a6236, size: 0.6, tier: 4 },
+  clementines: { name: 'Clementine Carnage', icon: '🍊', desc: 'One big bang, and then five more big bangs.', kind: 'spill', toss: 12, n: 5, sub: 'clementine', r: 5, dmg: 45, color: 0xff8a1f, size: 0.75, tier: 4 },
+  naughty: { name: 'The Naughty List', icon: '📜', desc: 'Coal from the sky for every rival. No need to aim.', kind: 'judge', n: 2, sub: 'lump', r: 0, dmg: 0, color: 0xf3e2b8, size: 0.5, tier: 4 },
+  blizzard: { name: 'Snowpocalypse', icon: '☄️', desc: 'Forty giant snowballs, everywhere. You are not safe either.', kind: 'strike', all: true, n: 40, sub: 'boulder', r: 0, dmg: 0, color: 0xdff1ff, size: 0.5, tier: 4 },
   // Fragments, never dealt as cards.
+  cake: { name: 'Grandma\'s Fruitcake', kind: 'smasher', hops: 5, wind: 0, r: 8, dmg: 60, color: 0x7a3b1c, size: 2.3, tier: -1 },
+  reindeer: { name: 'Reindeer Stampede', kind: 'train', speed: 15, life: 170, r: 3.6, dmg: 40, color: 0x9a6236, size: 0.95, tier: -1 },
+  clementine: { name: 'Clementine Carnage', kind: 'shell', wind: 0.2, r: 5, dmg: 42, color: 0xff8a1f, size: 0.55, tier: -1 },
+  lump: { name: 'The Naughty List', kind: 'shell', wind: 0, r: 3, dmg: 24, color: 0x35323c, size: 0.85, tier: -1 },
+  boulder: { name: 'Snowpocalypse', kind: 'shell', wind: 0.2, r: 4.8, dmg: 40, color: 0xf2f8ff, size: 1, tier: -1 },
+  chestnut: { name: 'Hot Chestnuts', kind: 'roller', r: 2.1, dmg: 13, color: 0x9a5528, size: 0.4, tier: -1 },
+  egg: { name: 'Six Geese a-Laying', kind: 'shell', wind: 0.3, r: 2.6, dmg: 23, color: 0xfff3d6, size: 0.4, tier: -1 },
+  flame: { name: 'Flaming Brandy', kind: 'flame', burn: 4, life: 132, r: 0, dmg: 0, color: 0xff7a1f, size: 0.4, tier: -1 },
+  icicle: { name: 'Hailstorm', kind: 'shell', wind: 0.2, r: 2.5, dmg: 24, color: 0x9fe6ff, size: 0.4, tier: -1 },
   berry: { name: 'Pudding Cluster', kind: 'shell', r: 2.7, dmg: 19, color: 0xd8232a, size: 0.4, tier: -1 },
   present: { name: 'Sleigh Drop', kind: 'shell', wind: 0.3, r: 3.6, dmg: 25, color: 0x35b36b, size: 0.7, tier: -1 },
 };
 
 const byTier = (t) => Object.keys(WEAPONS).filter((k) => WEAPONS[k].tier === t);
-export const TIERS = [null, byTier(1), byTier(2), byTier(3)];
+export const TIERS = [null, byTier(1), byTier(2), byTier(3), byTier(4)];

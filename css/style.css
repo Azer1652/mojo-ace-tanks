@@ -79,6 +79,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
 #chips { display: flex; gap: 5px; margin-top: 8px; overflow: hidden; flex-wrap: wrap; justify-content: center; }
 .chip { position: relative; overflow: hidden; display: flex; gap: 6px; align-items: baseline; font-size: 13px; line-height: 1; padding: 6px 9px 9px; border-radius: 9px; background: var(--glass); border: 2px solid transparent; max-width: 128px; }
 .chip::before { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--hp); background: var(--c); transition: width .3s; }
+.chip::after { content: ''; position: absolute; left: 0; bottom: 4px; height: 3px; width: var(--sh); background: #6cc4ff; transition: width .3s; } .chip .sh { color: #8fd4ff; margin-left: -4px; }
 .chip b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--c) 55%, #fff); } .chip span { font-weight: 900; font-variant-numeric: tabular-nums; }
 .chip.me { border-color: var(--cream); } .chip.turn { background: var(--c); } .chip.turn b { color: #fff; } .chip.dead { opacity: .4; } .chip.locked { background: rgba(24, 116, 71, .88); } .chip.locked b { color: #fff; }
 #stage { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1; } #stage span { padding: 7px 12px; border-radius: 99px; background: var(--glass); opacity: .85; } #stage i { width: 14px; height: 3px; border-radius: 2px; background: var(--cream); opacity: .6; }
@@ -107,7 +108,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
 #steps span { text-align: center; line-height: 1.05; } #steps small { display: block; font-size: 11px; opacity: .8; } #steps b { font-weight: 900; font-variant-numeric: tabular-nums; font-size: 15px; }
 #hand { grid-area: h; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; margin: 0 -8px; padding: 5px 8px; } #hand::-webkit-scrollbar { display: none; }
 .card { flex: 0 0 68px; height: 70px; border-radius: 12px; background: var(--cream); color: var(--ink); padding: 5px 2px; display: grid; align-content: space-between; justify-items: center; box-shadow: 0 3px 0 #cfae84; } .card .ic { font-size: 26px; line-height: 1.1; } .card small { font-size: 11px; font-weight: 800; line-height: 1.02; text-align: center; }
-.card.t2 { background: #d6efff; box-shadow: 0 3px 0 #7fb4d6; } .card.t3 { background: #ffdf94; box-shadow: 0 3px 0 #c98f1e; } .card.on { transform: translateY(-4px); outline: 4px solid var(--red); outline-offset: -1px; }
+.card.t2 { background: #d6efff; box-shadow: 0 3px 0 #7fb4d6; } .card.t3 { background: #ffdf94; box-shadow: 0 3px 0 #c98f1e; } .card.t4 { background: linear-gradient(160deg, #ffe27a, #ff9a3d 55%, #ff5a4a); box-shadow: 0 3px 0 #9c1f18; } .card.on { transform: translateY(-4px); outline: 4px solid var(--red); outline-offset: -1px; }
 #joy { grid-area: j; width: 112px; height: 112px; border-radius: 50%; background: var(--glass); position: relative; touch-action: none; display: grid; place-items: center; } #joy small { position: absolute; bottom: 9px; font-size: 11px; opacity: .75; pointer-events: none; }
 #fuel { position: absolute; inset: 0; transform: rotate(-90deg); pointer-events: none; } #fuel circle { stroke: rgba(255, 244, 224, .18); stroke-width: 6; } #fuel .f { stroke: #57d7a0; stroke-dasharray: calc(var(--f, 1) * 100) 100; }
 #nub { width: 48px; height: 48px; border-radius: 50%; background: var(--cream); box-shadow: 0 3px 0 #cfae84; pointer-events: none; }
@@ -124,12 +125,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
 #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } .tag, .floater { position: absolute; left: 0; top: 0; will-change: transform; }
 .tag b { position: absolute; transform: translate(-50%, -100%); bottom: 6px; white-space: nowrap; font-weight: 900; font-size: 13px; line-height: 1; text-shadow: 0 0 4px #000, 0 1px 3px #000; } .tag b { bottom: auto; top: -5px; }
 .tag i { position: absolute; left: -23px; top: -2px; width: 46px; height: 6px; background: rgba(0, 0, 0, .6); border-radius: 4px; overflow: hidden; } .tag s { display: block; height: 100%; background: var(--c); transition: width .3s; } .tag s.low { background: #ff4a3d; }
+.tag i.sh { top: 5px; height: 5px; } .tag i.sh s { background: #6cc4ff; } .tag i[hidden] { display: none; }
 .tag.santas b::before { content: '● '; color: #ff5148; } .tag.elves b::before { content: '● '; color: #3fd07a; }
 /* Your own name would only cover the view; your health is in the strip on top. */
-.tag u { text-decoration: none; opacity: .85; font-weight: 700; } .tag.lined b { color: #ffd23f; font-size: 16px; } .tag.under b { top: 80px; } .tag.under i { top: 84px; }
+.tag u { text-decoration: none; opacity: .85; font-weight: 700; } .tag.lined b { color: #ffd23f; font-size: 16px; } .tag.under b { top: 80px; } .tag.under i { top: 84px; } .tag.under i.sh { top: 91px; }
 .tag.self :is(b, i) { display: none; }
 .tag em { position: absolute; left: -24px; top: -76px; width: 48px; text-align: center; font-style: normal; font-size: 42px; line-height: 1; opacity: 0; } .tag em.on { animation: say 2.4s; } @keyframes say { 0% { opacity: 0; transform: scale(.2); } 12% { opacity: 1; transform: scale(1.25); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
-.floater { font: 400 30px/1 Lilita, sans-serif; color: #ffe27a; margin-left: -20px; text-shadow: 0 2px 0 #7a1512, 0 0 8px #000; } .floater.ouch { color: #ff6b5c; } .floater.heal { color: #7ff0b0; text-shadow: 0 2px 0 #0f5735; }
+.floater { font: 400 30px/1 Lilita, sans-serif; color: #ffe27a; margin-left: -20px; text-shadow: 0 2px 0 #7a1512, 0 0 8px #000; } .floater.ouch { color: #ff6b5c; } .floater:is(.guard, .soak) { color: #8fd4ff; text-shadow: 0 2px 0 #123f66, 0 0 8px #000; } .floater.heal { color: #7ff0b0; text-shadow: 0 2px 0 #0f5735; }
 
 /* Landscape phones and desktop */
 @media (min-aspect-ratio: 1/1) {

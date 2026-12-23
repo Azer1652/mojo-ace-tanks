@@ -20,7 +20,11 @@ To aim, drag with one finger, or pull the arrow in the side view to set angle an
 
 The first time someone aims, a ghost hand shows them each gesture. It goes by player name, so everyone sharing a phone gets their own. *How to play* has a button to see it again.
 
-Drive into a gift to grab its weapons. The first tank there gets it.
+Drive into a gift to grab it. The first tank there gets it. A gift holds two to
+four things: always a weapon, plus any mix of more weapons, health (+30) and
+shield (+30, up to 60). A shield takes damage before your health does.
+
+Cards are blue when uncommon, gold when rare and fiery red when they are overkill.
 
 ### Tips for hosts
 

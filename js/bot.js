@@ -23,12 +23,14 @@ export function botCommand(S, id, level = 'normal') {
   const foe = foes[Math.min(foes.length - 1, Math.floor(Math.random() * Math.random() * foes.length))];
   let w = 'snowball';
   if (me.hp < 50 && me.hand.includes('cocoa')) w = 'cocoa';
+  else if (me.shield < 15 && me.hand.includes('armour') && Math.random() < 0.35) w = 'armour';
   else {
-    const useful = me.hand.filter((c) => !['cocoa', 'chimney', 'mound'].includes(c));
+    let useful = me.hand.filter((c) => !['cocoa', 'armour', 'chimney', 'mound', 'wall', 'santa'].includes(c));
+    if (!useful.length) useful = me.hand.filter((c) => c !== 'cocoa' && c !== 'armour'); // use up the odd ones too
     if (useful.length && Math.random() < 0.85) w = useful[Math.floor(Math.random() * useful.length)];
   }
 
-  const flat = WEAPONS[w].g !== undefined;
+  const flat = WEAPONS[w].g < 0.3;
   const aim0 = (Math.atan2(foe.x - from.x, -(foe.z - from.z)) * 180) / Math.PI;
   let best = null;
   for (const pitch of flat ? [8, 14, 22, 32] : [38, 48, 58, 68]) {
@@ -58,6 +60,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function wander(S, me) {
   // Stay clear of ground that is about to break off.
+  if (me.frozen) return [me.x, me.z, me.hull];
   const safe = landLimit(nextLand(S)) - 1, r = Math.hypot(me.x, me.z);
   if (r > safe) {
     const home = Math.atan2(-me.x, -me.z);
