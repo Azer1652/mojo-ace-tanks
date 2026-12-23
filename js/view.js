@@ -446,7 +446,11 @@ export class View {
         const x = o ? o.x : p.x, z = o ? o.z : p.z, y = o ? heightAt(S.H, x, z) : p.y;
         const f = k.warp || k.wasDead ? 1 : fast ? 0.6 : o && o.mine ? 1 : 1 - Math.exp(-9 * dt), fa = o && o.mine ? 1 : 1 - Math.exp(-12 * dt);
         k.warp = k.wasDead = false;
-        k.x = lerp(k.x, x, f); k.y = lerp(k.y, y, f); k.z = lerp(k.z, z, f);
+        if (fast || f === 1) { k.x = lerp(k.x, x, f); k.y = lerp(k.y, y, f); k.z = lerp(k.z, z, f); } else {
+          // Between volleys, others drive to their spot instead of sliding there.
+          const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz), s = d > 0.01 ? Math.min(f, (13 * dt) / d) : 1;
+          k.x += dx * s; k.z += dz * s; k.y = lerp(k.y, heightAt(S.H, k.x, k.z), Math.min(1, 20 * dt));
+        }
         k.yaw = angLerp(k.yaw, o ? o.yaw : p.yaw, fa); k.pitch = lerp(k.pitch, o ? o.pitch : p.pitch, fa); k.hy = angLerp(k.hy, o ? o.hull : p.hull, 1 - Math.exp(-10 * dt));
         k.root.position.set(k.x, k.y, k.z);
         const [gx, gz] = gradAt(S.H, k.x, k.z);
@@ -489,6 +493,10 @@ export class View {
       P.set(c.x - dx * d, y + up, c.z - dz * d);
       L.set(c.x + dx * 13, y + 2.2 + c.pitch * 0.06, c.z + dz * 13);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 2.5);
+      // Rise until no hill stands between the camera and the tank.
+      let need = P.y;
+      for (let u = 0.25; u < 1; u += 0.125) { const h = heightAt(this.S.H, c.x + (P.x - c.x) * u, c.z + (P.z - c.z) * u) + 0.8; need = Math.max(need, y + 1.2 + (h - y - 1.2) / u); }
+      P.y = Math.min(need, P.y + 16);
       k = 9;
     } else if (c.mode === 'chase') {
       const s = Math.hypot(c.vx, c.vz) || 1;
@@ -529,6 +537,7 @@ export class View {
     this.tanks.forEach((k, i) => {
       const p = this.S.players[i];
       if (!p.alive || this.hideTags) { k.tag.style.display = 'none'; return; }
+      k.tag.classList.toggle('self', !!(this.cam && this.cam.mode === 'aim' && Math.hypot(this.cam.x - k.x, this.cam.z - k.z) < 0.5));
       this.place(k.tag, k.x, k.y + 4.1, k.z);
       if (k.hp !== p.hp) { k.hp = p.hp; k.bar.style.width = p.hp + '%'; k.bar.className = p.hp < 35 ? 'low' : ''; }
     });

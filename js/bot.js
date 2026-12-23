@@ -1,18 +1,23 @@
 // Computer players. Runs only on the host, whose result is sent as an ordinary
 // command, so it is free to use Math.random and trigonometry.
 import { WEAPONS } from './weapons.js';
-import { tracePath, heightAt, gradAt, makeCommand, ARENA_R, FUEL } from './sim.js';
+import { tracePath, gradAt, makeCommand, makeMove, ARENA_R, FUEL } from './sim.js';
 
 export const BOT_LEVELS = { easy: 'Sleepy', normal: 'Jolly', hard: 'Sharp' };
 const ERR = { easy: [9, 14], normal: [3.5, 6], hard: [1, 1.5] };
 const rand = (a, b) => a + Math.random() * (b - a);
 
+/** Where a bot parks: at a nearby gift if it can reach one, else a short stroll. */
+export function botMove(S, id) {
+  const me = S.players.find((p) => p.id === id), [x, z, hull] = wander(S, me);
+  return makeMove(id, { x, z, hull });
+}
+
 export function botCommand(S, id, level = 'normal') {
   const i = S.players.findIndex((p) => p.id === id), me = S.players[i];
   const foes = S.players.filter((q, k) => q.alive && k !== i && !(S.cfg.teams && q.team === me.team));
-  const spot = wander(S, me);
-  const from = { ...me, x: spot[0], z: spot[1], y: heightAt(S.H, spot[0], spot[1]) };
-  if (!foes.length) return makeCommand(id, { ...from, yaw: me.yaw, pitch: 60, power: 40, w: 'snowball' });
+  const from = me;
+  if (!foes.length) return makeCommand(id, { yaw: me.yaw, pitch: 60, power: 40, w: 'snowball' });
 
   foes.sort((a, b) => dist(a, from) - dist(b, from));
   const foe = foes[Math.min(foes.length - 1, Math.floor(Math.random() * Math.random() * foes.length))];
@@ -45,14 +50,12 @@ export function botCommand(S, id, level = 'normal') {
   }
   const [ey, ep] = ERR[level] || ERR.normal;
   return makeCommand(id, {
-    x: from.x, z: from.z, hull: spot[2],
     yaw: best.yaw + rand(-ey, ey), pitch: best.pitch, power: best.power * (1 + rand(-ep, ep) / 100), w,
   });
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** Pick somewhere to drive: a nearby crate if reachable, else a short stroll. */
 function wander(S, me) {
   const crate = S.crates.find((c) => dist(c, me) < FUEL * 0.9);
   const a = crate ? Math.atan2(crate.x - me.x, crate.z - me.z) : Math.random() * Math.PI * 2;

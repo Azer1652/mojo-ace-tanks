@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
-const st = (p) => p.evaluate(() => { const { game, ses } = window.__game, S = game.S; return { phase: game.phase, demo: game.demo, n: S && S.n, players: S && S.players.map((q) => [q.id, q.hp, q.score, q.x, q.z, q.hand.length]), names: S && S.players.map((q) => q.name), roster: ses && ses.last && ses.last.roster.map((r) => [r.name, r.on]) }; });
+const st = (p) => p.evaluate(() => { const { game, ses } = window.__game, S = game.S; return { phase: game.phase, stage: game.stage, demo: game.demo, n: S && S.n, players: S && S.players.map((q) => [q.id, q.hp, q.score, q.x, q.z, q.hand.length]), names: S && S.players.map((q) => q.name), roster: ses && ses.last && ses.last.roster.map((r) => [r.name, r.on]) }; });
 const until = async (what, fn, ms = 25000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 150)); } };
 const part = process.argv[2] || 'drop';
 (async () => {
@@ -16,8 +16,14 @@ const part = process.argv[2] || 'drop';
     p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text())) errs.push(name + ': ' + m.text()); });
     await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
   };
-  const aim = (p, n) => until(p.nick + ' can aim round ' + n, async () => { const s = await st(p); return s.phase === 'aim' && s.n === n; });
-  const fire = (p) => p.evaluate(() => { const g = window.__game.game; g.aimBy(Math.random() * 20 - 10, 5, Math.random() * 20); g.fire(); });
+  const aim = (p, n) => until(p.nick + ' can aim round ' + n, async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'aim' && s.n === n; });
+  // Presses the big button once it is live.
+  const press = (p) => until(p.nick + ' presses the button', () => p.evaluate(() => { const g = window.__game.game; if (performance.now() < g.readyAt) return false; g.fire(); return true; }));
+  const fire = async (p) => { await p.evaluate(() => window.__game.game.aimBy(Math.random() * 20 - 10, 5, Math.random() * 20)); await press(p); };
+  const park = (ps, n) => Promise.all(ps.map(async (p) => {
+    await until(p.nick + ' can drive in round ' + n, async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'move' && s.n === n; });
+    await p.evaluate(() => { window.__game.game.joy = [0.3, 1]; }); await p.waitForTimeout(500); await press(p);
+  }));
   const same = async (ps, n) => { const all = await Promise.all(ps.map(async (p) => { await until(p.nick + ' at ' + n, async () => (await st(p)).n === n); return JSON.stringify((await st(p)).players); })); all.forEach((a, i) => assert.equal(a, all[0], ps[i].nick + ' disagrees with host at ' + n)); };
 
   const host = await open('Host'); await host.click('#b-host');
@@ -30,13 +36,22 @@ const part = process.argv[2] || 'drop';
 
   await host.click('#b-start');
   const all = [host, ann, bob];
-  await Promise.all(all.map((p) => aim(p, 0))); await same(all, 0);
+  const start = (await st(host)).players;
+  await park(all, 0); await Promise.all(all.map((p) => aim(p, 0))); await same(all, 0);
+  const parked = (await st(host)).players;
+  assert.ok(parked.some((q, i) => Math.hypot(q[3] - start[i][3], q[4] - start[i][4]) > 1), 'someone drove');
+  // Aiming has begun: neither the stick nor a forged message may move a tank.
+  await ann.evaluate(() => { const { game, ses } = window.__game, c = game.cur; game.joy = [0, 1]; for (const stage of ['move', 'aim']) for (const t of ['done', 'live']) ses.net.send({ t, n: game.S.n, stage, c: { x: c.x + 5, z: c.z }, a: { x: c.x + 5, z: c.z } }); });
+  await ann.waitForTimeout(700);
+  for (const p of all) assert.deepEqual((await st(p)).players, parked);
+  assert.equal(await host.evaluate((id) => { const g = window.__game.game; return g.pose(g.S.players.find((q) => q.id === id)).x; }, parked[1][0]), parked[1][3], 'Ann looks parked to others');
+  console.log('ok driving ends before aiming starts');
   await Promise.all(all.map(fire)); await same(all, 1);
   console.log('ok volley 1 identical on three phones');
 
   if (part === 'drop') {
   // Bob's connection dies mid-aim; a new player joins mid-match.
-  await Promise.all(all.map((p) => aim(p, 1)));
+  await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
   await bob.evaluate(() => window.__game.ses.net.peer.destroy());
   const cat = await open('Cat', URL_ + '&room=' + code); await cat.click('#join-go');
   await until('Bob is back', async () => { const r = (await st(host)).roster; return r && r.some(([n, on]) => n === 'Bob' && on) && (await st(bob)).phase === 'aim'; });
@@ -47,7 +62,7 @@ const part = process.argv[2] || 'drop';
 
   } else {
   // Ann reloads her page and gets her own tank back. Bob leaves for good.
-  await Promise.all(all.map((p) => aim(p, 1)));
+  await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
   await ann.reload(); await ann.click('#join-go'); await aim(ann, 1);
   await bob.close();
   await until('host notices Bob left', async () => (await st(host)).roster.some(([n, on]) => n === 'Bob' && !on));
@@ -55,9 +70,9 @@ const part = process.argv[2] || 'drop';
   console.log('ok page reload; autopilot covers a player who left');
 
   // The host reloads and picks the same room back up.
-  await Promise.all(rest.map((p) => aim(p, 2)));
+  await park(rest, 2); await Promise.all(rest.map((p) => aim(p, 2)));
   host.on('dialog', (d) => d.accept()); await host.reload(); await host.click('#b-resume');
-  await Promise.all(rest.map((p) => until(p.nick + ' resumes', async () => { const s = await st(p); return s.phase === 'aim' && s.n === 2; }, 40000)));
+  await Promise.all(rest.map((p) => until(p.nick + ' resumes', async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'aim' && s.n === 2; }, 40000)));
   await until('all reconnected', async () => (await st(host)).roster.filter(([, on]) => on).length === 2, 30000);
   await Promise.all(rest.map(fire)); await same(rest, 3);
   console.log('ok host reload');

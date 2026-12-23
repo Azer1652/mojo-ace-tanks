@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as sim from '../js/sim.js';
 import { WEAPONS } from '../js/weapons.js';
-import { botCommand } from '../js/bot.js';
+import { botCommand, botMove } from '../js/bot.js';
 
 const roster = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, color: i, hat: 0, team: i % 2, bot: 'normal' }));
 const match = (o = {}) => sim.createMatch({ seed: 7, map: 'hills', mode: 'party', rounds: 6, roster: roster(4), ...o });
-const shot = (S, i, o) => { const p = S.players[i]; return sim.makeCommand(p.id, { x: p.x, z: p.z, yaw: p.yaw, pitch: 45, power: 60, w: 'snowball', ...o }); };
+const shot = (S, i, o) => { const p = S.players[i]; return sim.makeCommand(p.id, { yaw: p.yaw, pitch: 45, power: 60, w: 'snowball', ...o }); };
 
 test('dsin matches Math.sin', () => {
   for (let d = -720; d <= 720; d += 0.7) assert.ok(Math.abs(sim.dsin(d) - Math.sin((d * Math.PI) / 180)) < 1e-6, 'at ' + d);
@@ -27,6 +27,9 @@ test('full bot matches finish, on every map and mode, and replay identically', (
     let C = sim.loadState(sim.saveState(A)), guard = 0;
     while (!A.over) {
       assert.ok(++guard < 400, `never ended ${map} ${mode} ${turns} ${teams}`);
+      const moves = sim.activeIds(A).map((id) => botMove(A, id));
+      for (const S of [A, B, C]) { assert.equal(S.stage, 'move'); sim.applyMoves(S, JSON.parse(JSON.stringify(moves))); assert.equal(S.stage, 'aim'); }
+      C = sim.loadState(sim.saveState(C)); // someone rejoins between driving and aiming
       const cmds = sim.activeIds(A).map((id) => botCommand(A, id, 'normal'));
       const ticks = sim.runRound(A, cmds);
       assert.ok(ticks < 60 * 30, 'round timed out');
@@ -93,13 +96,33 @@ test('a direct hit scores, and a steep full-power shot rings the glass', () => {
   assert.ok(rang);
 });
 
+test('driving and shooting are separate stages', () => {
+  const S = match(), p = S.players[0], at = [p.x, p.z];
+  // A shot carries no position, so firing can never move a tank.
+  assert.deepEqual(Object.keys(sim.cleanCommand(S, { ...shot(S, 0, {}), x: 1, z: 1 }, 'p0')).sort(), ['id', 'pitch', 'power', 'w', 'yaw']);
+  sim.applyMoves(S, [sim.makeMove('p0', { x: p.x + 3, z: p.z, hull: 90 })]);
+  assert.ok(Math.abs(p.x - at[0] - 3) < 0.01 && Math.abs(p.y - sim.heightAt(S.H, p.x, p.z)) < 1e-6);
+  assert.equal(S.stage, 'aim');
+});
+
+test('a gift you drive onto can be used in the same round', () => {
+  const S = match(), p = S.players[0];
+  S.crates = [{ id: 1, x: p.x + 4, z: p.z }]; p.hand = [];
+  sim.applyMoves(S, [sim.makeMove('p0', { x: p.x + 4, z: p.z })]);
+  assert.equal(p.hand.length, 2); assert.equal(S.crates.length, 0);
+  assert.equal(sim.cleanCommand(S, shot(S, 0, { w: p.hand[0] }), 'p0').w, p.hand[0]);
+});
+
 test('commands from other phones are sanitised', () => {
   const S = match(), p = S.players[0];
-  assert.equal(sim.cleanCommand(S, { x: NaN }, 'p0'), null);
+  assert.equal(sim.cleanCommand(S, { yaw: NaN }, 'p0'), null);
   assert.equal(sim.cleanCommand(S, shot(S, 0, {}), 'nobody'), null);
+  assert.equal(sim.cleanMove(S, { x: 'a', z: 0 }, 'p0'), null);
+  assert.equal(sim.cleanMove(S, undefined, 'p0'), null);
   p.hand = [];
-  const c = sim.cleanCommand(S, { ...shot(S, 0, {}), x: p.x + 500, power: 9e9, w: 'cracker' }, 'p0');
-  assert.ok(Math.abs(c.x - p.x) <= sim.FUEL + 0.01 && c.power === 100 && c.w === 'snowball');
+  const c = sim.cleanCommand(S, { ...shot(S, 0, {}), power: 9e9, w: 'cracker' }, 'p0');
+  assert.ok(c.power === 100 && c.w === 'snowball');
+  assert.ok(Math.abs(sim.cleanMove(S, { x: p.x + 500, z: p.z }, 'p0').x - p.x) <= sim.FUEL + 0.01);
 });
 
 test('late joiners get a tank in party mode', () => {

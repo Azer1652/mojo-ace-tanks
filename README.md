@@ -6,7 +6,7 @@ Toy tanks battle inside a snow globe. Aim, set your power, and bounce shells off
 
 1. One person opens the game and taps **Host a game**.
 2. Everyone else scans the QR code, or opens the link and enters the four-letter code.
-3. Tap **Start**. Everyone aims at once, then all the shots fire together.
+3. Tap **Start**. Each round has two stages: everyone drives and parks, then everyone aims and all the shots fire together. Nobody can move once aiming starts.
 
 Other ways to play:
 

@@ -29,7 +29,7 @@ let ses = null; // { role, host, net, room, local }
 const toHost = (id, m) => { if (!ses) return; if (ses.host) ses.host.fromPlayer(id, m); else if (ses.net) ses.net.send(m); };
 const game = new Game(view, toHost, {
   over: (S) => { if (!game.demo) setTimeout(() => results(S), 1400); },
-  sync: () => { if (ses && ses.net && !ses.host) ses.net.send({ t: 'sync' }); else if (ses && ses.host && ses.host.S) game.handle(ses.host.snapMsg()); },
+  sync: () => { if (ses && ses.net && !ses.host) ses.net.send({ t: 'sync' }); else if (ses && ses.host && ses.host.S) ses.host.catchUp({ send: (m) => game.handle(m) }); },
 });
 
 // ---------- attract mode: elves battle behind the menus ----------
@@ -130,7 +130,7 @@ function settingsUI(box, set, change, off, local) {
   ];
   if (!local) list.push(seg('Firing', [[false, 'All at once'], [true, 'Take turns']], set.turns, (v) => change({ turns: v }), off));
   if (set.mode === 'party') list.push(seg('Rounds', [[5, '5'], [8, '8'], [12, '12']], set.rounds, (v) => change({ rounds: v }), off));
-  if (!local) list.push(seg('Time to aim', [[20, '20s'], [30, '30s'], [45, '45s'], [0, 'No limit']], set.secs, (v) => change({ secs: v }), off));
+  if (!local) list.push(seg('Time to aim (half that to drive)', [[20, '20s'], [30, '30s'], [45, '45s'], [0, 'No limit']], set.secs, (v) => change({ secs: v }), off));
   list.push(seg('Teams', [[false, 'Everyone for themselves'], [true, 'Santas v Elves']], set.teams, (v) => change({ teams: v }), off));
   list.push(seg('Globe', [['random', 'Surprise'], ...Object.entries(MAPS)], set.map, (v) => change({ map: v }), off));
   box.replaceChildren(...list);

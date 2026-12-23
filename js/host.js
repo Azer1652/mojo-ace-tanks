@@ -2,7 +2,7 @@
 // gathers commands, and tells everyone (itself included) when a volley fires.
 // It works out each result immediately and never waits for the 3D playback.
 import * as sim from './sim.js';
-import { botCommand } from './bot.js';
+import { botCommand, botMove } from './bot.js';
 import { PROTOCOL } from './config.js';
 
 const BOT_NAMES = ['Tinsel', 'Nutmeg', 'Jingle', 'Pudding', 'Rudolf', 'Frosty', 'Sprout', 'Marzipan'];
@@ -15,7 +15,7 @@ export class Host {
     this.net = net; this.room = room || ''; this.deliver = deliver;
     this.set = { ...DEFAULTS, ...settings };
     this.roster = []; this.links = new Map(); // link -> player id
-    this.phase = 'lobby'; this.S = null; this.cmds = new Map(); this.live = new Map(); this.joins = [];
+    this.phase = 'lobby'; this.S = null; this.done = new Map(); this.live = new Map(); this.joins = [];
     if (saved) {
       this.set = saved.set; this.roster = saved.roster.map((r) => ({ ...r, on: !!(r.bot || r.local) }));
       if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = 'resolve'; this.until = Date.now() + 6000; }
@@ -62,7 +62,7 @@ export class Host {
     if (m.t === 'hello') return this.hello(m, link);
     const id = this.links.get(link);
     if (!id) return;
-    if (m.t === 'sync') { if (this.S) link.send(this.snapMsg()); } else this.fromPlayer(id, m, link);
+    if (m.t === 'sync') { if (this.S) this.catchUp(link); } else this.fromPlayer(id, m, link);
   }
   hello(m, link) {
     if (m.v !== PROTOCOL) return link.send({ t: 'no', why: 'Your game is a different version from the host\'s. Refresh the page and join again.' });
@@ -85,8 +85,7 @@ export class Host {
     this.links.set(link, id);
     this.lobby();
     if (this.S && this.phase !== 'lobby') {
-      link.send(this.snapMsg());
-      if (this.phase === 'aim') link.send(this.aimMsg());
+      this.catchUp(link);
     }
   }
   onLeave(link) {
@@ -99,16 +98,20 @@ export class Host {
   }
   /** A message from a player, whether over the network or on this device. */
   fromPlayer(id, m, link) {
-    if (m.t === 'cmd' && this.phase === 'aim' && m.n === this.S.n && sim.activeIds(this.S).includes(id)) {
-      const c = sim.cleanCommand(this.S, m.c, id);
-      if (c) { this.cmds.set(id, c); this.send({ t: 'locked', n: this.S.n, ids: [...this.cmds.keys()] }); }
-    } else if (m.t === 'live' && this.phase === 'aim' && m.n === this.S.n && m.a) {
+    if (m.t === 'emote') return this.send({ t: 'emote', id, k: m.k | 0 });
+    // Anything for a stage that has already ended is ignored: once everyone has
+    // parked, nobody can move.
+    if (!this.staged() || m.n !== this.S.n || m.stage !== this.phase || !sim.activeIds(this.S).includes(id)) return;
+    if (m.t === 'done') {
+      const c = this.phase === 'move' ? sim.cleanMove(this.S, m.c, id) : sim.cleanCommand(this.S, m.c, id);
+      if (c) { this.done.set(id, c); this.send({ t: 'locked', n: this.S.n, ids: [...this.done.keys()] }); }
+    } else if (m.t === 'live' && m.a) {
       this.live.set(id, m.a);
       const { w, power, ...pub } = m.a; // weapon and power stay secret
-      const out = { t: 'live', n: m.n, id, a: pub };
+      const out = { t: 'live', n: m.n, stage: m.stage, id, a: pub };
       if (link) this.deliver(out);
       if (this.net) this.net.broadcast(out, link);
-    } else if (m.t === 'emote') this.send({ t: 'emote', id, k: m.k | 0 });
+    }
   }
 
   // ---------- match flow ----------
@@ -124,31 +127,53 @@ export class Host {
     this.lobby();
   }
   snapMsg() { return { t: 'snap', snap: sim.saveState(this.S) }; }
-  aimMsg() { return { t: 'aim', n: this.S.n, secs: this.set.secs, left: this.set.secs ? Math.max(0, this.deadline - Date.now()) / 1000 : 0, ids: [...this.cmds.keys()] }; }
+  staged() { return this.phase === 'move' || this.phase === 'aim'; }
+  /** Driving gets half the aiming time. */
+  secs() { return this.phase === 'move' ? Math.ceil(this.set.secs / 2) : this.set.secs; }
+  stageMsg() { return { t: 'stage', stage: this.phase, n: this.S.n, secs: this.secs(), left: this.set.secs ? Math.max(0, this.deadline - Date.now()) / 1000 : 0, ids: [...this.done.keys()] }; }
+  /** Everything a phone needs to rejoin at this moment. */
+  catchUp(link) { link.send(this.snapMsg()); if (this.staged()) link.send(this.stageMsg()); }
 
-  beginAim() {
-    this.phase = 'aim'; this.cmds.clear(); this.live.clear();
-    this.aimAt = Date.now(); this.deadline = this.aimAt + this.set.secs * 1000;
-    this.send(this.aimMsg());
+  beginStage() {
+    this.phase = this.S.stage; this.done.clear(); this.live.clear();
+    this.stageAt = Date.now(); this.deadline = this.stageAt + this.secs() * 1000;
+    const bots = [];
+    if (this.phase === 'move') for (const id of sim.activeIds(this.S)) if (this.roster.some((r) => r.id === id && r.bot)) { const m = botMove(this.S, id); this.done.set(id, m); bots.push(m); }
+    this.send(this.stageMsg());
+    for (const { id, x, z, hull } of bots) this.send({ t: 'live', n: this.S.n, stage: 'move', id, a: { x, z, hull } });
+  }
+  /** Everyone has parked: fix all positions, then start aiming. */
+  park(ids, seat) {
+    const S = this.S, moves = [];
+    for (const id of ids) {
+      const r = seat(id);
+      let m = this.done.get(id);
+      if (!m && r) m = r.on && !r.bot ? sim.cleanMove(S, this.live.get(id), id) : botMove(S, id);
+      if (m) moves.push(m);
+    }
+    const n = S.n;
+    sim.applyMoves(S, moves); S.events.length = 0;
+    this.send({ t: 'moved', n, moves });
+    this.save(); this.beginStage();
   }
   tick() {
     const now = Date.now();
     if (this.phase === 'resolve' && now >= this.until) {
-      if (this.S.over) { this.phase = 'over'; this.save(); } else this.beginAim();
+      if (this.S.over) { this.phase = 'over'; this.save(); } else this.beginStage();
       return;
     }
-    if (this.phase !== 'aim') return;
+    if (!this.staged()) return;
     const ids = sim.activeIds(this.S), seat = (id) => this.roster.find((r) => r.id === id);
-    const waiting = ids.filter((id) => { const r = seat(id); return r && r.on && !r.bot && !this.cmds.has(id); });
+    const waiting = ids.filter((id) => { const r = seat(id); return r && r.on && !r.bot && !this.done.has(id); });
     if (waiting.length && !(this.set.secs && now > this.deadline + GRACE)) return;
-    if (now - this.aimAt < 1300) return; // let bot turns breathe
-    this.fire(ids, seat);
+    if (now - this.stageAt < 1200) return; // time to see the bots drive or take aim
+    if (this.phase === 'move') this.park(ids, seat); else this.fire(ids, seat);
   }
   fire(ids, seat) {
     const S = this.S, cmds = [];
     for (const id of ids) {
       const r = seat(id);
-      let c = this.cmds.get(id);
+      let c = this.done.get(id);
       // Ran out of time on a slow phone: use the last aim it reported.
       if (!c && r && r.on && !r.bot) c = sim.cleanCommand(S, this.live.get(id), id);
       // Bots, and players who dropped out, are driven by the computer.
@@ -170,7 +195,7 @@ export class Host {
   save() {
     if (!this.net) return;
     try {
-      localStorage.setItem('mat-host', JSON.stringify({ at: Date.now(), room: this.room, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null }));
+      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null }));
     } catch { /* storage full or blocked: only costs reload recovery */ }
   }
   close() { clearInterval(this.timer); if (this.net) this.net.close(); localStorage.removeItem('mat-host'); }
@@ -180,6 +205,6 @@ export class Host {
 export function savedHost() {
   try {
     const s = JSON.parse(localStorage.getItem('mat-host'));
-    return s && Date.now() - s.at < 3 * 3600e3 && s.roster.length ? s : null;
+    return s && s.v === PROTOCOL && Date.now() - s.at < 3 * 3600e3 && s.roster.length ? s : null;
   } catch { return null; }
 }

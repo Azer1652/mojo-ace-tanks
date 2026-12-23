@@ -163,7 +163,7 @@ function flatten(S, x, z) {
 export function createMatch(cfg) {
   const S = {
     cfg: { seed: cfg.seed | 0, map: cfg.map, mode: cfg.mode, turns: !!cfg.turns, rounds: cfg.rounds, teams: !!cfg.teams },
-    n: 0, round: 1, turn: 0, rng: cfg.seed | 0, over: false,
+    n: 0, stage: 'move', round: 1, turn: 0, rng: cfg.seed | 0, over: false,
     H: makeTerrain(cfg.map, cfg.seed | 0),
     players: [], crates: [], wind: [0, 0], crateId: 0,
     events: [], proj: [], queue: [], t: 0, still: 0,
@@ -251,48 +251,51 @@ export function activeIds(S) {
 
 // ---------- commands ----------
 
+// Each round has two stages. First everyone drives ('move'); once all have
+// parked, positions are fixed and everyone aims ('aim').
+
+const num = (v) => typeof v === 'number' && isFinite(v);
+const cents = (v) => Math.round(v * 100) / 100;
+
+/** Rounds a parking spot to the exact values sent over the network. */
+export const makeMove = (id, a) => ({ id, x: cents(a.x), z: cents(a.z), hull: Math.round(a.hull || 0) });
+
 /** Rounds a raw aim to the exact values sent over the network. */
 export function makeCommand(id, a) {
   return {
     id,
-    x: Math.round(a.x * 100) / 100, z: Math.round(a.z * 100) / 100,
     yaw: Math.round((((a.yaw % 360) + 360) % 360) * 10) / 10,
     pitch: Math.round(clamp(a.pitch, 5, 88) * 10) / 10,
     power: Math.round(clamp(a.power, 5, 100) * 2) / 2,
-    hull: Math.round(a.hull || 0), w: a.w,
+    w: a.w,
   };
 }
-const num = (v) => typeof v === 'number' && isFinite(v);
-/** Rejects or repairs a command that came from another device. */
-export function cleanCommand(S, c, id) {
+/** Rejects or repairs a move that came from another device. */
+export function cleanMove(S, m, id) {
   const p = S.players.find((q) => q.id === id);
-  if (!p || !c || ![c.x, c.z, c.yaw, c.pitch, c.power].every(num)) return null;
-  let { x, z } = c;
+  if (!p || !m || !num(m.x) || !num(m.z)) return null;
+  let { x, z } = m;
   const dx = x - p.x, dz = z - p.z, d = Math.sqrt(dx * dx + dz * dz);
   if (d > FUEL + 0.5) { x = p.x + (dx / d) * FUEL; z = p.z + (dz / d) * FUEL; }
-  const w = c.w === 'snowball' || p.hand.includes(c.w) ? c.w : 'snowball';
-  return makeCommand(id, { x, z, yaw: c.yaw, pitch: c.pitch, power: c.power, hull: num(c.hull) ? c.hull : 0, w });
+  return makeMove(id, { x, z, hull: num(m.hull) ? m.hull : p.hull });
+}
+/** Rejects or repairs a shot that came from another device. */
+export function cleanCommand(S, c, id) {
+  const p = S.players.find((q) => q.id === id);
+  if (!p || !c || ![c.yaw, c.pitch, c.power].every(num)) return null;
+  return makeCommand(id, { ...c, w: c.w === 'snowball' || p.hand.includes(c.w) ? c.w : 'snowball' });
 }
 
-// ---------- resolving a volley ----------
-
-export function startRound(S, cmds) {
-  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.still = 0;
-  let k = 0;
-  S.players.forEach((p, i) => {
-    p.by = -1;
-    const c = cmds.find((q) => q.id === p.id);
-    if (!c || !p.alive) return;
-    p.x = c.x; p.z = c.z; p.yaw = c.yaw; p.pitch = c.pitch; p.hull = c.hull;
+/** Ends the driving stage: parks everyone, opens gifts, moves on to aiming. */
+export function applyMoves(S, moves) {
+  S.events = []; S.stage = 'aim';
+  for (const p of S.players) {
+    const m = moves.find((q) => q.id === p.id);
+    if (!m || !p.alive) continue;
+    p.x = m.x; p.z = m.z; p.hull = m.hull;
     const r = Math.sqrt(p.x * p.x + p.z * p.z);
     if (r > ARENA_R) { p.x *= ARENA_R / r; p.z *= ARENA_R / r; }
-    let w = c.w;
-    if (w !== 'snowball') {
-      const at = p.hand.indexOf(w);
-      if (at < 0) w = 'snowball'; else p.hand.splice(at, 1);
-    }
-    S.queue.push({ at: 25 + k++ * 14, i, w, power: c.power });
-  });
+  }
   // Nudge apart tanks that parked on the same spot.
   for (let pass = 0; pass < 3; pass++) {
     for (let a = 0; a < S.players.length; a++) {
@@ -314,6 +317,25 @@ export function startRound(S, cmds) {
       const dx = c.x - p.x, dz = c.z - p.z;
       if (dx * dx + dz * dz < 9) takeCrate(S, c, i);
     }
+  });
+}
+
+// ---------- resolving a volley ----------
+
+export function startRound(S, cmds) {
+  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.still = 0;
+  let k = 0;
+  S.players.forEach((p, i) => {
+    p.by = -1;
+    const c = cmds.find((q) => q.id === p.id);
+    if (!c || !p.alive) return;
+    p.yaw = c.yaw; p.pitch = c.pitch;
+    let w = c.w;
+    if (w !== 'snowball') {
+      const at = p.hand.indexOf(w);
+      if (at < 0) w = 'snowball'; else p.hand.splice(at, 1);
+    }
+    S.queue.push({ at: 25 + k++ * 14, i, w, power: c.power });
   });
 }
 
@@ -646,7 +668,7 @@ export function stepRound(S) {
 
 /** Bookkeeping between volleys: respawns, cards, wind, whose turn, winner. */
 export function finishRound(S, joins = []) {
-  S.proj = []; S.queue = []; S.n++;
+  S.proj = []; S.queue = []; S.n++; S.stage = 'move';
   for (const p of S.players) { p.vx = p.vy = p.vz = 0; if (p.alive) p.y = heightAt(S.H, p.x, p.z); }
 
   let wrapped = true;
@@ -691,7 +713,7 @@ export function finishRound(S, joins = []) {
   rollWind(S);
 }
 
-/** Resolves a whole volley at once. Returns how many ticks it took. */
+/** Resolves a whole volley at once, after applyMoves(). Returns how many ticks it took. */
 export function runRound(S, cmds, joins) {
   startRound(S, cmds);
   while (stepRound(S)) S.events.length = 0;
