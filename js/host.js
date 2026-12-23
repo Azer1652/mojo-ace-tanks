@@ -30,7 +30,8 @@ export class Host {
     if (cup && !saved) this.set.cup = cup.paused ? 0 : cup.of;
     if (saved) {
       this.set = saved.set; this.roster = saved.roster.map((r) => ({ ...r, on: !!(r.bot || r.local), left: Date.now() + 8000 })); // finding the way back takes a while
-      if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = 'resolve'; this.until = Date.now() + 6000; this.judge = new Judge(saved.best); }
+      // A match that had just ended is kept too, so that a reload does not cost anyone the podium.
+      if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = this.S.over ? 'over' : 'resolve'; this.until = Date.now() + 6000; this.judge = new Judge(saved.best); }
     }
     this.timer = setInterval(() => this.tick(), 200);
   }
@@ -274,7 +275,7 @@ export class Host {
   save() {
     if (!this.net) return;
     try {
-      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, token: this.token, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null, best: this.judge && this.S && !this.S.over ? this.judge.best : null }));
+      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, token: this.token, set: this.set, roster: this.roster, snap: this.S ? sim.saveState(this.S) : null, best: this.judge && this.S ? this.judge.best : null }));
     } catch { /* storage full or blocked: only costs reload recovery */ }
   }
   /** The saved match stays: leaving by accident must not end everyone's game. */

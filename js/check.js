@@ -75,6 +75,7 @@ async function check() {
   for (const p of peers.splice(0)) p.destroy();
   const all = Object.values(res.results).map((r) => r.state), worst = all.includes('bad') ? 'bad' : all.includes('meh') ? 'meh' : 'ok';
   v.className = worst; v.textContent = { ok: 'All good. This phone is ready for battle!', meh: 'This phone can play. Read the yellow note below.', bad: 'Something is wrong. Read the red note below.' }[worst];
+  if (location.hostname === 'localhost') fetch('/report?' + encodeURIComponent(JSON.stringify(res.results))).catch(() => {}); // for tests in a browser nobody can look into
   res.done = true; $('again').disabled = false;
 }
 $('again').onclick = check;

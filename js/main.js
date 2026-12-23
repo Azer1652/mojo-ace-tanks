@@ -35,8 +35,8 @@ const game = new Game(view, toHost, {
 });
 
 // ---------- the Family Cup is kept on the host's device, for as long as it takes ----------
-const loadCup = () => { try { const c = JSON.parse(localStorage.getItem('mat-cup')); return c && !c.done && c.played && Date.now() - c.at < 21 * 864e5 ? c : null; } catch { return null; } };
-const keepCup = (c) => { try { if (c && c.played && !c.done) localStorage.setItem('mat-cup', JSON.stringify(c)); else localStorage.removeItem('mat-cup'); } catch { /* lasts until the page closes */ } };
+const loadCup = (won) => { try { const c = JSON.parse(localStorage.getItem('mat-cup')); return c && (!c.done || won) && c.played && Date.now() - c.at < 21 * 864e5 ? c : null; } catch { return null; } };
+const keepCup = (c) => { try { if (c && c.played) localStorage.setItem('mat-cup', JSON.stringify(c)); else localStorage.removeItem('mat-cup'); } catch { /* lasts until the page closes */ } };
 const cupNow = () => { const c = ses && ses.last && ses.last.cup; return c && !c.paused ? c : null; };
 
 // ---------- attract mode: elves battle behind the menus ----------
@@ -94,12 +94,12 @@ function hostGame(saved) {
     msg: (m, l) => ses && ses.host.onMsg(m, l), leave: (l) => ses && ses.host.onLeave(l),
     fail: (t) => { home(); notice(t + ' You can still play on one phone or against elves.'); },
   }, token, !!saved);
-  const host = new Host({ net, room, token, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved, cup: loadCup(), keepCup });
+  const host = new Host({ net, room, token, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved, cup: loadCup(!!saved), keepCup });
   ses = { role: 'host', host, net, room };
   if (!saved) host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   const mine = host.roster.some((r) => r.id === myId);
   game.seats = new Set(mine ? [myId] : []);
-  if (saved && host.S) { stopDemo(); game.demo = false; sound.quiet = false; onMsg(host.snapMsg()); $('link').hidden = false; }
+  if (saved && host.S) { stopDemo(); game.demo = false; sound.quiet = false; onMsg(host.lobbyMsg()); host.catchUp({ send: onMsg }); $('link').hidden = false; }
 }
 const joinUrl = (room) => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', room); if (params.get('peer')) u.searchParams.set('peer', params.get('peer')); return u.href; };
 

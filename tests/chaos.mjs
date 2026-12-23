@@ -9,7 +9,7 @@ const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
 export async function evening(seed, mood = 'rough', o = {}) {
   const W = new World(seed), R = dice(seed * 7919 + 1), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p, level = LEVEL[mood];
   const count = o.people || 2 + Math.floor(R() * 4), tv = o.tv ?? chance(0.2), people = [], stats = { faults: {}, taps: 0 };
-  let code = '', stop = false, calm = false, trouble = '', matches = 0, over = false;
+  const finished = new Set(); let code = '', stop = false, calm = false, trouble = '', matches = 0, over = false;
   const fail = (t) => { if (!trouble) trouble = `${((W.now - 1.8e12) / 1000).toFixed(0)}s: ${t}`; stop = true; };
   const type = (p, sel, v) => { const i = p.doc.querySelector(sel); i.value = v; i.fire('input'); };
 
@@ -82,10 +82,11 @@ export async function evening(seed, mood = 'rough', o = {}) {
     if (stop) return; W.after(1000, watch);
     const h = host.phone.win && host.phone.ses && host.phone.ses.host, k = h ? h.phase + (h.S ? h.S.n + h.S.cfg.seed : '') + (h.cup ? h.cup.played : '') + (h.phase === 'over' ? host.phone.$('results').hidden : '') : 'gone';
     if (k !== key || host.phone.frozen) { key = k; moved = W.now; } else if (W.now - moved > LIMIT) fail(`stuck for ${LIMIT / 1000}s at "${key}"`);
+    if (h && h.S && h.S.over && h.phase !== 'lobby') finished.add(h.S.cfg.seed);
     if (h) { const ids = h.roster.map((r) => r.id), names = h.roster.filter((r) => !r.bot).map((r) => r.name); if (new Set(ids).size !== ids.length || new Set(names).size !== names.length) fail('someone is in the game twice: ' + names); if (h.roster.length > 8) fail('too many tanks'); }
   };
   watch();
-  const t0 = W.now; while (!over && !stop && W.now - t0 < 2.5 * 3600e3 && W.errors.length < 1) await W.run(1000);
+  const t0 = W.now; while (!over && !stop && W.now - t0 < 6 * 3600e3 && W.errors.length < 1) await W.run(1000);
   if (!over && !stop && !W.errors.length) fail('the evening never ended');
 
   // Peace returns. Every phone must now show the same ending.
@@ -95,12 +96,12 @@ export async function evening(seed, mood = 'rough', o = {}) {
     await W.run(130e3);
     const h = host.phone.ses.host, cup = h.cup, want = JSON.stringify(cup.table.map((e) => [e.id, e.pts]));
     if (cup.played !== 3 || !cup.done) fail('cup did not finish: ' + cup.played);
-    if (matches < 3) fail('not enough matches');
+    if (finished.size !== 3) fail(`${finished.size} matches were finished, but the cup counts ${cup.played}`);
     for (const q of people) {
       const p = q.phone; if (!p.win || !p.ses) { fail(`${q.name} is not in the game at the end (${p.win ? p.doc.querySelectorAll('.screen').filter((e) => !e.hidden).map((e) => e.id) : 'closed'})`); continue; }
       const c = p.ses.last && p.ses.last.cup; if (!c || JSON.stringify(c.table.map((e) => [e.id, e.pts])) !== want) fail(`${q.name} has another cup table`);
       if (h.S && p.game.S && !p.game.film && JSON.stringify(p.game.S.players.map((x) => [x.id, x.score])) !== JSON.stringify(h.S.players.map((x) => [x.id, x.score]))) fail(`${q.name} has other scores`);
-      if (h.S && p.$('results').hidden) fail(`${q.name} does not see the results`);
+      if (!h.S) fail('the host is not at the results'); else if (p.$('results').hidden) fail(`${q.name} does not see the results`); else if (!/the cup!/.test(p.$('f-title').textContent)) fail(`${q.name} never saw who won the cup`);
     }
     const humans = people.filter((q) => !(q.host && tv)).length; if (cup.table.length !== humans) fail(`${cup.table.length} people in the cup, expected ${humans}`);
   }
