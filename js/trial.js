@@ -18,7 +18,7 @@ export function oddities(S) {
     if (p.hp < 0 || p.hp > p.max) bad.push(`${p.name} has ${p.hp} of ${p.max} health`);
     if (p.shield < 0 || p.shield > sim.MAX_SHIELD) bad.push(`${p.name} has ${p.shield} shield`);
     if (p.alive && p.hp <= 0) bad.push(`${p.name} is alive without health`);
-    if (p.x * p.x + p.z * p.z > sim.DOME_R * sim.DOME_R) bad.push(`${p.name} is outside the globe`);
+    const far = Math.sqrt(p.x * p.x + p.z * p.z), edge = p.alive ? sim.landLimit(S.land) : sim.ARENA_R; if (far > edge + 0.01) bad.push(`${p.name} (${p.alive ? 'alive' : 'out'}) is ${far.toFixed(2)} from the middle, the edge is at ${edge}`);
     if (p.hand.length > sim.MAX_HAND + 3 || p.hand.some((w) => !WEAPONS[w])) bad.push(`${p.name} holds ${p.hand}`);
     if (p.alive && !S.over && sim.heightAt(S.H, p.x, p.z) - p.y > 1.5) bad.push(`${p.name} is under the ground`);
   }

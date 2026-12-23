@@ -6,7 +6,7 @@ import { unlock, sfx, sound } from './audio.js';
 const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const within = (p, ms, why) => Promise.race([p, sleep(ms).then(() => { throw new Error(why); })]);
 /** What matches 1 to 12 must come to on every phone. tests/sim.test.mjs keeps this up to date. */
-export const FINGERPRINT = 1734096056;
+export const FINGERPRINT = 1601478200;
 const out = {}, peers = [];
 
 const CHECKS = [

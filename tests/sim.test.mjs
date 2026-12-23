@@ -501,6 +501,14 @@ test('any settings, any weapon and any nonsense: matches end, phones agree, numb
   for (let s = 5001; s <= 5060; s++) { const r = trial(s); assert.deepEqual(r.problems, [], 'seed ' + s); }
 });
 
+test('parking next to someone at the edge never pushes them off the island', () => {
+  const S = sim.createMatch({ seed: 5, map: 'hills', mode: 'royale', rounds: 8, roster: ['a', 'b', 'c'].map((id, k) => ({ id, name: id, color: k, hat: k, team: 0 })) });
+  S.land = sim.MIN_LAND; const max = sim.landLimit(S.land);
+  S.players.forEach((p) => { p.x = max - 3; p.z = 0; }); sim.applyMoves(S, S.players.map((p) => sim.makeMove(p.id, { x: max, z: 0, hull: 0 })));
+  for (const p of S.players) assert.ok(Math.hypot(p.x, p.z) <= max + 1e-9, `${p.id} at ${Math.hypot(p.x, p.z)}`);
+  const hp = S.players.map((p) => p.hp); sim.runRound(S, []); assert.deepEqual(S.players.map((p) => p.hp), hp, 'nobody fell off');
+});
+
 test('the check page knows the right fingerprint', () => {
   let print = 0; for (let s = 1; s <= 12; s++) print = Math.imul(print ^ trial(s).print, 16777619) >>> 0;
   assert.equal(Number(/FINGERPRINT = (\d+)/.exec(readFileSync(new URL('../js/check.js', import.meta.url), 'utf8'))[1]), print);

@@ -396,15 +396,18 @@ function applyHaunts(S, haunts) {
   }
 }
 
+/** Parked tanks stay within the edge. */
+function keepOn(S, p) {
+  const r = Math.sqrt(p.x * p.x + p.z * p.z), max = landLimit(S.land);
+  if (r > max) { p.x *= max / r; p.z *= max / r; }
+}
 export function applyMoves(S, moves, haunts = []) {
   S.events = []; S.stage = 'aim';
   for (const p of S.players) {
     const m = moves.find((q) => q.id === p.id);
     if (!m || !p.alive) continue;
     p.x = m.x; p.z = m.z; p.hull = m.hull; p.frozen = false; // thawed: only that one drive was lost
-    const r = Math.sqrt(p.x * p.x + p.z * p.z);
-    const max = landLimit(S.land);
-    if (r > max) { p.x *= max / r; p.z *= max / r; }
+    keepOn(S, p);
   }
   // Nudge apart tanks that parked on the same spot.
   for (let pass = 0; pass < 3; pass++) {
@@ -417,6 +420,7 @@ export function applyMoves(S, moves, haunts = []) {
         if (d < 0.01) { dx = 1; dz = 0; d = 1; }
         const push = (3 - Math.min(d, 3)) / 2 + 0.01;
         p.x -= (dx / d) * push; p.z -= (dz / d) * push; q.x += (dx / d) * push; q.z += (dz / d) * push;
+        keepOn(S, p); keepOn(S, q); // nobody gets pushed off the island by a neighbour
       }
     }
   }
