@@ -1,6 +1,6 @@
 // Screens around the match: home, lobby, results, settings, and wiring.
 import { GAMES } from './games.js';
-import { savedHost, MAX_PLAYERS, BOT_LEVELS } from './room.js';
+import { savedGame, MAX_PLAYERS, BOT_LEVELS } from './room.js';
 import { HostNet, ClientNet, newRoomCode } from './net.js';
 import { PROTOCOL } from './config.js';
 import { COLORS, HATS, css } from './models.js';
@@ -80,7 +80,8 @@ $('home-games').textContent = Object.values(GAMES).map((g) => `${g.icon} ${g.nam
 function home() {
   leaveSession(); if (!demo) startDemo();
   profile($('home-me')); screen('home');
-  const s = savedHost(); $('b-resume').hidden = !s; if (s) $('b-resume').textContent = s.local ? 'Go back to your match' : `Go back to hosting ${s.room}`;
+  const s = savedGame(false); $('b-resume').hidden = !s; if (s) $('b-resume').textContent = `Go back to hosting ${s.room}`;
+  $('b-again-one').hidden = !savedGame(true);
 }
 function leaveSession() {
   inRoom(null);
@@ -300,7 +301,8 @@ document.addEventListener('pointerdown', unlock, true); document.addEventListene
 document.addEventListener('contextmenu', (e) => { if (!/INPUT/.test(e.target.tagName)) e.preventDefault(); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
-$('b-host').onclick = () => hostGame(); $('b-resume').onclick = () => { const s = savedHost(); if (!s) home(); else if (s.local) backToOne(s); else hostGame(s); };
+$('b-host').onclick = () => hostGame(); 
+for (const [id, one, go] of [['b-resume', false, hostGame], ['b-again-one', true, backToOne]]) $(id).onclick = () => { const s = savedGame(one); if (s) go(s); else home(); };
 $('b-pass').onclick = passGame; $('b-solo').onclick = practice;
 $('b-join').onclick = () => { $('join-code').value = ''; profile($('join-me')); screen('join'); $('join-code').focus(); };
 $('join-go').onclick = () => joinGame($('join-code').value); $('join-code').onkeydown = (e) => { if (e.key === 'Enter') joinGame(e.target.value); };

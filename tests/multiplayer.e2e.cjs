@@ -1,6 +1,6 @@
 // Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
 // a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
-// and the same with: reload, host, crash, ghost, cup, podium, lobby  (independent, can run together)
+// and the same with: reload, host, crash, ghost, cup, podium, lobby, shared  (independent, can run together)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
@@ -41,20 +41,27 @@ const part = process.argv[2] || 'drop';
   const all = [host, ann, bob];
   // The next cracker gives everyone a shield, to check that it stops a ghost's snowball.
   if (part === 'ghost') for (const p of all) await p.evaluate(() => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host && ses.host.S]) if (S) S.pulled = ['moon', 'double', 'gale', 'icy', 'wide', 'overkill', 'gifts', 'parcel', 'cocoa']; });
+  if (part === 'shared') {
+  // A host whose browser closed, and who taps Practise first, can still go back to the people waiting.
+  host.on('dialog', (d) => d.accept()); const code2 = await host.evaluate(() => window.__game.ses.host.room); await host.reload(); await host.click('#b-solo'); await host.click('#b-start'); await until('the host practises', async () => { const s = await st(host); return !s.demo && s.phase === 'aim'; });
+  await host.reload(); await host.waitForSelector('#b-again-one:not([hidden])'); assert.match(await host.textContent('#b-resume'), new RegExp(code2)); await host.click('#b-resume'); await until('everyone is back', async () => (await host.evaluate(() => window.__game.ses.host.roster.filter((r) => r.on && !r.bot).length)) === all.length, 40000);
+  console.log('ok practice does not hide the room that waits'); for (const p of all) await p.close();
+  // Two people on one phone, back to the lobby and on.
+  const one = await open('Gran'); await one.click('#b-pass'); await one.fill('#local-name', 'Tom'); await one.click('#local-add'); await one.click('#b-start'); await one.click('#pass-go'); await until('Gran drives', async () => (await st(one)).phase === 'aim');
+  await one.evaluate(() => window.__game.ses.host.toLobby()); await one.waitForSelector('#lobby:not([hidden])'); await one.waitForTimeout(700); await one.click('#b-start'); await one.click('#pass-go', { timeout: 20000 }); await until('someone drives again', async () => (await st(one)).phase === 'aim');
+  // And that phone's browser gets closed halfway: the match is still there.
+  const was = await one.evaluate(() => { const S = window.__game.ses.host.S; return { seed: S.cfg.seed, n: S.n, who: S.players.map((p) => p.name).join() }; });
+  await one.reload(); await one.waitForSelector('#b-again-one:not([hidden])'); assert.equal(await one.isVisible('#b-resume'), false); await one.click('#b-again-one'); await one.click('#pass-go', { timeout: 20000 });
+  await until('someone drives after the reload', async () => (await st(one)).phase === 'aim'); assert.deepEqual(await one.evaluate(() => { const S = window.__game.ses.host.S; return { seed: S.cfg.seed, n: S.n, who: S.players.map((p) => p.name).join() }; }), was);
+  console.log('ok a shared phone picks its match up again');
+  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK', part); return;
+  }
   if (part === 'lobby') {
   // The host goes back to change something, one time after another. Everyone must be able to play each time.
   const can = (k) => Promise.all(all.map((p) => until(`${p.nick} has the controls in match ${k}`, async () => { const s = await st(p); return !s.demo && s.phase === 'aim' && s.stage === 'move' && s.n === 0; }, 20000)));
   await can(1); for (const p of all) await press(p); await Promise.all(all.map((p) => aim(p, 0)));
   for (let k = 2; k < 4; k++) { await host.evaluate(() => window.__game.ses.host.toLobby()); await Promise.all(all.map((p) => p.waitForSelector('#lobby:not([hidden])'))); await host.waitForTimeout(700); await host.locator('#settings button', { hasText: k === 2 ? 'Battle royale' : 'Take turns' }).click(); await host.click('#b-start'); if (k === 2) await can(k); else await until('the first player has the controls', async () => (await Promise.all(all.map(st))).some((s) => !s.demo && s.phase === 'aim' && s.n === 0), 20000); }
   console.log('ok back to the lobby and on');
-  // The same for two people on one phone.
-  const one = await open('Gran'); await one.click('#b-pass'); await one.fill('#local-name', 'Tom'); await one.click('#local-add'); await one.click('#b-start'); await one.click('#pass-go'); await until('Gran drives', async () => (await st(one)).phase === 'aim');
-  await one.evaluate(() => window.__game.ses.host.toLobby()); await one.waitForSelector('#lobby:not([hidden])'); await one.waitForTimeout(700); await one.click('#b-start'); await one.click('#pass-go', { timeout: 20000 }); await until('someone drives again', async () => (await st(one)).phase === 'aim');
-  // And that phone's browser gets closed halfway: the match is still there.
-  const was = await one.evaluate(() => { const S = window.__game.ses.host.S; return { seed: S.cfg.seed, n: S.n, who: S.players.map((p) => p.name).join() }; });
-  await one.reload(); await one.waitForSelector('#b-resume:not([hidden])'); assert.equal(await one.textContent('#b-resume'), 'Go back to your match'); await one.click('#b-resume'); await one.click('#pass-go', { timeout: 20000 });
-  await until('someone drives after the reload', async () => (await st(one)).phase === 'aim'); assert.deepEqual(await one.evaluate(() => { const S = window.__game.ses.host.S; return { seed: S.cfg.seed, n: S.n, who: S.players.map((p) => p.name).join() }; }), was);
-  console.log('ok a shared phone picks its match up again');
   assert.deepEqual(errs, []); await b.close(); console.log('ALL OK', part); return;
   }
   if (part === 'cup' || part === 'podium') {

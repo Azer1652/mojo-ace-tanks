@@ -45,7 +45,7 @@ const parts = {
     await p.waitForTimeout(400); const c = await car(); await touch('touchStart', 0.2, 0.8); await p.waitForTimeout(900); assert.ok(c.v > 3 && (await car()).v < 1, 'both sides brake'); await touch('touchEnd');
     await driver(p); await clock(p, 9000); await snap(p, 'drive'); assert.ok(await p.evaluate(() => window.__game.game.cars.every((k) => k.c.dist > 40)), 'everyone is on their way');
     // The page reloads halfway: the race is still there, and so are we.
-    const before = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); await p.reload(); await p.click('#b-resume'); await until(p, () => window.__game.game.S && window.__game.game.S.me >= 0);
+    const before = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); await p.reload(); await p.click('#b-again-one'); await until(p, () => window.__game.game.S && window.__game.game.S.me >= 0);
     const after = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); assert.equal(after.id, before.id); assert.ok(after.d > before.d - 60, `still about there: ${before.d} ${after.d}`); await driver(p);
     await p.waitForTimeout(1500); await nearly(p); await until(p, () => window.__game.game.S.fin, null, 60000); await p.waitForTimeout(500); await snap(p, 'home');
     await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); await p.waitForTimeout(400); await snap(p, 'results'); assert.equal(await p.locator('#res-list li').count(), 4); assert.match(await p.textContent('#res-list'), /\d:\d\d\.\d\d/);
