@@ -324,7 +324,25 @@ export function cleanCommand(S, c, id) {
   return makeCommand(id, { ...c, w: c.w === 'snowball' || p.hand.includes(c.w) ? c.w : 'snowball' });
 }
 
-/** Ends the driving stage: parks everyone, opens gifts, moves on to aiming. */
+/** How close a tank must pass to a gift to pick it up. */
+export const REACH = 3;
+/** A tank drives past a gift: it opens at once, first come first served.
+    Phones apply these in the order the host announces them. */
+export function grabCrate(S, id, crate) {
+  const i = S.players.findIndex((p) => p.id === id), c = S.crates.find((q) => q.id === crate);
+  if (i < 0 || !c || S.stage !== 'move' || !S.players[i].alive) return false;
+  takeCrate(S, c, i);
+  return true;
+}
+/** Could this player, starting where they did, have driven to that gift? */
+export function canReach(S, id, crate) {
+  const p = S.players.find((q) => q.id === id), c = S.crates.find((q) => q.id === crate);
+  if (!p || !c || !p.alive) return false;
+  const dx = c.x - p.x, dz = c.z - p.z;
+  return dx * dx + dz * dz < (FUEL + REACH + 0.5) * (FUEL + REACH + 0.5);
+}
+
+/** Ends the driving stage: parks everyone, then moves on to aiming. */
 export function applyMoves(S, moves) {
   S.events = []; S.stage = 'aim';
   for (const p of S.players) {
@@ -352,9 +370,10 @@ export function applyMoves(S, moves) {
   S.players.forEach((p, i) => {
     if (!p.alive) return;
     p.y = heightAt(S.H, p.x, p.z);
+    // Normally already grabbed on the way; this catches tanks nudged onto one.
     for (const c of S.crates.slice()) {
       const dx = c.x - p.x, dz = c.z - p.z;
-      if (dx * dx + dz * dz < 9) takeCrate(S, c, i);
+      if (dx * dx + dz * dz < REACH * REACH) takeCrate(S, c, i);
     }
   });
 }
@@ -362,7 +381,7 @@ export function applyMoves(S, moves) {
 // ---------- resolving a volley ----------
 
 export function startRound(S, cmds) {
-  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.still = 0; S.since = 0; S.shooter = -1;
+  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.rest = []; S.still = 0; S.since = 0; S.shooter = -1;
   const n = S.players.length;
   for (let k = 0; k < n; k++) {
     const i = (S.n + k) % n, p = S.players[i]; // a different tank fires first each round
@@ -468,7 +487,7 @@ function boom(S, pr, x, y, z, r, dmg, opt = {}) {
       hurt(S, i, dmg * f * (i === o ? 0.5 : 1), o, pr.glass);
     }
     const k = (3 + r * 0.9) * f / Math.max(d, 0.6);
-    p.vx += dx * k; p.vz += dz * k; p.vy += (3 + r * 0.5) * f;
+    p.vx += dx * k; p.vz += dz * k; p.vy += (3 + r * 0.5) * f; S.rest[S.players.indexOf(p)] = null;
   });
   for (const c of S.crates.slice()) {
     const dx = c.x - x, dz = c.z - z, dy = heightAt(S.H, c.x, c.z) - y;
@@ -525,7 +544,7 @@ function stepProj(S, b) {
     for (const p of S.players) {
       if (!p.alive) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
-      if (d < 15 && d > 0.8) { p.vx += (dx / d) * 46 * DT; p.vz += (dz / d) * 46 * DT; if (p.vy < 1.5) p.vy += 20 * DT; }
+      if (d < 15 && d > 0.8) { p.vx += (dx / d) * 46 * DT; p.vz += (dz / d) * 46 * DT; if (p.vy < 1.5) p.vy += 20 * DT; S.rest[S.players.indexOf(p)] = null; }
     }
     if (++b.b < 80) return true;
     boom(S, b, b.x, b.y, b.z, W.r, W.dmg);
@@ -661,8 +680,9 @@ function stepTanks(S) {
   S.players.forEach((p, i) => {
     if (!p.alive) return;
     const ground = heightAt(S.H, p.x, p.z);
+    let move = false;
     if (p.y > ground + 0.03 || p.vy > 0) {
-      moving = true;
+      move = true;
       p.vy -= G * DT;
       p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT;
       wall(p);
@@ -678,9 +698,17 @@ function stepTanks(S) {
       if (slope > 1.7) { p.vx -= gx * 9 * DT; p.vz -= gz * 9 * DT; } // too steep to hold
       p.vx *= 0.9; p.vz *= 0.9;
       const s = p.vx * p.vx + p.vz * p.vz;
-      if (s > 0.09) { moving = true; p.x += p.vx * DT; p.z += p.vz * DT; wall(p); const h = heightAt(S.H, p.x, p.z); if (h > p.y) p.y = h; }
+      if (s > 0.09) { move = true; p.x += p.vx * DT; p.z += p.vz * DT; wall(p); const h = heightAt(S.H, p.x, p.z); if (h > p.y) p.y = h; }
       else { p.vx = p.vz = 0; }
     }
+    // A steep edge can push a tank against the glass, which pushes it back, for
+    // ever. One that has jittered on the same spot for a while is parked.
+    const a = S.rest[i];
+    if (!move) { if (a && ++a.calm > 20) S.rest[i] = null; return; } // jitter often pauses for a tick
+    if (!a || p.y - ground > 0.3 || (p.x - a.x) * (p.x - a.x) + (p.y - a.y) * (p.y - a.y) + (p.z - a.z) * (p.z - a.z) > 0.09) S.rest[i] = { x: p.x, y: p.y, z: p.z, t: S.t, calm: 0 };
+    else if (S.t - a.t > 45) { p.vx = p.vy = p.vz = 0; p.y = heightAt(S.H, p.x, p.z); return; }
+    if (S.rest[i]) S.rest[i].calm = 0;
+    moving = true;
   });
   return moving;
 }
@@ -822,13 +850,20 @@ export function tracePath(S, p, aim, w, maxTicks, every = 3) {
   return { pts, landed, x: b.x, y: b.y, z: b.z, glass };
 }
 
+/** The start of a shot, for the aiming line. It always stops well before the
+    end: working out where the shell comes down is up to the player. */
+export function aimHint(S, p, aim, w, more) {
+  const { pts } = tracePath(S, p, aim, w, 700), n = pts.length / 3;
+  return pts.slice(0, 3 * Math.max(2, Math.floor(Math.min(n * 0.6, more ? n : 17))));
+}
+
 // ---------- snapshots ----------
 
 export function saveState(S) {
   const bytes = new Uint8Array(S.H.buffer, S.H.byteOffset, S.H.byteLength);
   let s = '';
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-  return JSON.stringify({ ...S, H: btoa(s), events: [], proj: [], queue: [] });
+  return JSON.stringify({ ...S, H: btoa(s), events: [], proj: [], queue: [], rest: [] });
 }
 export function loadState(str) {
   const S = JSON.parse(str), bin = atob(S.H), bytes = new Uint8Array(bin.length);

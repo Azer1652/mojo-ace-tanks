@@ -16,7 +16,9 @@ Other ways to play:
 - **Share one phone:** pass it around. This needs no connection once the page has loaded.
 - **Practise v elves:** just you against the computer.
 
-Beginners can turn on *Show my full aim line* from the in-game menu.
+To aim, drag with one finger, or pull the arrow in the side view to set angle and power together. Two fingers turn, tilt and zoom the camera without touching your aim. The aim line only shows how a shot starts; judging where it lands is the game. Beginners can turn on *Longer aim line* from the in-game menu.
+
+Drive into a gift to grab its weapons. The first tank there gets it.
 
 ### Tips for hosts
 
@@ -38,8 +40,9 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/net.js` | WebRTC connections, introduced by the free PeerJS server. |
 | `js/bot.js` | Computer players. |
 | `js/view.js`, `js/models.js` | three.js scene, effects, cameras and models. |
+| `js/slice.js` | The side view you aim in. |
 | `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
 
-Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; its header says what it needs.
+Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; and `tests/touch.e2e.cjs` checks the touch controls; their headers say what they need.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).

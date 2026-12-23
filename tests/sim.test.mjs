@@ -65,6 +65,24 @@ test('every weapon resolves and does something', () => {
   }
 });
 
+test('the aiming line never gives away where a shot lands', () => {
+  const S = match(), p = S.players[0];
+  for (const more of [false, true]) for (const pitch of [5, 20, 45, 70, 88]) for (const power of [5, 30, 60, 100]) for (const yaw of [0, 130, 250]) {
+    const aim = { yaw, pitch, power }, full = sim.tracePath(S, p, aim, 'snowball', 700), hint = sim.aimHint(S, p, aim, 'snowball', more);
+    assert.ok(hint.length <= Math.max(6, full.pts.length * 0.6), `${pitch} ${power} ${more}`);
+  }
+});
+
+test('a tank jammed against the glass on a steep edge does not hold up the game', () => {
+  const S = match({ roster: roster(2) }), p = S.players[0], q = S.players[1];
+  // Ground that drops away ever more steeply towards the rim.
+  const probe = (x, z) => sim.heightAt(S.H, x, z);
+  for (let j = 0; j < sim.N; j++) for (let i = 0; i < sim.N; i++) { const x = i * sim.CELL - sim.HALF, z = j * sim.CELL - sim.HALF; S.H[j * sim.N + i] = 20 - 3 * Math.max(0, Math.sqrt(x * x + z * z) - 40); }
+  p.x = -14.1; p.z = -43.7; p.y = probe(p.x, p.z); q.x = 0; q.z = 0; q.y = probe(0, 0); S.crates = [];
+  const ticks = sim.runRound(S, [shot(S, 1, { yaw: 90, pitch: 45, power: 20 })]);
+  assert.ok(ticks < 60 * 8, 'took ' + ticks / 60);
+});
+
 test('aim preview matches the real shell', () => {
   const S = match();
   const c = shot(S, 0, { pitch: 50, power: 55 }), p = S.players[0];
@@ -103,6 +121,20 @@ test('driving and shooting are separate stages', () => {
   sim.applyMoves(S, [sim.makeMove('p0', { x: p.x + 3, z: p.z, hull: 90 })]);
   assert.ok(Math.abs(p.x - at[0] - 3) < 0.01 && Math.abs(p.y - sim.heightAt(S.H, p.x, p.z)) < 1e-6);
   assert.equal(S.stage, 'aim');
+});
+
+test('a gift is grabbed by driving past it, first come first served', () => {
+  const S = match(), T = sim.loadState(sim.saveState(S)), [p, q] = S.players;
+  for (const M of [S, T]) { M.crates = [{ id: 7, x: p.x + 5, z: p.z }]; M.players.forEach((o) => { o.hand = []; }); }
+  assert.ok(sim.canReach(S, 'p0', 7) && !sim.canReach(S, 'p0', 99));
+  assert.equal(sim.canReach(S, 'p2', 7), Math.hypot(S.players[2].x - p.x - 5, S.players[2].z - p.z) < sim.FUEL + sim.REACH + 0.5);
+  for (const M of [S, T]) { assert.equal(sim.grabCrate(M, 'p0', 7), true); assert.equal(sim.grabCrate(M, 'p1', 7), false); }
+  assert.equal(p.hand.length, 2); assert.equal(q.hand.length, 0);
+  // Drives on and parks far from where the gift was: it keeps the weapons.
+  const away = sim.makeMove('p0', { x: p.x - 6, z: p.z });
+  for (const M of [S, T]) sim.applyMoves(M, [away]);
+  assert.equal(p.hand.length, 2); assert.equal(sim.hashState(S), sim.hashState(T));
+  assert.equal(sim.grabCrate(S, 'p0', 7), false, 'not once aiming has begun');
 });
 
 test('a gift you drive onto can be used in the same round', () => {

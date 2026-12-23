@@ -102,7 +102,8 @@ export class Host {
     // Anything for a stage that has already ended is ignored: once everyone has
     // parked, nobody can move.
     if (!this.staged() || m.n !== this.S.n || m.stage !== this.phase || !sim.activeIds(this.S).includes(id)) return;
-    if (m.t === 'done') {
+    if (m.t === 'grab' && this.phase === 'move' && !this.done.has(id) && sim.canReach(this.S, id, m.crate)) this.grab(id, m.crate);
+    else if (m.t === 'done') {
       const c = this.phase === 'move' ? sim.cleanMove(this.S, m.c, id) : sim.cleanCommand(this.S, m.c, id);
       if (c) { this.done.set(id, c); this.send({ t: 'locked', n: this.S.n, ids: [...this.done.keys()] }); }
     } else if (m.t === 'live' && m.a) {
@@ -137,14 +138,33 @@ export class Host {
 
   beginStage() {
     this.phase = this.S.stage; this.done.clear(); this.live.clear();
+    this.trips = [];
     this.stageAt = Date.now(); this.deadline = this.stageAt + this.secs() * 1000;
     const bots = [];
     if (this.phase === 'move') for (const id of sim.activeIds(this.S)) if (this.roster.some((r) => r.id === id && r.bot)) { const m = botMove(this.S, id); this.done.set(id, m); bots.push(m); }
     this.send(this.stageMsg());
+    for (const b of bots) {
+      const p = this.S.players.find((q) => q.id === b.id), dx = b.x - p.x, dz = b.z - p.z, len = Math.hypot(dx, dz) || 1;
+      for (const c of this.S.crates) {
+        const along = Math.max(0, Math.min(len, ((c.x - p.x) * dx + (c.z - p.z) * dz) / len));
+        if (Math.hypot(p.x + (dx / len) * along - c.x, p.z + (dz / len) * along - c.z) < sim.REACH) this.trips.push({ id: b.id, crate: c.id, at: this.stageAt + 150 + (Math.max(0, along - 2) / 13) * 1000 });
+      }
+    }
     for (const { id, x, z, hull } of bots) this.send({ t: 'live', n: this.S.n, stage: 'move', id, a: { x, z, hull } });
+  }
+  /** First come, first served: the host's order of arrival decides. */
+  grab(id, crate) {
+    const n = this.S.n;
+    if (sim.grabCrate(this.S, id, crate)) { this.S.events.length = 0; this.send({ t: 'grab', n, id, crate }); }
+  }
+  /** Bots pick up a gift when their tank would visibly reach it. */
+  botGrabs(all) {
+    const now = Date.now();
+    this.trips = this.trips.filter((t) => { if (!all && now < t.at) return true; this.grab(t.id, t.crate); return false; });
   }
   /** Everyone has parked: fix all positions, then start aiming. */
   park(ids, seat) {
+    this.botGrabs(true);
     const S = this.S, moves = [];
     for (const id of ids) {
       const r = seat(id);
@@ -164,6 +184,7 @@ export class Host {
       return;
     }
     if (!this.staged()) return;
+    if (this.phase === 'move') this.botGrabs();
     const ids = sim.activeIds(this.S), seat = (id) => this.roster.find((r) => r.id === id);
     const waiting = ids.filter((id) => { const r = seat(id); return r && r.on && !r.bot && !this.done.has(id); });
     if (waiting.length && !(this.set.secs && now > this.deadline + GRACE)) return;

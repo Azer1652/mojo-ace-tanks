@@ -1,6 +1,6 @@
 // Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
 // a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
-// and: node tests/multiplayer.e2e.cjs reload  (independent, can run together)
+// and the same with: reload, host  (independent, can run together)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
@@ -63,7 +63,7 @@ const part = process.argv[2] || 'drop';
   assert.ok((await st(host)).names.includes('Cat'));
   console.log('ok reconnect and late join');
 
-  } else {
+  } else if (part === 'reload') {
   // Ann reloads her page and gets her own tank back. Bob leaves for good.
   await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
   await ann.reload(); await ann.click('#join-go'); await aim(ann, 1);
@@ -72,12 +72,13 @@ const part = process.argv[2] || 'drop';
   const rest = [host, ann]; await Promise.all(rest.map(fire)); await same(rest, 2);
   console.log('ok page reload; autopilot covers a player who left');
 
+  } else {
   // The host reloads and picks the same room back up.
-  await park(rest, 2); await Promise.all(rest.map((p) => aim(p, 2)));
+  await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
   host.on('dialog', (d) => d.accept()); await host.reload(); await host.click('#b-resume');
-  await Promise.all(rest.map((p) => until(p.nick + ' resumes', async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'aim' && s.n === 2; }, 40000)));
-  await until('all reconnected', async () => (await st(host)).roster.filter(([, on]) => on).length === 2, 30000);
-  await Promise.all(rest.map(fire)); await same(rest, 3);
+  await Promise.all(all.map((p) => until(p.nick + ' resumes', async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'aim' && s.n === 1; }, 40000)));
+  await until('all reconnected', async () => (await st(host)).roster.filter(([, on]) => on).length === 3, 30000);
+  await Promise.all(all.map(fire)); await same(all, 2);
   console.log('ok host reload');
   }
   assert.deepEqual(errs, []);

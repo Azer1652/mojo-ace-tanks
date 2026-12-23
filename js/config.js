@@ -21,4 +21,4 @@ export function peerOptions() {
 }
 
 /** Bump when messages or rules change, so old tabs are told to refresh. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;

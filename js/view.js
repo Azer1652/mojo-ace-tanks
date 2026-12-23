@@ -215,14 +215,23 @@ export class View {
       m.frustumCulled = false; m.visible = false; m.renderOrder = 7; this.scene.add(m); return m;
     };
     this.aimDots = dots(260, 0.7, 0xffd23f, 1); this.ghost = dots(420, 0.46, 0xff86a8, 0.85);
-    this.ring = new T.Mesh(new T.RingGeometry(0.8, 1, 40), new T.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.85, depthTest: false, side: T.DoubleSide }));
-    this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; this.ring.renderOrder = 7; this.scene.add(this.ring);
     this.range = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: 0x57d7a0, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide }));
     this.range.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(73 * 6), 3));
     const ri = []; for (let k = 0; k < 72; k++) { const a = k * 2; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     this.range.geometry.setIndex(ri); this.range.frustumCulled = false; this.range.visible = false; this.scene.add(this.range);
     this.brink = new T.Mesh(this.range.geometry.clone(), new T.MeshBasicMaterial({ color: 0xff2f22, transparent: true, depthWrite: false, side: T.DoubleSide }));
     this.brink.frustumCulled = false; this.brink.visible = false; this.scene.add(this.brink);
+    // Curtain under the arc and a dashed line along the ground: together they
+    // show which way, how high and how far a shot is heading.
+    const strip = (n, color, opacity, skip) => {
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3).setUsage(T.DynamicDrawUsage));
+      const ix = []; for (let q = 0; q < n - 1; q++) if (!skip || q % 3 !== 2) { const a = q * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      geo.setIndex(ix); const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: T.DoubleSide }));
+      m.frustumCulled = false; m.visible = false; m.renderOrder = 6; m.per = skip ? 4 : 6; this.scene.add(m); return m;
+    };
+    this.curtain = strip(180, 0xffc21f, 0.26); this.bearing = strip(150, 0xe8590c, 0.85, true);
+    this.marks = new T.Mesh(new T.BufferGeometry(), this.bearing.material); this.marks.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(10 * 18), 3).setUsage(T.DynamicDrawUsage));
+    this.marks.frustumCulled = false; this.marks.visible = false; this.marks.renderOrder = 6; this.scene.add(this.marks);
     this.shotPool = []; this.shots = new Map(); this.crates = new Map();
     this.shadeGeo = new T.CircleGeometry(1, 20); this.shadeGeo.rotateX(-Math.PI / 2);
   }
@@ -231,10 +240,29 @@ export class View {
     const a = m.geometry.attributes.position, n = Math.min(pts.length, a.array.length);
     a.array.set(n < pts.length ? pts.slice(0, n) : pts); a.needsUpdate = true; m.geometry.setDrawRange(0, n / 3); m.visible = true;
   }
-  setAim(pts, land, r) {
+  setAim(pts) {
     this.setDots(this.aimDots, pts);
-    this.ring.visible = !!land;
-    if (land) { this.ring.position.set(land.x, land.y + 0.25, land.z); this.ring.scale.setScalar(Math.max(r, 1)); }
+    this.curtain.visible = !!pts;
+    if (pts) {
+      const a = this.curtain.geometry.attributes.position, n = Math.min(pts.length / 3, 180);
+      for (let k = 0; k < n; k++) { const x = pts[k * 3], y = pts[k * 3 + 1], z = pts[k * 3 + 2]; a.array.set([x, y, z, x, Math.min(y, heightAt(this.S.H, x, z) + 0.1), z], k * 6); }
+      a.needsUpdate = true; this.curtain.geometry.setDrawRange(0, Math.max(0, n - 1) * 6);
+    }
+  }
+  /** Dashed line on the ground along the aim, with a bar every 10 m. */
+  setBearing(c) {
+    this.bearing.visible = this.marks.visible = !!c;
+    if (!c) return;
+    const H = this.S.H, dx = dsin(c.yaw), dz = -dcos(c.yaw), a = this.bearing.geometry.attributes.position, b = this.marks.geometry.attributes.position;
+    const P = (m, s) => { const x = c.x + dx * m - dz * s, z = c.z + dz * m + dx * s; return [x, heightAt(H, x, z) + 0.22, z]; };
+    let n = 0;
+    for (let m = 3; n < 150; m += 0.7, n++) { if (Math.hypot(c.x + dx * m, c.z + dz * m) > EDGE - 0.5) break; const s = 0.12 + m * 0.004; a.array.set([...P(m, -s), ...P(m, s)], n * 6); }
+    let count = 0; for (let q = 0; q < n - 1; q++) if (q % 3 !== 2) count += 6;
+    this.bearing.geometry.setDrawRange(0, count);
+    let k = 0;
+    for (let m = 10; m < 3 + n * 0.7 && k < 10; m += 10, k++) { const s = 0.9 + m * 0.012, t = 0.16 + m * 0.004, A = P(m - t, -s), B = P(m - t, s), D = P(m + t, -s), E = P(m + t, s); b.array.set([...A, ...B, ...D, ...B, ...E, ...D], k * 18); }
+    this.marks.geometry.setDrawRange(0, k * 6);
+    a.needsUpdate = b.needsUpdate = true;
   }
   setGhost(pts) { this.setDots(this.ghost, pts); }
   /** Circle on the ground showing how far this tank may drive. */
@@ -264,7 +292,7 @@ export class View {
     for (const [, s] of this.shots) this.freeShot(s);
     this.fall = null; this.shots.clear(); this.crates.clear(); this.tanks = []; this.parts = [];
     this.floaters.forEach((f) => f.el.remove()); this.floaters = [];
-    this.setAim(null); this.setGhost(null); this.setRange(0, 0, 0);
+    this.setAim(null); this.setGhost(null); this.setBearing(null); this.setRange(0, 0, 0); this.from = null; this.lined = -1;
     this.scatter(S);
     this.touch();
     this.syncPlayers();
@@ -276,7 +304,7 @@ export class View {
       Object.assign(k, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hy: p.hull, tilt: new T.Quaternion(), kick: 0 });
       const tag = (k.tag = document.createElement('div')); tag.className = 'tag'; tag.style.setProperty('--c', css(COLORS[p.color % 8].hex));
       const nm = document.createElement('b'); nm.textContent = p.name;
-      const hp = document.createElement('i'); hp.append(document.createElement('s')); k.bar = hp.firstChild; k.say = document.createElement('em');
+      const hp = document.createElement('i'); hp.append(document.createElement('s')); k.bar = hp.firstChild; k.say = document.createElement('em'); k.far = document.createElement('u'); nm.append(k.far);
       tag.append(k.say, nm, hp); this.tagBox.append(tag);
       if (S.cfg.teams) {
         const m = new T.Mesh(new T.RingGeometry(1.9, 2.3, 28), new T.MeshBasicMaterial({ color: p.team ? 0x3fd07a : 0xff5148, transparent: true, opacity: 0.85, side: T.DoubleSide }));
@@ -526,13 +554,17 @@ export class View {
     let k = 3.2;
     const fit = this.w < this.h ? 1.32 : 1;
     if (c.mode === 'aim') {
-      const dx = dsin(c.yaw), dz = -dcos(c.yaw), y = heightAt(this.S.H, c.x, c.z), d = 12.5 * this.zoom, up = (6.2 + c.pitch * 0.012) * this.zoom;
-      P.set(c.x - dx * d, y + up, c.z - dz * d);
-      L.set(c.x + dx * 13, y + 2.2 + c.pitch * 0.06, c.z + dz * 13);
+      // `eye` places the camera independently of the barrel; without one it sits behind.
+      const dx = dsin(c.yaw), dz = -dcos(c.yaw), y = heightAt(this.S.H, c.x, c.z), eye = c.eye || { yaw: c.yaw, tilt: 26 }, d = (c.eye ? (this.w < this.h ? 19 : 17) : 14) * this.zoom;
+      // Seen from the side, look nearer the tank so it stays on a narrow screen.
+      const along = Math.max(0, dcos(eye.yaw - c.yaw)), tall = this.w < this.h, flat = dcos(eye.tilt) * d, ahead = c.eye ? (tall ? 1 : 5) + (tall ? 10 : 6) * along * along : 13;
+      P.set(c.x - dsin(eye.yaw) * flat, y + 0.8 + dsin(eye.tilt) * d, c.z + dcos(eye.yaw) * flat);
+      L.set(c.x + dx * ahead, y + 2.4 + c.pitch * 0.05, c.z + dz * ahead);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 2.5);
       // Rise until no hill stands between the camera and the tank.
       let need = P.y;
-      for (let u = 0.25; u < 1; u += 0.125) { const h = heightAt(this.S.H, c.x + (P.x - c.x) * u, c.z + (P.z - c.z) * u) + 0.8; need = Math.max(need, y + 1.2 + (h - y - 1.2) / u); }
+      const wx = dcos(eye.yaw) * 1.7, wz = dsin(eye.yaw) * 1.7; // half a tank to either side
+      for (let u = 0.15; u < 1; u += 0.1) { const qx = c.x + (P.x - c.x) * u, qz = c.z + (P.z - c.z) * u, h = Math.max(heightAt(this.S.H, qx, qz) + 0.8, heightAt(this.S.H, qx + wx * (1 - u), qz + wz * (1 - u)), heightAt(this.S.H, qx - wx * (1 - u), qz - wz * (1 - u))); need = Math.max(need, y + 1.2 + (h - y - 1.2) / u); }
       P.y = Math.min(need, P.y + 16);
       k = 9;
     } else if (c.mode === 'chase') {
@@ -544,7 +576,7 @@ export class View {
       P.set(c.x + Math.sin(a) * d, c.y + 14, c.z + Math.cos(a) * d); L.set(c.x, c.y, c.z);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 3); k = 3.5;
     } else {
-      const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom * (this.S ? 0.62 + 0.38 * (this.S.land / 46) : 1), a = o.yaw * RAD, e = o.pitch * RAD;
+      const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom * (this.shrink || 1) * (this.S ? 0.62 + 0.38 * (this.S.land / 46) : 1), a = o.yaw * RAD, e = o.pitch * RAD;
       if (c.spin) o.yaw += dt * c.spin;
       const tx = c.tx || 0, tz = c.tz || 0, ty = c.ty === undefined ? 6 : c.ty;
       P.set(tx + Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, tz + Math.cos(a) * Math.cos(e) * d); L.set(tx, ty, tz);
@@ -565,9 +597,10 @@ export class View {
   heading() { return (Math.atan2(this.lookAt.x - this.pos.x, -(this.lookAt.z - this.pos.z)) * 180) / Math.PI; }
   place(el, x, y, z) {
     const v = (this.tv || (this.tv = new T.Vector3())).set(x, y, z).project(this.camera);
-    const ok = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15;
+    const ok = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15, py = ((1 - v.y) / 2) * this.h;
     el.style.display = ok ? '' : 'none';
-    if (ok) el.style.transform = `translate(${(((v.x + 1) / 2) * this.w).toFixed(1)}px,${(((1 - v.y) / 2) * this.h).toFixed(1)}px)`;
+    if (ok) el.style.transform = `translate(${(((v.x + 1) / 2) * this.w).toFixed(1)}px,${py.toFixed(1)}px)`;
+    return ok ? py : -1;
   }
   placeTags(dt) {
     if (!this.S) return;
@@ -575,7 +608,11 @@ export class View {
       const p = this.S.players[i];
       if (!p.alive || this.hideTags) { k.tag.style.display = 'none'; return; }
       k.tag.classList.toggle('self', !!(this.cam && this.cam.mode === 'aim' && Math.hypot(this.cam.x - k.x, this.cam.z - k.z) < 0.5));
-      this.place(k.tag, k.x, k.y + 4.1, k.z);
+      const py = this.place(k.tag, k.x, k.y + 4.1, k.z), top = this.hudBottom || 0;
+      k.tag.classList.toggle('under', py - 22 < top && py + 44 > top); // name below the tank when the top bar would hide it
+      const far = this.from && this.from.i !== i ? ` ${Math.round(Math.hypot(k.x - this.from.x, k.z - this.from.z))} m` : '';
+      if (k.ft !== far) { k.ft = far; k.far.textContent = far; }
+      k.tag.classList.toggle('lined', this.lined === i);
       if (k.hp !== p.hp) { k.hp = p.hp; k.bar.style.width = p.hp + '%'; k.bar.className = p.hp < 35 ? 'low' : ''; }
     });
     this.floaters = this.floaters.filter((f) => {
