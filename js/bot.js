@@ -22,7 +22,7 @@ export function botCommand(S, id, level = 'normal') {
   foes.sort((a, b) => dist(a, from) - dist(b, from));
   const foe = foes[Math.min(foes.length - 1, Math.floor(Math.random() * Math.random() * foes.length))];
   let w = 'snowball';
-  if (me.hp < 50 && me.hand.includes('cocoa')) w = 'cocoa';
+  if (me.hp < me.max / 2 && me.hand.includes('cocoa')) w = 'cocoa';
   else if (me.shield < 15 && me.hand.includes('armour') && Math.random() < 0.35) w = 'armour';
   else {
     let useful = me.hand.filter((c) => !['cocoa', 'armour', 'chimney', 'mound', 'wall', 'santa'].includes(c));

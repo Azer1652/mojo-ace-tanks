@@ -4,10 +4,11 @@
 import * as sim from './sim.js';
 import { botCommand, botMove } from './bot.js';
 import { PROTOCOL } from './config.js';
+import { CRACKER } from './twists.js';
 
 const BOT_NAMES = ['Tinsel', 'Nutmeg', 'Jingle', 'Pudding', 'Rudolf', 'Frosty', 'Sprout', 'Marzipan'];
 const GRACE = 2500;
-export const DEFAULTS = { mode: 'party', turns: false, rounds: 8, secs: 30, map: 'random', teams: false };
+export const DEFAULTS = { mode: 'party', turns: false, rounds: 8, secs: 30, map: 'random', teams: false, crackers: true };
 
 export class Host {
   /** deliver(msg) hands a message to this device's own screen; net may be null. */
@@ -36,7 +37,7 @@ export class Host {
     for (const r of this.roster) count[r.team]++;
     const r = {
       id: p.id, name: String(p.name || 'Player').slice(0, 14), color: color | 0, hat: p.hat | 0, assist: !!p.assist,
-      team: count[1] < count[0] ? 1 : 0, bot: p.bot || null, local: !!p.local, on: true,
+      team: count[1] < count[0] ? 1 : 0, bot: p.bot || null, boost: 0, local: !!p.local, on: true,
     };
     this.roster.push(r);
     return r;
@@ -54,6 +55,8 @@ export class Host {
     this.lobby();
   }
   setTeam(id) { const r = this.roster.find((q) => q.id === id); if (r) r.team = 1 - r.team; this.lobby(); }
+  /** Steps through the handicaps: more health and stronger hits. */
+  setBoost(id) { const r = this.roster.find((q) => q.id === id), k = sim.BOOSTS; if (r) r.boost = k[(k.indexOf(r.boost) + 1) % k.length]; this.lobby(); }
   setBot(id, level) { const r = this.roster.find((q) => q.id === id); if (r && r.bot) r.bot = level; this.lobby(); }
   change(set) { Object.assign(this.set, set); this.lobby(); }
 
@@ -205,10 +208,12 @@ export class Host {
     const joins = this.joins; this.joins = [];
     const n = S.n, ticks = sim.runRound(S, cmds, joins);
     this.phase = 'resolve';
-    this.until = Date.now() + (ticks / 60) * 1000 + 1700;
+    this.until = Date.now() + (ticks / 60) * 1000 + 1700 + (S.cracker === S.n && !S.over ? CRACKER.wait + CRACKER.end : 0);
     this.send({ t: 'round', n, cmds, joins, hash: sim.hashState(S) });
     this.save();
   }
+  /** Everyone here has seen enough of the cracker. Only used when one device plays alone. */
+  skip() { if (this.phase === 'resolve' && this.S.cracker === this.S.n) this.until = Math.min(this.until, Date.now() + 250); }
   toLobby() {
     this.phase = 'lobby'; this.S = null;
     this.roster = this.roster.filter((r) => r.on);

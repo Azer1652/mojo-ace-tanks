@@ -26,6 +26,10 @@ shield (+30, up to 60). A shield takes damage before your health does.
 
 Cards are blue when uncommon, gold when rare and fiery red when they are overkill.
 
+**Christmas crackers** pop at the start of rounds 2, 5, 8 and so on, with a joke and a surprise rule for that round: moon gravity, double damage, overkill for everyone and more. Turn them off in the lobby, or add your own jokes and rules in `js/twists.js`.
+
+**Playing with children or beginners?** Tap 💪 next to their name in the lobby to give them 30, 60 or 100% more health and damage.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -42,6 +46,7 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | --- | --- |
 | `js/sim.js` | The rules and physics. Gives identical results on every device, so only players' commands are sent. |
 | `js/weapons.js` | Weapon stats. Tweak or add weapons here. |
+| `js/twists.js` | The jokes and surprise rules inside the Christmas crackers. |
 | `js/host.js` | The referee: roster, clock, turn flow, reconnects. |
 | `js/net.js` | WebRTC connections, introduced by the free PeerJS server. |
 | `js/bot.js` | Computer players. |
@@ -50,6 +55,6 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/guide.js` | The first-round guide with the ghost hand. |
 | `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
 
-Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls and `tests/guide.e2e.cjs` the first-round guide; their headers say what they need.
+Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls `tests/guide.e2e.cjs` the first-round guide and `tests/cracker.e2e.cjs` the crackers and boosts; their headers say what they need.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).

@@ -1,5 +1,6 @@
 // One device's side of a match: touch controls, aiming, HUD and playback.
 import * as sim from './sim.js';
+import { TWISTS, JOKES, CRACKER } from './twists.js';
 import { WEAPONS } from './weapons.js';
 import { COLORS, css } from './models.js';
 import { sfx, buzz } from './audio.js';
@@ -53,6 +54,7 @@ export class Game {
     }
   }
   begin(S, fresh) {
+    this.closeCracker();
     this.S = S; this.phase = 'wait'; this.live = {}; this.locked.clear(); this.pending = null; this.cur = null; this.passed = -1; this.hold = null; this.me = -1; this.grabs = []; this.asked = new Set();
     if (fresh) this.mem = {};
     this.view.load(S, this.seats); this.view.orbit.zoom = 1;
@@ -64,6 +66,8 @@ export class Game {
   // ---------- aiming ----------
   startStage() {
     const m = this.pending; this.pending = null;
+    // This phone fell behind the others: skip to the part that matters.
+    if (this.closeCracker()) { const T = TWISTS[this.S.twist]; if (T) this.banner(T.name, T.desc); }
     this.openGifts(); this.asked = new Set();
     if (m.n !== this.S.n || m.stage !== this.S.stage) return this.on.sync();
     this.stage = m.stage; this.phase = 'wait'; this.locked = new Set(m.ids); this.until = m.until; this.secs = m.secs; this.wide = false; $('b-view').classList.remove('on'); this.cur = null; this.lastTick = 99; this.hold = null;
@@ -105,8 +109,12 @@ export class Game {
     this.readyAt = performance.now() + 800;
     this.view.setGhost(this.stage === 'aim' ? m.ghost : null);
     this.show('aim'); this.hand(); this.readout(); this.status(); this.eyeButton(); this.dirty = true;
+    if (this.stage === 'aim') this.recall();
     if (!this.demo) { sfx.turn(); buzz(this.stage === 'move' ? 60 : [40, 50, 40]); }
   }
+  /** The rule from this round's cracker, if it is still in force. */
+  rule() { const T = TWISTS[this.S.twist]; return T && !T.now ? T : null; }
+  recall() { const T = this.rule(); if (T) this.toast(`${T.icon} ${T.name}: ${T.desc}`, 2); }
   /** The big button: finish driving, or fire. */
   fire() {
     // The short pause stops a double tap on DONE from also firing.
@@ -232,7 +240,7 @@ export class Game {
     if (sim.hashState(S) !== this.round.hash) { console.warn('out of step with host, resyncing'); return this.on.sync(); }
     if (S.over) return this.finish();
     this.status();
-    if (!this.demo && S.cfg.mode === 'party' && S.round === S.cfg.rounds && (!S.cfg.turns || S.turn === 0)) this.banner('Final round', 'Make it count.');
+    if (!this.demo && S.cracker !== S.n && S.cfg.mode === 'party' && S.round === S.cfg.rounds && (!S.cfg.turns || S.turn === 0)) this.banner('Final round', 'Make it count.');
     else if (!this.demo && sim.knockout(S) && S.round === 9 && !this.sd) { this.sd = true; this.banner('Sudden death', 'Every hit does more damage from here.'); }
     if (this.pending) this.startStage();
   }
@@ -256,6 +264,7 @@ export class Game {
       else if (ev.e === 'freeze') { this.toast(`${nm(ev.i)} is frozen: no driving next round`, S.players[ev.i].color); sfx.freeze(); }
       else if (ev.e === 'swap') { this.toast(`${nm(ev.i)} and ${nm(ev.j)} swapped places`, S.players[ev.i].color); sfx.swap(); }
       else if (ev.e === 'fire') { if (ev.last) this.toast(`${nm(ev.i)} gets one last shot`, S.players[ev.i].color); this.follow = null; this.focus = null; this.shotW = ev.w; sfx.fire(); this.chips(); this.status(); if (WEAPONS[ev.w].tier === 4 && !this.demo) { this.banner(WEAPONS[ev.w].name, `with love from ${nm(ev.i)}`); sfx.overkill(); } }
+      else if (ev.e === 'cracker') { if (!this.demo) this.cracker(ev); }
       else if (ev.e === 'shrink') { this.focus = null; sfx.crack(); if (this.seats.size) buzz([60, 40, 60, 40, 120]); }
       else if (ev.e === 'plunge') { sunk.add(ev.i); this.toast(`${nm(ev.i)} fell off the edge`, S.players[ev.i].color); sfx.splash(); }
       else if (sfx[ev.e]) sfx[ev.e]();
@@ -271,6 +280,22 @@ export class Game {
     this.toast(`${p.name} opened a gift` + (has.length ? ': ' + (has.length > 1 ? has.slice(0, -1).join(', ') + ' and ' : '') + has.at(-1) : ''), p.color);
     sfx.crate(); this.chips();
   }
+  /** Pulls the cracker on every screen at once: snap, joke, answer, rule. */
+  cracker(ev) {
+    const S = this.S, T = TWISTS[ev.twist], [q, a] = JOKES[ev.joke], box = $('cracker'), last = S.cfg.mode === 'party' && S.round === S.cfg.rounds;
+    this.closeCracker();
+    $('ck-q').textContent = q; $('ck-a').textContent = a;
+    $('ck-rule').replaceChildren(el('span', '', T.icon), el('b', '', T.name), el('small', '', T.desc), ...(last ? [el('em', '', 'Final round. Make it count!')] : []));
+    $('ck-bits').replaceChildren(...Array.from({ length: 26 }, (_, k) => { const b = el('i'), t = (k / 26) * 6.283, d = 90 + Math.random() * 130; b.style.cssText = `--x:${(Math.cos(t) * d * 1.2).toFixed(0)}px;--y:${(Math.sin(t) * d).toFixed(0)}px;--r:${(Math.random() * 900 - 450).toFixed(0)}deg;background:${['#ffd23f', '#e0342f', '#35cfc0', '#fff', '#9a5be0'][k % 5]}`; return b; }));
+    const at = (ms, fn) => this.ck.push(setTimeout(fn, CRACKER.wait + ms));
+    at(0, () => { box.hidden = false; box.className = ''; sfx.creak(); });
+    at(CRACKER.snap, () => { box.className = 'open'; sfx.snap(); buzz(60); });
+    at(CRACKER.answer, () => { box.className = 'open answer'; sfx.rimshot(); });
+    at(CRACKER.rule, () => { box.className = 'open answer rule'; sfx.overkill(); });
+    at(CRACKER.end, () => this.closeCracker());
+  }
+  /** Returns whether it was cut short, even if it had yet to appear. */
+  closeCracker() { const was = (this.ck || []).length > 0; for (const t of this.ck || []) clearTimeout(t); this.ck = []; $('cracker').hidden = true; return was; }
   finish() { this.phase = 'over'; this.show(null); this.status(); if (!this.demo) { sfx.win(); } this.on.over(this.S); }
 
   // ---------- every frame ----------
@@ -325,7 +350,7 @@ export class Game {
   chips() {
     const S = this.S, box = $('chips'), last = sim.knockout(S), firing = this.phase === 'resolve' ? S.shooter : S.cfg.turns && !S.over ? S.turn : -1;
     box.replaceChildren(...S.players.map((p, i) => {
-      const c = el('div', 'chip'); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', p.hp + '%'); c.style.setProperty('--sh', (p.shield / sim.MAX_SHIELD) * 100 + '%');
+      const c = el('div', 'chip'); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', (p.hp / p.max) * 100 + '%'); c.style.setProperty('--sh', (p.shield / sim.MAX_SHIELD) * 100 + '%');
       if (this.seats.has(p.id)) c.classList.add('me'); if (!p.alive) c.classList.add('dead');
       if (i === firing) c.classList.add('turn'); if (this.locked.has(p.id)) c.classList.add('locked');
       if (S.cfg.teams) c.classList.add(p.team ? 'elves' : 'santas');
@@ -334,6 +359,7 @@ export class Game {
       return c;
     }));
     $('round').textContent = last ? `Round ${S.round}` : `Round ${Math.min(S.round, S.cfg.rounds)}/${S.cfg.rounds}`;
+    const T = this.rule(); $('round').classList.toggle('tw', !!T); if (T) $('round').append(el('i', '', T.icon));
   }
   status() {
     const S = this.S; let t = '';
@@ -466,6 +492,8 @@ export class Game {
     $('b-eye').addEventListener('click', () => this.recentre());
     $('b-view').addEventListener('click', () => { this.wide = !this.wide; this.touched = true; if (this.wide) { this.view.orbit.yaw = 180 - (this.cur ? this.cur.yaw : this.view.heading()); this.view.orbit.pitch = this.cur && this.stage === 'aim' ? 60 : 30; } this.eyeButton(); $('b-view').classList.toggle('on', this.wide); this.guide.away(this.wide); });
     $('emotes').replaceChildren(...EMOTES.map((e, k) => { const b = el('button', '', e); b.type = 'button'; b.onclick = () => { $('emotes').hidden = true; const id = this.cur ? this.cur.id : [...this.seats][0]; if (id) this.send(id, { t: 'emote', k }); }; return b; }));
+    $('round').addEventListener('click', () => this.S && this.recall());
+    $('cracker').addEventListener('click', () => { if (this.closeCracker()) this.on.skip(); });
     $('b-emote').addEventListener('click', () => { $('emotes').hidden = !$('emotes').hidden; });
 
     const typing = (e) => /INPUT|SELECT/.test(e.target.tagName);

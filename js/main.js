@@ -29,6 +29,7 @@ let ses = null; // { role, host, net, room, local }
 const toHost = (id, m) => { if (!ses) return; if (ses.host) ses.host.fromPlayer(id, m); else if (ses.net) ses.net.send(m); };
 const game = new Game(view, toHost, {
   over: (S) => { if (!game.demo) setTimeout(() => results(S), 1400); },
+  skip: () => { if (ses && ses.host && !ses.net) ses.host.skip(); },
   sync: () => { if (ses && ses.net && !ses.host) ses.net.send({ t: 'sync' }); else if (ses && ses.host && ses.host.S) ses.host.catchUp({ send: (m) => game.handle(m) }); },
 });
 
@@ -37,7 +38,7 @@ let demo = null;
 function startDemo() {
   stopDemo(); game.demo = true; sound.quiet = true; game.seats = view.mine = new Set(); view.hideTags = true;
   const run = () => {
-    demo = new Host({ deliver: (m) => { if (m.t !== 'lobby') game.handle(m); }, settings: { ...DEFAULTS, rounds: 40, secs: 0, map: 'random' } });
+    demo = new Host({ deliver: (m) => { if (m.t !== 'lobby') game.handle(m); }, settings: { ...DEFAULTS, rounds: 40, secs: 0, map: 'random', crackers: false } });
     for (let k = 0; k < 6; k++) demo.addBot('normal');
     demo.start();
   };
@@ -132,6 +133,7 @@ function settingsUI(box, set, change, off, local) {
   if (set.mode === 'party') list.push(seg('Rounds', [[5, '5'], [8, '8'], [12, '12']], set.rounds, (v) => change({ rounds: v }), off));
   if (!local) list.push(seg('Time to aim (half that to drive)', [[20, '20s'], [30, '30s'], [45, '45s'], [0, 'No limit']], set.secs, (v) => change({ secs: v }), off));
   list.push(seg('Teams', [[false, 'Everyone for themselves'], [true, 'Santas v Elves']], set.teams, (v) => change({ teams: v }), off));
+  list.push(seg('Christmas crackers (a joke and a surprise rule)', [[true, 'Every few rounds'], [false, 'Off']], set.crackers, (v) => change({ crackers: v }), off));
   list.push(seg('Globe', [['random', 'Surprise'], ...Object.entries(MAPS)], set.map, (v) => change({ map: v }), off));
   box.replaceChildren(...list);
 }
@@ -140,6 +142,10 @@ function rosterRow(r, set, host) {
   d.append(el('span', 'dot', HAT_ICONS[r.hat % 8]), el('b', '', r.name));
   if (r.bot) { if (host) { const b = el('button', 'mini', BOT_LEVELS[r.bot]); b.onclick = () => { const k = Object.keys(BOT_LEVELS); host.setBot(r.id, k[(k.indexOf(r.bot) + 1) % k.length]); }; b.title = 'Change difficulty'; d.append(b); } else d.append(el('small', '', BOT_LEVELS[r.bot] + ' elf')); } else if (r.local && !ses.local) d.append(el('small', '', 'host'));
   if (set.teams) { const b = el('button', 'mini ' + (r.team ? 'elves' : 'santas'), r.team ? 'Elves' : 'Santas'); b.disabled = !host; b.onclick = () => host.setTeam(r.id); d.append(b); }
+  if (!r.bot && (host || r.boost)) {
+    const b = el('button', 'mini boost' + (r.boost ? ' on' : ''), r.boost ? `💪 +${r.boost}%` : '💪'); b.disabled = !host;
+    b.setAttribute('aria-label', `Boost for ${r.name}: ${r.boost ? r.boost + ' percent' : 'none'}`); b.onclick = () => { sfx.tap(); host.setBoost(r.id); }; d.append(b);
+  }
   if (host && r.id !== myId) { const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Remove ' + r.name); x.onclick = () => { if (ses.local) ses.local = ses.local.filter((p) => p.id !== r.id); host.remove(r.id); }; d.append(x); }
   return d;
 }
@@ -153,9 +159,10 @@ function lobby(m) {
   }
   $('lobby-title').textContent = net ? (host ? 'Get everyone in' : 'You\'re in') : ses.solo ? 'You against the elves' : 'Who\'s playing?';
   $('roster').replaceChildren(...m.roster.map((r) => rosterRow(r, m.set, host)));
+  $('boost-tip').hidden = !host;
   $('add-local').hidden = !ses.local || !!ses.solo; $('b-bot').hidden = !host || m.roster.length >= 8; $('tv-row').hidden = !(host && net);
   if (host) $('tv').checked = !m.roster.some((r) => r.id === myId);
-  settingsUI($('settings'), m.set, (c) => { host.change(c); const { mode, turns, rounds, secs, map, teams } = host.set; if (net) try { localStorage.setItem('mat-set', JSON.stringify({ mode, turns, rounds, secs, map, teams })); } catch { /* fine */ } }, !host, !!ses.local);
+  settingsUI($('settings'), m.set, (c) => { host.change(c); const { mode, turns, rounds, secs, map, teams, crackers } = host.set; if (net) try { localStorage.setItem('mat-set', JSON.stringify({ mode, turns, rounds, secs, map, teams, crackers })); } catch { /* fine */ } }, !host, !!ses.local);
   $('b-start').hidden = !host; $('b-start').disabled = m.roster.length < 2; $('b-start').textContent = m.roster.length < 2 ? 'Need two tanks' : 'Start';
   $('wait-host').hidden = !!host;
 }

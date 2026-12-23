@@ -5,6 +5,7 @@
 // every browser: use + - * / and Math.sqrt / floor / abs / imul here, which are
 // exactly specified, and never Math.sin / cos / pow / exp / atan2, which are not.
 import { WEAPONS, TIERS } from './weapons.js';
+import { TWISTS, JOKES, crackerRound } from './twists.js';
 
 export const N = 129;
 export const HALF = 52;
@@ -170,10 +171,11 @@ function flatten(S, x, z) {
  */
 export function createMatch(cfg) {
   const S = {
-    cfg: { seed: cfg.seed | 0, map: cfg.map, mode: cfg.mode, turns: !!cfg.turns, rounds: cfg.rounds, teams: !!cfg.teams },
+    cfg: { seed: cfg.seed | 0, map: cfg.map, mode: cfg.mode, turns: !!cfg.turns, rounds: cfg.rounds, teams: !!cfg.teams, crackers: !!cfg.crackers },
     n: 0, stage: 'move', round: 1, turn: 0, rng: cfg.seed | 0, over: false, land: ARENA_R,
     H: makeTerrain(cfg.map, cfg.seed | 0),
     players: [], crates: [], wind: [0, 0], crateId: 0,
+    twist: '', pulled: [], cracker: -1, // this round's surprise rule, those used so far, and when one was last pulled
     events: [], proj: [], queue: [], t: 0, still: 0, since: 0, shooter: -1,
   };
   const roster = cfg.roster.slice(0, MAX_PLAYERS);
@@ -196,11 +198,16 @@ export function createMatch(cfg) {
   return S;
 }
 
+/** A handicap for younger or newer players: this much more health and damage, in percent. */
+export const BOOSTS = [0, 30, 60, 100];
+
 function newPlayer(r) {
+  const boost = BOOSTS.includes(r.boost) ? r.boost : 0;
   return {
+    boost, max: 100 + boost,
     id: r.id, name: r.name, color: r.color, hat: r.hat, team: r.team | 0, bot: r.bot || null, assist: !!r.assist,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 45, hull: 0,
-    hp: 100, shield: 0, frozen: false, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1,
+    hp: 100 + boost, shield: 0, frozen: false, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1,
     st: { self: 0, best: 0, glass: 0, far: 0, crates: 0 },
   };
 }
@@ -226,7 +233,7 @@ function drawCard(S, p) {
   return c;
 }
 function rollWind(S) {
-  const a = rnd(S) * 360, w = Math.floor(rnd(S) * 11); // strength 0..10
+  const a = rnd(S) * 360, w = S.twist === 'gale' ? 15 + Math.floor(rnd(S) * 6) : Math.floor(rnd(S) * 11); // strength 0..10, or 15..20
   S.wind = [dsin(a) * w * 0.3, -dcos(a) * w * 0.3];
 }
 /** Wind as { deg: compass direction it blows towards, str: 0..10 } for the HUD. */
@@ -416,10 +423,10 @@ function takeCrate(S, c, i) {
     let what = k === 0 || v < 0.4 ? 'card' : v < 0.7 ? 'heal' : 'shield';
     // Swap anything that would be wasted for something useful.
     if (what === 'card' && !room) what = 'heal';
-    if (what === 'heal' && p.hp >= 100) what = 'shield';
-    if (what === 'shield' && p.shield >= MAX_SHIELD) what = p.hp < 100 ? 'heal' : 'card';
+    if (what === 'heal' && p.hp >= p.max) what = 'shield';
+    if (what === 'shield' && p.shield >= MAX_SHIELD) what = p.hp < p.max ? 'heal' : 'card';
     if (!p.alive) what = 'card'; // blasted open by someone's last shot
-    if (what === 'heal') p.hp = Math.min(100, p.hp + GIFT_HEAL);
+    if (what === 'heal') p.hp = Math.min(p.max, p.hp + GIFT_HEAL);
     else if (what === 'shield') p.shield = Math.min(MAX_SHIELD, p.shield + GIFT_SHIELD);
     else if (room) {
       const c = rnd(S), pool = TIERS[c < 0.5 ? 2 : c < 0.8 ? 3 : 4];
@@ -450,7 +457,7 @@ function launch(S, q) {
   if (!p.alive) { if (onSelf(W)) return; p.y = heightAt(S.H, p.x, p.z); }
   if (W.kind === 'heal') {
     const was = p.hp;
-    p.hp = Math.min(100, p.hp + W.heal);
+    p.hp = Math.min(p.max, p.hp + W.heal);
     S.events.push({ e: 'heal', i: q.i, w: q.w, amt: p.hp - was });
     return;
   }
@@ -481,7 +488,8 @@ export const suddenDeath = (S) => (knockout(S) && S.round > 8 ? 1 + (S.round - 8
 function hurt(S, i, amount, o, glass = 0) {
   const p = S.players[i];
   if (!p.alive) return 0;
-  const amt = Math.round(amount * suddenDeath(S));
+  const boost = o >= 0 && o !== i ? 1 + S.players[o].boost / 100 : 1;
+  const amt = Math.round(amount * suddenDeath(S) * boost * (S.twist === 'double' ? 2 : 1));
   if (amt < 1) return 0;
   const soak = Math.min(amt, p.shield), loss = Math.min(amt - soak, p.hp), real = soak + loss;
   p.shield -= soak; p.hp -= loss;
@@ -500,8 +508,9 @@ function hurt(S, i, amount, o, glass = 0) {
 }
 
 function boom(S, pr, x, y, z, r, dmg, opt = {}) {
-  const o = pr.o, W = WEAPONS[pr.w], dig = opt.dig === undefined ? W.dig : opt.dig, push = W.push || 1;
+  const o = pr.o, W = WEAPONS[pr.w], dig = opt.dig === undefined ? W.dig : opt.dig, push = (W.push || 1) * (S.twist === 'icy' ? 2.5 : 1);
   let drained = 0;
+  if (S.twist === 'wide') r *= 1.5;
   if (dig !== 0) carve(S, x, y, z, r * (dig || 0.9));
   S.events.push({ e: 'boom', x, y, z, r, w: pr.w, o });
   S.players.forEach((p, i) => {
@@ -526,9 +535,9 @@ function boom(S, pr, x, y, z, r, dmg, opt = {}) {
     p.vx += dx * k; p.vz += dz * k; p.vy += (3 + r * 0.5) * f * Math.min(push, 1.3); S.rest[S.players.indexOf(p)] = null;
   });
   const sh = S.players[o];
-  if (drained >= 1 && sh.alive && sh.hp < 100) {
+  if (drained >= 1 && sh.alive && sh.hp < sh.max) {
     const was = sh.hp;
-    sh.hp = Math.min(100, sh.hp + Math.round(drained));
+    sh.hp = Math.min(sh.max, sh.hp + Math.round(drained));
     S.events.push({ e: 'drain', i: o, amt: sh.hp - was, x, y, z });
   }
   for (const c of S.crates.slice()) {
@@ -571,9 +580,12 @@ function glassBounce(b, keep) {
   return true;
 }
 
+const gravity = (S) => (S.twist === 'moon' ? G * 0.6 : G);
+
 function fly(S, b, W) {
   const wind = W.wind === undefined ? 1 : W.wind;
-  b.vy -= G * (W.g === undefined ? 1 : W.g) * DT;
+  // Grandma's fruitcake is too heavy even for the moon.
+  b.vy -= (W.kind === 'smasher' ? G : gravity(S)) * (W.g === undefined ? 1 : W.g) * DT;
   b.vx += S.wind[0] * wind * DT; b.vz += S.wind[1] * wind * DT;
   if (W.curve) {
     const l = Math.sqrt(b.vx * b.vx + b.vz * b.vz) || 1, ax = (-b.vz / l) * W.curve, az = (b.vx / l) * W.curve;
@@ -790,7 +802,7 @@ function stepProj(S, b) {
       if (!q) break;
       const dx = q.x - b.x, dz = q.z - b.z, d = Math.sqrt(dx * dx + dz * dz), up = 8.5;
       if (d < 2.2) break;
-      const v = Math.min(d, W.leap) / ((2 * up) / G);
+      const v = Math.min(d, W.leap) / ((2 * up) / gravity(S));
       b.b++; b.vx = (dx / d) * v; b.vz = (dz / d) * v; b.vy = up; b.y = Math.max(b.y, ground) + 0.4; b.age = 30;
       S.events.push({ e: 'leap', x: b.x, y: b.y, z: b.z });
       return true;
@@ -859,7 +871,7 @@ function stepTanks(S) {
     let move = false;
     if (p.y > ground + 0.03 || p.vy > 0) {
       move = true;
-      p.vy -= G * DT;
+      p.vy -= gravity(S) * DT;
       p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT;
       wall(p);
       const h = heightAt(S.H, p.x, p.z);
@@ -923,6 +935,25 @@ export function stepRound(S) {
 }
 
 /** Bookkeeping between volleys: respawns, cards, wind, whose turn, winner. */
+/** A cracker goes off: a joke, and a rule not seen before in this match. */
+export function pullCracker(S, twist) {
+  let left = Object.keys(TWISTS).filter((k) => !S.pulled.includes(k));
+  if (!left.length) { S.pulled = []; left = Object.keys(TWISTS); }
+  S.twist = twist || pick(S, left);
+  S.pulled.push(S.twist);
+  S.cracker = S.n;
+  const here = S.players.filter((p) => p.alive);
+  if (S.twist === 'shields') for (const p of here) p.shield = Math.min(MAX_SHIELD, p.shield + 40);
+  else if (S.twist === 'cocoa') for (const p of here) p.hp = p.max;
+  else if (S.twist === 'overkill') for (const p of here) p.hand.push(pick(S, TIERS[4]));
+  else if (S.twist === 'gifts') for (let k = 0; k < 4; k++) dropCrate(S);
+  else if (S.twist === 'parcel') {
+    const hands = here.map((p) => p.hand);
+    here.forEach((p, i) => { p.hand = hands[(i + here.length - 1) % here.length]; });
+  }
+  S.events.push({ e: 'cracker', twist: S.twist, joke: Math.floor(rnd(S) * JOKES.length) });
+}
+
 export function finishRound(S, joins = []) {
   S.proj = []; S.queue = []; S.n++; S.stage = 'move';
   for (const p of S.players) { p.vx = p.vy = p.vz = 0; if (p.alive) p.y = heightAt(S.H, p.x, p.z); }
@@ -937,7 +968,7 @@ export function finishRound(S, joins = []) {
       if (S.players[i].alive || S.cfg.mode === 'party') { S.turn = i; break; }
     }
   }
-  if (wrapped) S.round++;
+  if (wrapped) { S.round++; S.twist = ''; }
   if (S.cfg.mode === 'royale') {
     if (wrapped) shrink(S);
     rescue(S);
@@ -963,7 +994,7 @@ export function finishRound(S, joins = []) {
     for (const p of S.players) {
       if (p.alive) continue;
       const [x, z] = openSpot(S, 0);
-      p.alive = true; p.hp = 100; p.shield = 0; p.frozen = false;
+      p.alive = true; p.hp = p.max; p.shield = 0; p.frozen = false;
       place(S, p, x, z);
       for (const q of S.players) if (q.alive) q.y = heightAt(S.H, q.x, q.z);
     }
@@ -971,6 +1002,7 @@ export function finishRound(S, joins = []) {
   if (wrapped) {
     for (const p of S.players) if (p.hand.length < MAX_HAND) p.hand.push(drawCard(S, p));
     if (S.crates.length < 3) dropCrate(S);
+    if (S.cfg.crackers && crackerRound(S.round)) pullCracker(S);
   }
   rollWind(S);
 }

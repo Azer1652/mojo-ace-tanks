@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as sim from '../js/sim.js';
+import { TWISTS, JOKES } from '../js/twists.js';
 import { WEAPONS } from '../js/weapons.js';
 import { botCommand, botMove } from '../js/bot.js';
 
@@ -22,7 +23,7 @@ test('simulation avoids maths that differs between browsers', () => {
 
 test('full bot matches finish, on every map and mode, and replay identically', () => {
   for (const map of Object.keys(sim.MAPS)) for (const mode of ['party', 'last', 'royale']) for (const turns of [false, true]) for (const teams of [false, true]) {
-    const cfg = { seed: 99, map, mode, turns, teams, rounds: 5, roster: roster(teams ? 6 : 5) };
+    const cfg = { seed: 99, map, mode, turns, teams, rounds: 5, crackers: true, roster: roster(teams ? 6 : 5).map((r, i) => ({ ...r, boost: i === 1 ? 60 : 0 })) };
     const A = sim.createMatch(cfg), B = sim.createMatch(cfg);
     let C = sim.loadState(sim.saveState(A)), guard = 0;
     while (!A.over) {
@@ -41,7 +42,7 @@ test('full bot matches finish, on every map and mode, and replay identically', (
       for (const p of A.players) {
         assert.ok([p.x, p.y, p.z, p.hp].every(Number.isFinite));
         assert.ok(Math.hypot(p.x, p.z) <= (p.alive ? sim.landLimit(A.land) : sim.ARENA_R) + 0.01);
-        assert.ok(p.hp >= 0 && p.hp <= 100);
+        assert.ok(p.hp >= 0 && p.hp <= p.max);
       }
     }
     sim.winner(A);
@@ -338,4 +339,51 @@ test('late joiners get a tank in party mode', () => {
   sim.runRound(S, [], [{ id: 'late', name: 'Uncle', color: 5, hat: 1, team: 0 }]);
   const p = S.players.find((q) => q.id === 'late');
   assert.ok(p && p.alive && p.hand.length >= 4);
+});
+
+test('crackers: rounds 2, 5 and 8, never the same rule twice, each for one round', () => {
+  for (const turns of [false, true]) {
+    const S = match({ crackers: true, turns, rounds: 12, roster: roster(3) }), log = [];
+    while (!S.over) {
+      const T = sim.loadState(JSON.parse(JSON.stringify(sim.saveState(S))));
+      sim.applyMoves(S, []); sim.startRound(S, []); while (sim.stepRound(S)); S.events.length = 0;
+      sim.finishRound(S);
+      for (const e of S.events) if (e.e === 'cracker') { assert.ok(TWISTS[e.twist] && JOKES[e.joke]); assert.equal(e.twist, S.twist); assert.equal(S.cracker, S.n); log.push([S.round, e.twist]); }
+      // The host works the round out in one go. It must agree with the phones.
+      sim.applyMoves(T, []); sim.runRound(T, []); assert.equal(sim.hashState(T), sim.hashState(S)); assert.equal(T.twist, S.twist);
+      if (!S.over) assert.equal(!!S.twist, S.round % 3 === 2, `round ${S.round}`);
+    }
+    assert.deepEqual(log.map((l) => l[0]), [2, 5, 8, 11]); assert.equal(new Set(log.map((l) => l[1])).size, 4);
+  }
+  const off = match({ rounds: 5 }); while (!off.over) { sim.applyMoves(off, []); sim.runRound(off, []); assert.equal(off.twist, ''); }
+});
+
+test('crackers: every surprise rule does what it says', () => {
+  const make = (twist) => { const S = match({ roster: roster(3) }); S.H.fill(6); S.crates = []; S.wind = [0, 0]; S.players.forEach((p, k) => { p.hp = 40; p.y = 6; p.hand = [['coal'], ['bauble', 'log'], []][k]; }); S.events = []; if (twist) sim.pullCracker(S, twist); return S; };
+  const reach = (S) => { const p = S.players[0]; Object.assign(p, { x: -30, z: 0 }); const e = sim.tracePath(S, p, shot(S, 0, { yaw: 90, pitch: 45, power: 50 }), 'snowball', 900); return e.x - p.x; };
+  assert.ok(reach(make('moon')) > reach(make()) * 1.5);
+  const hit = (twist, ahead = 0) => { const S = make(twist), [a, b, c] = S.players; Object.assign(a, { x: -20, z: 0 }); Object.assign(c, { x: 0, z: 40 }); const aim = shot(S, 0, { yaw: 90, pitch: 45, power: 60 }), e = sim.tracePath(S, a, aim, 'snowball', 900); Object.assign(b, { x: e.x + ahead, z: 0.5, hp: 100 }); sim.applyMoves(S, []); sim.startRound(S, [aim]); while (sim.stepRound(S)) S.events.length = 0; return { lost: 100 - b.hp, slid: Math.hypot(b.x - e.x - ahead, b.z - 0.5) }; };
+  assert.equal(hit('double').lost, hit().lost * 2);
+  assert.ok(hit('icy', 2).slid > hit('', 2).slid * 1.5);
+  assert.ok(hit('', 5.5).lost === 0 && hit('wide', 5.5).lost > 0);
+  let S = match(); S.twist = 'gale'; S.cfg.crackers = true; S.round = 1; S.pulled = Object.keys(TWISTS).filter((k) => k !== 'gale'); sim.applyMoves(S, []); sim.runRound(S, []); assert.equal(S.twist, 'gale'); assert.ok(sim.windInfo(S).str >= 15);
+  assert.ok(make('shields').players.every((p) => p.shield === 40));
+  assert.ok(make('cocoa').players.every((p) => p.hp === 100));
+  assert.ok(make('overkill').players.every((p) => WEAPONS[p.hand.at(-1)].tier === 4));
+  assert.equal(make('gifts').crates.length, 4);
+  assert.deepEqual(make('parcel').players.map((p) => p.hand), [[], ['coal'], ['bauble', 'log']]);
+});
+
+test('boosted players have more health and hit harder', () => {
+  for (const boost of [0, 30, 60, 100]) {
+    const S = match({ roster: roster(2).map((r, i) => ({ ...r, boost: i ? 0 : boost })) }), [a, b] = S.players;
+    assert.equal(a.hp, 100 + boost); assert.equal(b.hp, 100);
+    S.H.fill(6); S.crates = []; S.wind = [0, 0]; Object.assign(a, { x: -20, z: 0, y: 6, hp: 10, hand: ['cocoa'] });
+    const aim = shot(S, 0, { yaw: 90, pitch: 45, power: 60 }), e = sim.tracePath(S, a, aim, 'snowball', 900); Object.assign(b, { x: e.x, z: 0 });
+    sim.applyMoves(S, []); sim.runRound(S, [aim]); assert.equal(100 - b.hp, Math.round(WEAPONS.snowball.dmg * (1 + boost / 100)), 'boost ' + boost); assert.equal(a.score, 100 - b.hp);
+    // Healing goes up to their own maximum, and they come back with it too.
+    a.hp = 95 + boost; a.hand = ['cocoa']; sim.applyMoves(S, []); sim.runRound(S, [{ ...aim, w: 'cocoa' }]); assert.equal(a.hp, 100 + boost);
+    a.alive = false; sim.applyMoves(S, []); sim.runRound(S, []); assert.ok(a.alive && a.hp === 100 + boost);
+  }
+  assert.equal(match({ roster: roster(2).map((r) => ({ ...r, boost: 9000 })) }).players[0].hp, 100, 'only the offered steps');
 });

@@ -681,7 +681,7 @@ export class View {
       if (k.ft !== far) { k.ft = far; k.far.textContent = far; }
       k.tag.classList.toggle('lined', this.lined === i);
       if (k.shown !== p.shield) { k.shown = p.shield; k.shBar.style.width = (p.shield / MAX_SHIELD) * 100 + '%'; k.shBox.hidden = !p.shield; }
-      if (k.hp !== p.hp) { k.hp = p.hp; k.bar.style.width = p.hp + '%'; k.bar.className = p.hp < 35 ? 'low' : ''; }
+      if (k.hp !== p.hp) { k.hp = p.hp; k.bar.style.width = (p.hp / p.max) * 100 + '%'; k.bar.className = p.hp < p.max * 0.35 ? 'low' : ''; }
     });
     this.floaters = this.floaters.filter((f) => {
       f.t += dt; if (f.t > 1.7) { f.el.remove(); return false; }
