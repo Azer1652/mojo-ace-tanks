@@ -85,6 +85,6 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/live.e2e.cjs` | A match over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
 
-The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and every morning in December against the live game.
+The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and (without the Safari ones) every morning in December against the live game.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).
