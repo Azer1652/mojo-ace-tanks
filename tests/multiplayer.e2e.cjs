@@ -1,0 +1,67 @@
+// Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
+// a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
+// and: node tests/multiplayer.e2e.cjs reload  (independent, can run together)
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const URL_ = 'http://localhost:8123/?peer=localhost:9000';
+const st = (p) => p.evaluate(() => { const { game, ses } = window.__game, S = game.S; return { phase: game.phase, demo: game.demo, n: S && S.n, players: S && S.players.map((q) => [q.id, q.hp, q.score, q.x, q.z, q.hand.length]), names: S && S.players.map((q) => q.name), roster: ses && ses.last && ses.last.roster.map((r) => [r.name, r.on]) }; });
+const until = async (what, fn, ms = 25000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 150)); } };
+const part = process.argv[2] || 'drop';
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  const errs = [];
+  const open = async (name, url = URL_) => {
+    const c = await b.newContext({ viewport: { width: 220, height: 400 }, hasTouch: true, isMobile: true });
+    const p = await c.newPage(); p.nick = name;
+    p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text())) errs.push(name + ': ' + m.text()); });
+    await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
+  };
+  const aim = (p, n) => until(p.nick + ' can aim round ' + n, async () => { const s = await st(p); return s.phase === 'aim' && s.n === n; });
+  const fire = (p) => p.evaluate(() => { const g = window.__game.game; g.aimBy(Math.random() * 20 - 10, 5, Math.random() * 20); g.fire(); });
+  const same = async (ps, n) => { const all = await Promise.all(ps.map(async (p) => { await until(p.nick + ' at ' + n, async () => (await st(p)).n === n); return JSON.stringify((await st(p)).players); })); all.forEach((a, i) => assert.equal(a, all[0], ps[i].nick + ' disagrees with host at ' + n)); };
+
+  const host = await open('Host'); await host.click('#b-host');
+  await host.waitForSelector('#lobby:not([hidden])'); const code = await host.textContent('#code');
+  const [ann, bob] = await Promise.all(['Ann', 'Bob'].map((n) => open(n, URL_ + '&room=' + code)));
+  await Promise.all([ann, bob].map((p) => p.click('#join-go')));
+  await until('three in lobby', async () => ((await st(host)).roster || []).length === 3);
+  await until('Ann sees three', async () => ((await st(ann)).roster || []).length === 3);
+  console.log('ok lobby', code);
+
+  await host.click('#b-start');
+  const all = [host, ann, bob];
+  await Promise.all(all.map((p) => aim(p, 0))); await same(all, 0);
+  await Promise.all(all.map(fire)); await same(all, 1);
+  console.log('ok volley 1 identical on three phones');
+
+  if (part === 'drop') {
+  // Bob's connection dies mid-aim; a new player joins mid-match.
+  await Promise.all(all.map((p) => aim(p, 1)));
+  await bob.evaluate(() => window.__game.ses.net.peer.destroy());
+  const cat = await open('Cat', URL_ + '&room=' + code); await cat.click('#join-go');
+  await until('Bob is back', async () => { const r = (await st(host)).roster; return r && r.some(([n, on]) => n === 'Bob' && on) && (await st(bob)).phase === 'aim'; });
+  await until('Cat is watching', async () => !(await st(cat)).demo && (await st(cat)).n === 1);
+  await Promise.all(all.map(fire)); all.push(cat); await same(all, 2);
+  assert.ok((await st(host)).names.includes('Cat'));
+  console.log('ok reconnect and late join');
+
+  } else {
+  // Ann reloads her page and gets her own tank back. Bob leaves for good.
+  await Promise.all(all.map((p) => aim(p, 1)));
+  await ann.reload(); await ann.click('#join-go'); await aim(ann, 1);
+  await bob.close();
+  await until('host notices Bob left', async () => (await st(host)).roster.some(([n, on]) => n === 'Bob' && !on));
+  const rest = [host, ann]; await Promise.all(rest.map(fire)); await same(rest, 2);
+  console.log('ok page reload; autopilot covers a player who left');
+
+  // The host reloads and picks the same room back up.
+  await Promise.all(rest.map((p) => aim(p, 2)));
+  host.on('dialog', (d) => d.accept()); await host.reload(); await host.click('#b-resume');
+  await Promise.all(rest.map((p) => until(p.nick + ' resumes', async () => { const s = await st(p); return s.phase === 'aim' && s.n === 2; }, 40000)));
+  await until('all reconnected', async () => (await st(host)).roster.filter(([, on]) => on).length === 2, 30000);
+  await Promise.all(rest.map(fire)); await same(rest, 3);
+  console.log('ok host reload');
+  }
+  assert.deepEqual(errs, []);
+  await b.close(); console.log('ALL OK', part);
+})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

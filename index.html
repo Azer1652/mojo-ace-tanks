@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mojo Ace Tanks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="Toy tanks battle inside a snow globe. Multiplayer in your browser, no install.">
+<meta name="theme-color" content="#150b12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="Mojo Ace Tanks">
+<meta property="og:description" content="Toy tanks battle inside a snow globe. Tap to join.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="vendor/lilita.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script defer src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body class="menu">
+<canvas id="view"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <header>
+    <button id="b-menu" class="round" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div id="round">Round 1</div>
+    <div id="clock" hidden>30</div>
+    <div id="wind"><svg viewBox="0 0 24 24" id="wind-a"><path d="M12 21V4M5.5 10.5 12 4l6.5 6.5"/></svg><span>Wind <b id="wind-n">0</b></span></div>
+  </header>
+  <div id="chips"></div>
+  <div id="toasts" role="status"></div>
+  <div id="status" hidden></div>
+  <div id="banner" hidden></div>
+  <div id="side">
+    <button id="b-view" class="round" aria-label="Overview"><svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="7.5"/><path d="M7 21h10M6 13c3-2 4 1 7-1s3-2 5.500-1"/></svg></button>
+    <button id="b-emote" class="round" aria-label="Reactions"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8.500 14c1.500 2.500 5.500 2.500 7 0M9 9.500v.5M15 9.500v.5"/></svg></button>
+    <div id="emotes" hidden></div>
+  </div>
+  <div id="controls" hidden>
+    <div id="power" role="slider" aria-label="Power"><i id="power-fill"></i><b id="power-n">55</b></div>
+    <div id="steps">
+      <div><button data-nudge="yaw,-1" aria-label="Turn left">◀</button><span><small>Turn</small><b id="v-yaw"></b></span><button data-nudge="yaw,1" aria-label="Turn right">▶</button></div>
+      <div><button data-nudge="pitch,-1" aria-label="Lower barrel">▼</button><span><small>Angle</small><b id="v-pitch"></b></span><button data-nudge="pitch,1" aria-label="Raise barrel">▲</button></div>
+      <div><button data-nudge="power,-1" aria-label="Less power">−</button><span><small>Power</small><b id="v-power"></b></span><button data-nudge="power,1" aria-label="More power">+</button></div>
+    </div>
+    <div id="hand"></div>
+    <div id="joy"><svg id="fuel" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="f" cx="50" cy="50" r="46" pathLength="100"/></svg><div id="nub"></div><small>Drive</small></div>
+    <div id="about"><b id="w-name"></b><span id="w-desc"></span></div>
+    <button id="fire"><span id="fire-t">FIRE</span></button>
+  </div>
+</div>
+
+<div id="pass" class="veil" hidden><div class="sheet"><p>Pass the phone to</p><h2 id="pass-name"></h2><button id="pass-go" class="big">I'm ready</button></div></div>
+<div id="link" hidden>Connection lost. Reconnecting…</div>
+
+<main id="home" class="screen" hidden>
+  <h1><span>Mojo Ace</span> Tanks</h1>
+  <div class="sheet">
+    <div class="profile" id="home-me"></div>
+    <button id="b-resume" class="big gold" hidden></button>
+    <div class="two"><button id="b-host" class="big">Host a game</button><button id="b-join" class="big green">Join a game</button></div>
+    <div class="two"><button id="b-pass" class="plain">Share one phone</button><button id="b-solo" class="plain">Practise v elves</button></div>
+    <button id="b-how" class="text">How to play</button>
+  </div>
+</main>
+
+<main id="join" class="screen" hidden>
+  <h1><span>Mojo Ace</span> Tanks</h1>
+  <div class="sheet">
+    <div class="profile" id="join-me"></div>
+    <label for="join-code">Room code</label>
+    <input id="join-code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD">
+    <button id="join-go" class="big green">Join</button>
+    <button class="text" data-home>Back</button>
+  </div>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <div class="sheet wide">
+    <h2 id="lobby-title"></h2>
+    <div id="invite"><div id="qr"></div><div><small>Scan, or enter this code</small><div id="code"></div><button id="b-share" class="plain">Share link</button></div></div>
+    <div class="cols">
+      <section>
+        <ul id="roster"></ul>
+        <div id="add-local" hidden><div class="row"><input id="local-name" maxlength="14" placeholder="Add a player" autocomplete="off" aria-label="Player name"><button id="local-add" class="plain">Add</button></div><label class="check"><input type="checkbox" id="local-help"> Show them the full aim line</label></div>
+        <button id="b-bot" class="plain">Add an elf (computer)</button>
+        <label class="check" id="tv-row"><input type="checkbox" id="tv"> This is the TV: show the battle, don't play</label>
+      </section>
+      <section id="settings"></section>
+    </div>
+    <p id="wait-host" hidden>Waiting for the host to start.</p>
+    <button id="b-start" class="big">Start</button>
+    <button class="text" data-home>Leave</button>
+  </div>
+</main>
+
+<main id="results" class="screen" hidden>
+  <div class="sheet"><h2 id="res-title"></h2><ol id="res-list"></ol><div id="awards"></div>
+    <button id="b-again" class="big">Play again</button><button id="b-lobby" class="plain">Change players or settings</button><p id="res-wait">Waiting for the host.</p><button class="text" data-home>Leave</button></div>
+</main>
+
+<main id="busy" class="screen" hidden><div class="sheet"><div class="spin"></div><h2 id="busy-t"></h2><button class="text" data-home>Cancel</button></div></main>
+
+<div id="menu" class="veil" hidden><div class="sheet">
+  <h2>Menu</h2>
+  <label class="check"><input type="checkbox" id="m-sound"> Sound</label>
+  <label class="check"><input type="checkbox" id="m-music"> Carols (best on one device)</label>
+  <label class="check" id="m-help-row"><input type="checkbox" id="m-help"> Show my full aim line (for beginners)</label>
+  <button id="m-full" class="plain">Full screen</button><button id="m-how" class="plain">How to play</button>
+  <button id="m-leave" class="plain">Leave game</button><button id="m-close" class="big">Back to the battle</button>
+</div></div>
+
+<div id="how" class="veil" hidden><div class="sheet">
+  <h2>How to play</h2>
+  <ul class="tips">
+    <li><b>Aim</b> by dragging anywhere on the scene. Slow drags are precise, and the arrow buttons nudge.</li>
+    <li><b>Set power</b> with the bar on the right. The yellow dots show how your shot starts; the pink dots show where your last one went.</li>
+    <li><b>Drive</b> with the stick. The green ring is how far your fuel will take you.</li>
+    <li><b>Pick a card</b> for a special weapon. You get a new one each round, and two from every gift box you drive to or blast.</li>
+    <li><b>Use the glass.</b> Shells bounce off the globe.</li>
+    <li><b>Mind the wind.</b> The arrow points where it will push your shot.</li>
+  </ul>
+  <button id="how-ok" class="big">Got it</button>
+</div></div>
+
+<div id="notice" class="veil" hidden><div class="sheet"><p id="notice-t"></p><button id="notice-ok" class="big">OK</button></div></div>
+<noscript>This game needs JavaScript.</noscript>
+</body>
+</html>

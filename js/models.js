@@ -1,0 +1,119 @@
+// Low-poly toy models, built from primitives and baked into single
+// vertex-coloured meshes so a phone only has a few things to draw.
+import * as T from '../vendor/three.min.js';
+
+export const COLORS = [
+  { name: 'Holly red', hex: 0xe0342f }, { name: 'Spruce', hex: 0x2fa35a }, { name: 'Gold', hex: 0xf5b52a }, { name: 'Ice blue', hex: 0x3f9ff0 },
+  { name: 'Sugarplum', hex: 0x9a5be0 }, { name: 'Clementine', hex: 0xff7d2b }, { name: 'Peppermint', hex: 0x35cfc0 }, { name: 'Bubblegum', hex: 0xff74b1 },
+];
+export const HATS = ['Santa', 'Reindeer', 'Star', 'Snowman', 'Crown', 'Pudding', 'Elf', 'Bobble'];
+export const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+
+const V = (x, y, z) => new T.Vector3(x, y, z);
+/** part: [geometry, colour, position, rotation?, scale?] */
+export function bake(parts) {
+  const pos = [], nor = [], col = [], c = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), nm = new T.Matrix3(), v = V();
+  for (const [geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]] of parts) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    m.compose(V(...p), q.setFromEuler(e.set(...r)), V(...(Array.isArray(s) ? s : [s, s, s])));
+    nm.getNormalMatrix(m); c.set(color);
+    const P = g.attributes.position, Nn = g.attributes.normal;
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m); pos.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(Nn, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  return out;
+}
+const box = (x, y, z) => new T.BoxGeometry(x, y, z);
+const cyl = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n);
+const cone = (r, h, n = 10) => new T.ConeGeometry(r, h, n);
+const ball = (r, w = 12, h = 9) => new T.SphereGeometry(r, w, h);
+const dome = (r, n = 14) => new T.SphereGeometry(r, n, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+const tor = (r, t, n = 18) => new T.TorusGeometry(r, t, 7, n);
+const H = Math.PI / 2;
+
+export const toyMaterial = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+const shared = toyMaterial();
+
+const hatParts = [
+  () => [[tor(0.62, 0.17), 0xffffff, [0, 0.05, 0], [H, 0, 0]], [cone(0.6, 1.1), 0xd8232a, [0, 0.55, 0]], [cone(0.26, 0.55), 0xd8232a, [0.28, 1.02, 0], [0, 0, -1.9]], [ball(0.2), 0xffffff, [0.55, 0.88, 0]]],
+  () => [[ball(0.24), 0xff2222, [0, -0.25, -0.98]], ...[-1, 1].flatMap((s) => [
+    [cyl(0.07, 0.1, 0.95, 6), 0x8a5a34, [s * 0.45, 0.4, 0], [0, 0, -s * 0.5]], [cyl(0.06, 0.07, 0.5, 6), 0x8a5a34, [s * 0.78, 0.62, 0], [0, 0, -s * 1.3]], [cyl(0.05, 0.07, 0.45, 6), 0x8a5a34, [s * 0.6, 0.95, 0], [0, 0, s * 0.35]]])],
+  () => [[cyl(0.05, 0.05, 0.5, 6), 0xc98a1b, [0, 0.2, 0]], ...[0, 1, 2, 3, 4].map((k) => [cone(0.2, 0.62, 4), 0xffd23f, [Math.sin(k * 1.2566) * 0.36, 0.95 + Math.cos(k * 1.2566) * 0.36, 0], [0, 0, -k * 1.2566]]), [ball(0.3), 0xffd23f, [0, 0.95, 0], [0, 0, 0], [1, 1, 0.6]]],
+  () => [[ball(0.52), 0xffffff, [0, 0.4, 0]], [cone(0.1, 0.5, 6), 0xff8a1f, [0, 0.42, -0.66], [-H, 0, 0]], [ball(0.07), 0x1c1c24, [-0.18, 0.56, -0.45]], [ball(0.07), 0x1c1c24, [0.18, 0.56, -0.45]], [cyl(0.5, 0.5, 0.07), 0x23232e, [0, 0.82, 0]], [cyl(0.33, 0.33, 0.45), 0x23232e, [0, 1.07, 0]], [cyl(0.34, 0.34, 0.12), 0xd8232a, [0, 0.93, 0]]],
+  () => [[cyl(0.62, 0.55, 0.4, 14), 0xffc42e, [0, 0.2, 0]], ...[0, 1, 2, 3, 4, 5].flatMap((k) => [[cone(0.17, 0.42, 5), 0xffc42e, [Math.sin(k * 1.047) * 0.52, 0.58, Math.cos(k * 1.047) * 0.52]], [ball(0.09, 6, 5), k % 2 ? 0xe0342f : 0x35cfc0, [Math.sin(k * 1.047) * 0.62, 0.2, Math.cos(k * 1.047) * 0.62]]])],
+  () => [[ball(0.66), 0x5a3018, [0, 0.35, 0]], [dome(0.7), 0xfff6e6, [0, 0.45, 0]], [ball(0.13), 0xd8232a, [0, 1.2, 0]], [cone(0.13, 0.4, 5), 0x2fa35a, [0.2, 1.14, 0], [0, 0, -1.3]], [cone(0.13, 0.4, 5), 0x2fa35a, [-0.2, 1.14, 0], [0, 0, 1.3]]],
+  () => [[tor(0.6, 0.12), 0xffd23f, [0, 0.05, 0], [H, 0, 0]], [cone(0.6, 1.4), 0x2fa35a, [0, 0.7, 0], [0.12, 0, 0.1]], [ball(0.14), 0xffd23f, [-0.14, 1.42, 0.08]], [cone(0.18, 0.62, 5), 0xf4c7a1, [0.98, -0.15, 0], [0, 0, -1.3]], [cone(0.18, 0.62, 5), 0xf4c7a1, [-0.98, -0.15, 0], [0, 0, 1.3]]],
+  () => [[tor(0.62, 0.16), 0xffffff, [0, 0.03, 0], [H, 0, 0]], [dome(0.64), 0x3f6fd8, [0, 0.05, 0]], [tor(0.52, 0.09), 0xffffff, [0, 0.36, 0], [H, 0, 0]], [ball(0.26), 0xffffff, [0, 0.82, 0]]],
+];
+
+export function makeTank(color, hat) {
+  const c = COLORS[color % COLORS.length].hex, dark = new T.Color(c).multiplyScalar(0.55), light = new T.Color(c).lerp(new T.Color(0xffffff), 0.25);
+  const hullParts = [
+    [box(1.9, 0.55, 2.6), c, [0, 0.72, 0]], [box(1.6, 0.35, 1.0), light, [0, 0.98, 0.65]], [box(1.7, 0.42, 0.7), c, [0, 0.82, -1.35], [-0.5, 0, 0]],
+    [box(0.5, 0.35, 0.16), 0xd8a23a, [0, 0.8, 1.38]], [ball(0.13, 8, 6), 0xfff2b0, [-0.55, 0.98, -1.55]], [ball(0.13, 8, 6), 0xfff2b0, [0.55, 0.98, -1.55]],
+  ];
+  for (const s of [-1, 1]) {
+    hullParts.push([box(0.55, 0.5, 2.5), 0x2b2a35, [s * 1.05, 0.42, 0]]);
+    for (const e of [-1, 1]) hullParts.push([cyl(0.37, 0.37, 0.55, 12), 0x2b2a35, [s * 1.05, 0.42, e * 1.2], [0, 0, H]]);
+    for (const e of [-1, 0, 1]) hullParts.push([cyl(0.24, 0.24, 0.6, 10), 0xd8a23a, [s * 1.07, 0.4, e * 0.95], [0, 0, H]]);
+    hullParts.push([box(0.62, 0.1, 2.9), dark, [s * 1.05, 0.82, 0]]);
+  }
+  const turretParts = [[cyl(0.95, 1.02, 0.3, 16), dark, [0, 0.12, 0]], [dome(0.92, 16), c, [0, 0.25, 0], [0, 0, 0], [1, 0.95, 1]], [ball(0.17, 8, 6), 0xffffff, [-0.33, 0.62, -0.7]], [ball(0.17, 8, 6), 0xffffff, [0.33, 0.62, -0.7]], [ball(0.09, 6, 5), 0x1c1c24, [-0.33, 0.64, -0.84]], [ball(0.09, 6, 5), 0x1c1c24, [0.33, 0.64, -0.84]]];
+  for (const h of hatParts[hat % hatParts.length]()) { const p = h[2] || [0, 0, 0]; turretParts.push([h[0], h[1], [p[0], p[1] + 1.12, p[2] + 0.05], h[3], h[4]]); }
+  // Candy-cane barrel, pointing down -z.
+  const barrelParts = [];
+  for (let k = 0; k < 7; k++) barrelParts.push([cyl(0.2, 0.2, 0.27, 10), k % 2 ? 0xffffff : 0xe0342f, [0, 0, -0.75 - k * 0.26], [H, 0, 0]]);
+  barrelParts.push([cyl(0.28, 0.28, 0.26, 12), 0xd8a23a, [0, 0, -2.5], [H, 0, 0]]);
+
+  const root = new T.Group(), hull = new T.Mesh(bake(hullParts), shared), turret = new T.Mesh(bake(turretParts), shared), barrel = new T.Mesh(bake(barrelParts), shared);
+  turret.position.y = 1.05; barrel.position.y = 0.42;
+  turret.add(barrel); root.add(hull, turret);
+  for (const m of [hull, turret, barrel]) m.castShadow = true;
+  hull.receiveShadow = true;
+  return { root, hull, turret, barrel };
+}
+
+export const props = {
+  tree: () => bake([[cyl(0.28, 0.36, 1, 7), 0x6b4226, [0, 0.4, 0]], [cone(1.6, 2, 8), 0x1f6b47, [0, 1.7, 0]], [cone(1.0, 0.9, 8), 0xf2f8ff, [0, 2.32, 0]], [cone(1.25, 1.8, 8), 0x257a51, [0, 2.8, 0]], [cone(0.78, 0.85, 8), 0xf2f8ff, [0, 3.33, 0]], [cone(0.85, 1.5, 8), 0x2d8c5e, [0, 3.85, 0]], [cone(0.55, 0.95, 8), 0xffffff, [0, 4.18, 0]]]),
+  xmas: () => bake([[cyl(0.3, 0.4, 1, 7), 0x6b4226, [0, 0.4, 0]], [cone(1.8, 2.2, 9), 0x1b7a45, [0, 1.8, 0]], [cone(1.4, 2, 9), 0x219252, [0, 3, 0]], [cone(0.95, 1.7, 9), 0x2aa862, [0, 4.2, 0]], [ball(0.32), 0xffd23f, [0, 5.2, 0]],
+    ...Array.from({ length: 16 }, (_, k) => { const y = 1.2 + k * 0.23, r = 1.62 - k * 0.075; return [ball(0.17, 7, 5), [0xe0342f, 0xffd23f, 0x3f9ff0, 0xffffff][k % 4], [Math.sin(k * 2.1) * r, y, Math.cos(k * 2.1) * r]]; })]),
+  house: () => bake([[box(3, 2, 2.6), 0xb5713a, [0, 1, 0]], [box(2.4, 0.3, 3.3), 0xfdfbf6, [-0.95, 2.45, 0], [0, 0, 0.72]], [box(2.4, 0.3, 3.3), 0xfdfbf6, [0.95, 2.45, 0], [0, 0, -0.72]], [box(2.1, 1.9, 2.5), 0xb5713a, [0, 1.95, 0], [0, 0, Math.PI / 4], [0.98, 0.98, 1]], [box(0.55, 1.2, 0.55), 0xd8232a, [0.8, 3.1, 0.5]], [box(0.7, 0.2, 0.7), 0xffffff, [0.8, 3.75, 0.5]],
+    [box(0.7, 1.2, 0.1), 0xd8232a, [0, 0.6, -1.32]], [box(0.6, 0.6, 0.1), 0xffe07a, [-0.95, 1.1, -1.32]], [box(0.6, 0.6, 0.1), 0xffe07a, [0.95, 1.1, -1.32]], [box(0.1, 0.6, 0.6), 0xffe07a, [1.52, 1.1, 0]], [box(0.1, 0.6, 0.6), 0xffe07a, [-1.52, 1.1, 0]], [box(0.6, 0.6, 0.1), 0xffe07a, [0, 1.1, 1.32]],
+    ...[-1.4, -0.7, 0, 0.7, 1.4].map((x, k) => [ball(0.13, 6, 5), [0xe0342f, 0x2fa35a, 0xffd23f][k % 3], [x, 1.85 + (1.4 - Math.abs(x)) * 0.86, -1.68]])]),
+  snowman: () => bake([[ball(0.95), 0xffffff, [0, 0.75, 0]], [ball(0.68), 0xffffff, [0, 1.95, 0]], [ball(0.46), 0xffffff, [0, 2.8, 0]], [cone(0.11, 0.55, 6), 0xff8a1f, [0, 2.82, -0.65], [-H, 0, 0]], [ball(0.07), 0x1c1c24, [-0.17, 2.98, -0.4]], [ball(0.07), 0x1c1c24, [0.17, 2.98, -0.4]], [tor(0.45, 0.13), 0xe0342f, [0, 2.45, 0], [H, 0, 0]], [cyl(0.05, 0.05, 1.3, 5), 0x6b4226, [1, 2.2, 0], [0, 0, -1]], [cyl(0.05, 0.05, 1.3, 5), 0x6b4226, [-1, 2.2, 0], [0, 0, 1]], [cyl(0.5, 0.5, 0.08), 0x23232e, [0, 3.15, 0]], [cyl(0.34, 0.34, 0.5), 0x23232e, [0, 3.4, 0]]]),
+  cane: () => bake([...Array.from({ length: 9 }, (_, k) => [cyl(0.2, 0.2, 0.46, 9), k % 2 ? 0xffffff : 0xe0342f, [0, 0.2 + k * 0.44, 0]]), ...Array.from({ length: 6 }, (_, k) => { const a = (k * Math.PI) / 5.5; return [ball(0.23, 9, 7), k % 2 ? 0xe0342f : 0xffffff, [0.65 - Math.cos(a) * 0.65, 4.05 + Math.sin(a) * 0.65, 0]]; })]),
+};
+export function makeCrate() {
+  const g = bake([[box(1.8, 1.5, 1.8), 0xe0342f, [0, 0.75, 0]], [box(1.95, 0.4, 1.95), 0xc42a26, [0, 1.55, 0]], [box(0.36, 1.98, 2), 0xffd23f, [0, 0.8, 0]], [box(2, 1.98, 0.36), 0xffd23f, [0, 0.8, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [0.3, 2, 0], [0, 0, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [-0.3, 2, 0], [0, 0, 0]]]);
+  const m = new T.Mesh(g, shared);
+  m.castShadow = true;
+  return m;
+}
+export function makeStand() {
+  const pts = [[0, -14], [47, -14], [48.5, -13], [48.5, -10.5], [46, -9.5], [46.5, -4], [49.5, -2], [52, -1.4], [52, 0.2], [50.4, 0.4]].map(([x, y]) => new T.Vector2(x, y));
+  const wood = new T.Mesh(new T.LatheGeometry(pts, 72), new T.MeshStandardMaterial({ color: 0x5d2f1a, roughness: 0.35, metalness: 0.1 }));
+  const brass = new T.MeshStandardMaterial({ color: 0xe3a93c, roughness: 0.25, metalness: 0.55, emissive: 0x4a2c05 });
+  const r1 = new T.Mesh(new T.TorusGeometry(51.4, 0.7, 8, 96), brass), r2 = new T.Mesh(new T.TorusGeometry(47.6, 0.5, 8, 96), brass);
+  r1.rotation.x = r2.rotation.x = H; r1.position.y = 0; r2.position.y = -10;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#e0a63a'; g.beginPath(); g.roundRect(4, 4, 1016, 120, 40); g.fill();
+  g.strokeStyle = '#7a4a12'; g.lineWidth = 5; g.beginPath(); g.roundRect(16, 16, 992, 96, 30); g.stroke();
+  g.fillStyle = '#4c260d'; g.font = '76px Lilita, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MOJO ACE TANKS', 512, 69);
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+  const arc = 0.86, plate = [];
+  for (let k = 0; k < 4; k++) {
+    const p = new T.Mesh(new T.CylinderGeometry(47.6, 47.1, 5, 24, 1, true, -arc / 2, arc), new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.35, metalness: 0.3 }));
+    p.position.y = -6.6; p.rotation.y = k * H; plate.push(p);
+  }
+  const group = new T.Group();
+  group.add(wood, r1, r2, ...plate);
+  return group;
+}

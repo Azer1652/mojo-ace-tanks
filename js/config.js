@@ -1,0 +1,24 @@
+// Networking settings. The defaults use PeerJS's free public server, which only
+// introduces phones to each other; game traffic then goes phone to phone.
+//
+// `iceServers`: STUN finds a direct route between networks. TURN relays traffic
+// when no direct route exists (some mobile networks). If friends on 4G/5G cannot
+// connect, add your own TURN server here: { urls, username, credential }.
+export const ICE_SERVERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
+
+export function peerOptions() {
+  const opt = { debug: 1, config: { iceServers: ICE_SERVERS } };
+  // For development: ?peer=localhost:9000 uses a local PeerServer instead.
+  const dev = new URLSearchParams(location.search).get('peer');
+  if (dev) {
+    const [host, port] = dev.split(':');
+    Object.assign(opt, { host, port: +port || 9000, path: '/', secure: false, config: { iceServers: [] } });
+  }
+  return opt;
+}
+
+/** Bump when messages or rules change, so old tabs are told to refresh. */
+export const PROTOCOL = 1;
