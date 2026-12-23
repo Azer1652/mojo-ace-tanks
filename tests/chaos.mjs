@@ -23,7 +23,7 @@ export async function evening(seed, mood = 'rough', o = {}) {
       if (see('notice')) { W.note(this.name, 'reads:', p.$('notice-t').textContent); this.notices = (this.notices || 0) + 1; return tap('notice-ok'); }
       if (see('home')) {
         this.settled = false;
-        if (this.host) { if (see('b-resume')) { W.note('host resumes'); return tap('b-resume'); } if (this.hosted) return fail('the host lost the match: no way back to it'); type(p, '#home-me input', this.name); this.hosted = true; return tap(one ? 'b-pass' : 'b-host'); }
+        if (this.host) { const back = ['b-resume', 'b-again-one'].find(see); if (back) { W.note('host resumes'); return tap(back); } if (this.hosted) return fail('the host lost the match: no way back to it'); type(p, '#home-me input', this.name); this.hosted = true; return tap(one ? 'b-pass' : 'b-host'); }
         type(p, '#home-me input', this.name); return tap('b-join');
       }
       if (see('join')) { this.settled = false; if (!code) return; if (p.$('join-code').value !== code) p.$('join-code').value = code; type(p, '#join-me input', this.name); return tap('join-go'); }

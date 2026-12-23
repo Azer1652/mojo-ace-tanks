@@ -275,6 +275,7 @@ export class Host {
   save() {
     if (!this.net && !this.local) return;
     try {
+      if (this.solo && (!this.S || this.S.over)) { localStorage.removeItem('mat-one'); return; } // practice that is over is over
       localStorage.setItem(this.net ? 'mat-host' : 'mat-one', JSON.stringify({ ...(this.net ? {} : { local: this.local(), solo: this.solo }), v: PROTOCOL, at: Date.now(), room: this.room, token: this.token, set: this.set, roster: this.roster, snap: this.S ? sim.saveState(this.S) : null, best: this.judge && this.S ? this.judge.best : null }));
     } catch { /* storage full or blocked: only costs reload recovery */ }
   }
@@ -282,8 +283,10 @@ export class Host {
   close() { clearInterval(this.timer); if (this.net) this.net.close(); }
 }
 
-/** The last game this device was running before a reload, if recent. */
-export function savedHost() {
-  const read = (key) => { try { const s = JSON.parse(localStorage.getItem(key)); return s && s.v === PROTOCOL && Date.now() - s.at < 3 * 3600e3 && s.roster.length ? s : null; } catch { return null; } };
-  return [read('mat-host'), read('mat-one')].filter(Boolean).sort((a, b) => b.at - a.at)[0] || null;
+/** A recent game this device was running before a reload: a hosted one, or one on this phone alone. */
+export function savedGame(one) {
+  try {
+    const s = JSON.parse(localStorage.getItem(one ? 'mat-one' : 'mat-host'));
+    return s && s.v === PROTOCOL && Date.now() - s.at < 3 * 3600e3 && s.roster.length ? s : null;
+  } catch { return null; }
 }
