@@ -3,7 +3,6 @@
 import { WEAPONS } from './weapons.js';
 import { tracePath, gradAt, makeCommand, makeMove, landLimit, nextLand, FUEL } from './sim.js';
 
-export const BOT_LEVELS = { easy: 'Sleepy', normal: 'Jolly', hard: 'Sharp' };
 const ERR = { easy: [9, 14], normal: [3.5, 6], hard: [1, 1.5] };
 const rand = (a, b) => a + Math.random() * (b - a);
 

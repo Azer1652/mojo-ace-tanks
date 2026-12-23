@@ -1,8 +1,9 @@
-// Everything you see: the globe, terrain, tanks, effects and camera.
-// Reads the simulation state, never changes it.
+// Everything you see of the tank game: the globe, terrain, tanks and camera.
+// Reads the simulation state, never changes it. What all games share is in scene.js.
 import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
 import { WEAPONS } from './weapons.js';
+import { Scene3D, C, lerp, angLerp } from './scene.js';
 import { COLORS, css, shotModels, makeCrown, makeGhost, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
 
 const EDGE = 50.5, RAD = Math.PI / 180;
@@ -12,10 +13,7 @@ const THEMES = {
   lake: { snow: 0xeef3ff, low: 0xb9cdf2, sun: 0xa9c4ff, sunI: 2.4, sky: 0xb3c5ff, ground: 0x6a6c9a, hemi: 1.65, dir: [22, 60, -28], bg: ['#141338', '#07071a'], glow: ['#8a7bff', '#ffcf7a', '#5cc8ff'] },
   canyon: { snow: 0xfffaf8, low: 0xf6dfe6, sun: 0xffd2b0, sunI: 3.1, sky: 0xffdbe8, ground: 0x9a7484, hemi: 1.7, dir: [-40, 38, -14], bg: ['#331024', '#120714'], glow: ['#ff7aa8', '#ffc36b', '#ff9a6b'] },
 };
-const C = (h) => new T.Color(h);
-const lerp = (a, b, t) => a + (b - a) * t;
-const angLerp = (a, b, t) => { let d = b - a; d -= Math.round(d / 360) * 360; return a + d * t; };
-const MAXP = 1800, SNOW = 1100;
+const SNOW = 1100;
 
 // Shots that are not simply round, and which ones stretch along their path.
 const LONG = { log: 2.1, drill: 2.1, rocket: 2.1, cracker: 2.1, train: 1, icicle: 2.2, bell: 1, doves: 1, geese: 1, reindeer: 1 };
@@ -31,43 +29,22 @@ function shotShape(w) {
   return make && (shapes[w] || (shapes[w] = make()));
 }
 
-export class View {
+export class View extends Scene3D {
   constructor(canvas, tags) {
-    this.canvas = canvas; this.tagBox = tags;
-    const r = (this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
-    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-    this.ratio = Math.min(window.devicePixelRatio || 1, 2);
-    this.scene = new T.Scene();
-    this.camera = new T.PerspectiveCamera(55, 1, 0.5, 900);
-    this.time = 0; this.tanks = []; this.floaters = []; this.shake = 0; this.slow = 0;
+    super(canvas, tags, { reach: 54, far: 900 });
+    this.tanks = [];
     this.orbit = { yaw: 25, pitch: 24, zoom: 1, tx: 0, ty: 5, tz: 0 };
     this.zoom = 1; this.pos = new T.Vector3(0, 60, 150); this.look = new T.Vector3(0, 5, 0);
     this.mode = 'orbit'; this.leaders = new Set(); // ids wearing the Family Cup crown
     this.frac = 0; this.calm = 0; this.rate = 1; // slow motion: progress between two ticks, softer following, thinner trails
 
-    this.sun = new T.DirectionalLight(0xffffff, 2);
-    this.sun.castShadow = true;
-    const sc = this.sun.shadow; sc.mapSize.set(2048, 2048); sc.bias = -0.0006; sc.normalBias = 0.12;
-    Object.assign(sc.camera, { left: -54, right: 54, top: 54, bottom: -54, near: 5, far: 170 });
-    this.hemi = new T.HemisphereLight(0xffffff, 0x888888, 1);
-    this.flash = new T.PointLight(0xffa040, 0, 45, 1.4);
-    this.scene.add(this.sun, this.hemi, this.flash);
-
-    this.buildTerrain(); this.buildGlass(); this.buildSnow(); this.buildParticles(); this.buildHelpers();
+    this.buildTerrain(); this.buildGlass(); this.buildSnow(); this.buildHelpers();
     this.scene.add(makeStand());
     const table = new T.Mesh(new T.CircleGeometry(420, 48), new T.MeshStandardMaterial({ color: 0x3a1d12, roughness: 0.6 }));
     table.rotation.x = -Math.PI / 2; table.position.y = -14; this.scene.add(table);
     this.world = new T.Group(); this.scene.add(this.world);
-    window.addEventListener('resize', () => this.resize());
-    this.resize();
   }
-  resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false);
-    this.w = w; this.h = h;
-    this.camera.aspect = w / h; this.camera.fov = w < h ? 66 : 52; this.camera.updateProjectionMatrix();
-  }
+  soil(x, z) { return this.S ? heightAt(this.S.H, x, z) : -1e9; }
 
   // ---------- terrain ----------
   buildTerrain() {
@@ -163,64 +140,6 @@ export class View {
     this.scene.add(this.snow);
   }
 
-  // ---------- particles ----------
-  buildParticles() {
-    const g = (this.pg = new T.BufferGeometry());
-    this.pp = new Float32Array(MAXP * 3); this.pc = new Float32Array(MAXP * 4); this.ps = new Float32Array(MAXP);
-    g.setAttribute('position', new T.BufferAttribute(this.pp, 3).setUsage(T.DynamicDrawUsage));
-    g.setAttribute('col', new T.BufferAttribute(this.pc, 4).setUsage(T.DynamicDrawUsage));
-    g.setAttribute('size', new T.BufferAttribute(this.ps, 1).setUsage(T.DynamicDrawUsage));
-    this.partMat = new T.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-      uniforms: { px: { value: 1 } },
-      vertexShader: 'attribute vec4 col;attribute float size;uniform float px;varying vec4 vC;void main(){vC=col;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(px*size*620./max(1.,-m.z),220.*px);}',
-      // Negative alpha marks glowing particles, which add light instead of covering.
-      fragmentShader: 'varying vec4 vC;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.32,d)*abs(vC.a);gl_FragColor=vec4(vC.rgb*a,vC.a<0.?0.:a);}',
-    });
-    this.parts = []; this.partMesh = new T.Points(g, this.partMat); this.partMesh.frustumCulled = false; this.partMesh.renderOrder = 4;
-    this.scene.add(this.partMesh);
-    this.balls = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.IcosahedronGeometry(1, 2), new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return { m, t: 9, r: 1 }; });
-    this.ballAt = 0;
-  }
-  puff(x, y, z, vx, vy, vz, life, size, color, o = {}) {
-    if (this.parts.length >= MAXP) this.parts.shift();
-    this.parts.push({ x, y, z, vx, vy, vz, life, max: life, size, c: C(color), glow: !!o.glow, g: o.g === undefined ? 0 : o.g, grow: o.grow || 0, drag: o.drag || 0.4, a: o.a || 1 });
-  }
-  burst(x, y, z, n, speed, colors, o = {}) {
-    for (let k = 0; k < n; k++) {
-      const a = Math.random() * 6.283, u = Math.random() * 1.6 - 0.6, s = Math.sqrt(Math.max(0, 1 - u * u)), v = speed * (0.35 + Math.random() * 0.65);
-      this.puff(x, y, z, Math.cos(a) * s * v, u * v + (o.up || 0), Math.sin(a) * s * v, (o.life || 0.9) * (0.6 + Math.random() * 0.7), (o.size || 0.5) * (0.6 + Math.random() * 0.8), colors[(Math.random() * colors.length) | 0], o);
-    }
-  }
-  stepParticles(dt) {
-    let k = 0;
-    const live = [];
-    for (const p of this.parts) {
-      p.life -= dt; if (p.life <= 0) continue;
-      const d = Math.max(0, 1 - p.drag * dt);
-      p.vx *= d; p.vz *= d; p.vy = p.vy * d - p.g * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt;
-      if (p.g > 5 && this.S) { const h = heightAt(this.S.H, p.x, p.z); if (p.y < h) { p.y = h; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } }
-      const f = Math.min(1, (p.life / p.max) * 1.8) * p.a;
-      this.pp.set([p.x, p.y, p.z], k * 3); this.pc.set([p.c.r, p.c.g, p.c.b, p.glow ? -f : f], k * 4); this.ps[k] = p.size; k++;
-      live.push(p);
-    }
-    this.parts = live;
-    this.pg.setDrawRange(0, k);
-    for (const a of ['position', 'col', 'size']) this.pg.attributes[a].needsUpdate = true;
-    for (const b of this.balls) {
-      if (!b.m.visible) continue;
-      b.t += dt / b.life; if (b.t >= 1) { b.m.visible = false; continue; }
-      b.m.scale.setScalar(b.r * (0.3 + 0.8 * Math.sqrt(b.t))); b.m.material.opacity = (1 - b.t) * (1 - b.t) * 0.9;
-    }
-    this.flash.intensity *= Math.max(0, 1 - 7 * dt);
-  }
-  fireball(x, y, z, r, color, life = 0.45) {
-    const b = this.balls[this.ballAt++ % this.balls.length];
-    b.t = 0; b.r = r; b.life = life; b.m.position.set(x, y, z); b.m.material.color.set(color); b.m.visible = true;
-    this.flash.position.set(x, y + 2, z); this.flash.color.set(color); this.flash.intensity = Math.min(900, r * r * 22);
-  }
-
   // ---------- aiming helpers ----------
   buildHelpers() {
     const dots = (n, size, color, opacity) => {
@@ -299,14 +218,12 @@ export class View {
     this.theme = THEMES[S.cfg.map] || THEMES.hills;
     this.H0 = makeTerrain(S.cfg.map, S.cfg.seed);
     const t = this.theme;
-    this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.sun.position.set(...t.dir).multiplyScalar(1.4);
-    this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
-    this.backdrop(t);
+    this.mood(t);
     for (const k of this.tanks) { this.world.remove(k.root); if (k.ghost) { this.world.remove(k.ghost); k.ghost.geometry.dispose(); } k.tag.remove(); k.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     for (const [, m] of this.crates) this.world.remove(m);
     for (const [, s] of this.shots) this.freeShot(s);
     this.fall = null; this.shots.clear(); this.crates.clear(); this.tanks = []; this.parts = [];
-    this.floaters.forEach((f) => f.el.remove()); this.floaters = [];
+    this.clearFloaters();
     this.setAim(null); this.setGhost(null); this.setBearing(null); this.setRange(0, 0, 0); this.from = null; this.lined = -1;
     this.scatter(S);
     this.touch();
@@ -365,22 +282,6 @@ export class View {
     }
     this.tg.attributes.position.needsUpdate = true;
     if (f.t >= 1.05) this.fall = null;
-  }
-
-  backdrop(t) {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, t.bg[1]); gr.addColorStop(0.5, t.bg[0]); gr.addColorStop(1, t.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
-    g.globalCompositeOperation = 'lighter';
-    // Strings of out-of-focus fairy lights around the room.
-    for (let k = 0; k < 120; k++) {
-      const row = k % 3, x = (k / 120) * 1024 + Math.random() * 14, y = 150 + row * 52 + Math.sin(k * 0.33 + row * 2) * 22 + Math.random() * 10, r = 5 + Math.random() * 13;
-      const col = t.glow[(Math.random() * t.glow.length) | 0];
-      g.globalAlpha = 0.12 + Math.random() * 0.3; g.fillStyle = col;
-      for (const ox of [-1024, 0, 1024]) { g.beginPath(); g.arc(x + ox, y, r, 0, 7); g.fill(); }
-    }
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.mapping = T.EquirectangularReflectionMapping;
-    if (this.scene.background && this.scene.background.dispose) this.scene.background.dispose();
-    this.scene.background = tex;
   }
 
   // ---------- scenery ----------
@@ -607,8 +508,8 @@ export class View {
     this.moveCamera(real);
     this.clearSight();
     for (const g of this.glass) g.material.uniforms.time.value = this.time;
-    this.snowMat.uniforms.time.value = this.time; this.snowMat.uniforms.px.value = this.partMat.uniforms.px.value = this.ratio * (this.h / 900 + 0.25);
-    this.r.render(this.scene, this.camera);
+    this.snowMat.uniforms.time.value = this.time; this.snowMat.uniforms.px.value = this.dot();
+    this.draw();
     this.placeTags(real);
     this.adapt(real);
   }
@@ -640,8 +541,6 @@ export class View {
     (this.bubbles || (this.bubbles = [])).push({ el, i, ghost, x: at.x, y: at.y, z: at.z, t: 0, life: 2.3 + text.length * 0.03 });
   }
   /** Removes what tank i, or everyone, is saying. */
-  /** Has the phone taken the graphics chip away? */
-  lost() { return this.r.getContext().isContextLost(); }
   hush(i) { this.bubbles = (this.bubbles || []).filter((b) => { if (i !== undefined && b.i !== i) return true; b.el.remove(); return false; }); }
   placeBubbles(dt) {
     this.bubbles = (this.bubbles || []).filter((b) => {
@@ -655,15 +554,6 @@ export class View {
       return true;
     });
   }
-  /** Lower the resolution if this phone cannot keep up. */
-  adapt(dt) {
-    if (dt > 0.09) return;
-    this.slow = lerp(this.slow, dt, 0.03); this.settled = (this.settled || 0) + dt;
-    if (this.settled < 3 || this.slow < 0.027) return;
-    if (this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.35); this.resize(); } else if (this.sun.castShadow) this.sun.castShadow = false; else if (this.ratio > 0.7) { this.ratio = 0.7; this.resize(); }
-    this.settled = 0;
-  }
-
   // ---------- camera ----------
   // cam: { mode:'aim', x,z,yaw,pitch } | { mode:'orbit' } | { mode:'chase', x,y,z,vx,vz } | { mode:'spot', x,y,z }
   setCam(cam) { this.cam = cam; }
@@ -721,13 +611,6 @@ export class View {
     if (lift || side) this.camera.setViewOffset(this.w, this.h, side, lift, this.w, this.h); else this.camera.clearViewOffset();
   }
   heading() { return (Math.atan2(this.lookAt.x - this.pos.x, -(this.lookAt.z - this.pos.z)) * 180) / Math.PI; }
-  place(el, x, y, z) {
-    const v = (this.tv || (this.tv = new T.Vector3())).set(x, y, z).project(this.camera);
-    const ok = v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15, py = ((1 - v.y) / 2) * this.h;
-    el.style.display = ok ? '' : 'none';
-    if (ok) el.style.transform = `translate(${(((v.x + 1) / 2) * this.w).toFixed(1)}px,${py.toFixed(1)}px)`;
-    return ok ? py : -1;
-  }
   placeTags(dt) {
     if (!this.S) return;
     this.placeBubbles(dt);
@@ -747,9 +630,6 @@ export class View {
       if (k.shown !== p.shield) { k.shown = p.shield; k.shBar.style.width = (p.shield / MAX_SHIELD) * 100 + '%'; k.shBox.hidden = !p.shield; }
       if (k.hp !== p.hp) { k.hp = p.hp; k.bar.style.width = (p.hp / p.max) * 100 + '%'; k.bar.className = p.hp < p.max * 0.35 ? 'low' : ''; }
     });
-    this.floaters = this.floaters.filter((f) => {
-      f.t += dt; if (f.t > 1.7) { f.el.remove(); return false; }
-      f.y += dt * 2.2; this.place(f.el, f.x, f.y, f.z); f.el.style.opacity = Math.min(1, (1.7 - f.t) * 2); return true;
-    });
+    this.placeFloaters(dt);
   }
 }

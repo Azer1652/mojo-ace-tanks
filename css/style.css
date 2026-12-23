@@ -46,6 +46,9 @@ a.text { text-align: center; } .text { font-weight: 800; color: var(--soft); pad
 #invite { display: flex; gap: 16px; align-items: center; justify-content: center; }
 #qr { width: min(38vw, 190px); background: #fff; border-radius: 12px; overflow: hidden; flex: none; } #qr svg { display: block; width: 100%; height: auto; }
 #invite small { color: var(--soft); font-weight: 700; } #code { font: 400 clamp(44px, 14vw, 76px)/1 Lilita, sans-serif; letter-spacing: .06em; margin: 2px 0 10px; color: var(--red); }
+.sheet p.tip { font-size: 14px; }
+#games { display: grid; gap: 7px; } #games-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; } #games-row button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 82px; padding: 8px 4px; border-radius: 16px; background: #f3e0c2; border: 3px solid transparent; } #games-row span { font-size: 32px; line-height: 1.1; } #games-row b { font: 400 17px/1.05 Lilita, sans-serif; text-align: center; } #games-row .on { background: #ffdf94; border-color: var(--red); } #games-row button:disabled { cursor: default; } #games-row button:disabled:not(.on) { opacity: .5; }
+#how-tanks, #how-other { display: grid; gap: 12px; }
 .cols { display: grid; gap: 14px; } .cols section { display: grid; gap: 10px; align-content: start; min-width: 0; }
 #roster, #res-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 #roster li, #res-list li { display: flex; align-items: center; gap: 10px; background: #fbe9cd; border-radius: 12px; padding: 6px 8px; min-height: 48px; }
@@ -143,6 +146,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
 #about.brief { animation: brief 3.6s both; } @keyframes brief { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 #about.danger b, #about.danger span { color: #ff8a7c; font-weight: 900; }
 #fire { grid-area: f; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #ff7a66, var(--red) 55%); box-shadow: 0 6px 0 var(--red-d), 0 0 0 5px rgba(255, 244, 224, .8); font: 400 28px/1 Lilita, sans-serif; color: #fff; justify-self: end; } #fire:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--red-d), 0 0 0 5px rgba(255, 244, 224, .8); }
+
+/* Only the tanks have wind, chips with health, and an overview. */
+body:not([data-game=tanks]) :is(#wind, #b-view) { display: none; }
 
 /* Driving shows the stick; aiming swaps it for power, angles and cards. */
 [data-stage=move] :is(#slice, #steps, #hand), [data-stage=aim] #joy { display: none; }

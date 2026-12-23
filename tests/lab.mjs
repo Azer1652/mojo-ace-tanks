@@ -132,7 +132,9 @@ function peerClass(W, phone) {
 }
 
 // ---------- a phone ----------
-const FAKES = { // drawing and models need a real screen
+// Drawing needs a real screen. Only a game's view.js may use three.js; the lab has one stand-in for all of them.
+const fake = (p) => FAKES[p.endsWith('/view.js') ? 'js/view.js' : p];
+const FAKES = {
   'js/view.js': `const quiet = () => {}; export class View { constructor(canvas) { const own = { canvas, time: 0, w: 400, h: 700, zoom: 1, orbit: { yaw: 0, pitch: 20, zoom: 1 }, leaders: new Set(), tanks: [], floaters: [], hideTags: false, update(dt, p, f, real = dt) { own.time += dt; own.frames = (own.frames || 0) + 1; }, heading: () => 0, rise: (at) => at.y + 6, world: { add: quiet, remove: quiet } }; return new Proxy(own, { get: (t, k) => (k in t ? t[k] : FIELDS.has(k) ? undefined : quiet) }); } }
     const FIELDS = new Set(['mine', 'cam', 'from', 'lined', 'side', 'lift', 'shrink', 'hudBottom', 'H0', 'S', 'cut', 'frac', 'calm', 'rate', 'then']);`,
   'js/models.js': `export const COLORS = Array.from({ length: 8 }, (_, k) => ({ name: 'c' + k, hex: k * 999 })), HATS = Array(8).fill('hat'), css = (h) => '#' + h; export const makePodium = () => ({ position: {}, traverse() {} });`,
@@ -156,7 +158,7 @@ export class Phone {
     });
     win.window = win; win.addEventListener = (t, f) => { (win.on[t] = win.on[t] || []).push(f); }; win.Peer = peerClass(W, me);
     vm.runInContext('Math.random = __rnd; Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(__now()); } static now() { return __now(); } };', win);
-    const mods = new Map(), load = (p) => { if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(FAKES[p] || read(p), { context: win, identifier: p })); return mods.get(p); };
+    const mods = new Map(), load = (p) => { if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(fake(p) || read(p), { context: win, identifier: p })); return mods.get(p); };
     const main = load('js/main.js'); await main.link((spec, from) => load(new URL(spec, new URL(from.identifier, ROOT)).href.slice(ROOT.href.length)));
     await main.evaluate(); this.win = win;
   }

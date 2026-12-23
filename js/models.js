@@ -1,4 +1,4 @@
-// Low-poly toy models, built from primitives and baked into single
+// Low-poly toy models, and the shapes to make more, built from primitives and baked into single
 // vertex-coloured meshes so a phone only has a few things to draw.
 import * as T from '../vendor/three.min.js';
 
@@ -30,16 +30,16 @@ export function bake(parts) {
   out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   return out;
 }
-const box = (x, y, z) => new T.BoxGeometry(x, y, z);
-const cyl = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n);
-const cone = (r, h, n = 10) => new T.ConeGeometry(r, h, n);
-const ball = (r, w = 12, h = 9) => new T.SphereGeometry(r, w, h);
-const dome = (r, n = 14) => new T.SphereGeometry(r, n, 7, 0, Math.PI * 2, 0, Math.PI / 2);
-const tor = (r, t, n = 18) => new T.TorusGeometry(r, t, 7, n);
+export const box = (x, y, z) => new T.BoxGeometry(x, y, z);
+export const cyl = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n);
+export const cone = (r, h, n = 10) => new T.ConeGeometry(r, h, n);
+export const ball = (r, w = 12, h = 9) => new T.SphereGeometry(r, w, h);
+export const dome = (r, n = 14) => new T.SphereGeometry(r, n, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+export const tor = (r, t, n = 18) => new T.TorusGeometry(r, t, 7, n);
 const H = Math.PI / 2;
 
 export const toyMaterial = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
-const shared = toyMaterial();
+export const shared = toyMaterial();
 
 const hatParts = [
   () => [[tor(0.62, 0.17), 0xffffff, [0, 0.05, 0], [H, 0, 0]], [cone(0.6, 1.1), 0xd8232a, [0, 0.55, 0]], [cone(0.26, 0.55), 0xd8232a, [0.28, 1.02, 0], [0, 0, -1.9]], [ball(0.2), 0xffffff, [0.55, 0.88, 0]]],
@@ -52,6 +52,9 @@ const hatParts = [
   () => [[tor(0.6, 0.12), 0xffd23f, [0, 0.05, 0], [H, 0, 0]], [cone(0.6, 1.4), 0x2fa35a, [0, 0.7, 0], [0.12, 0, 0.1]], [ball(0.14), 0xffd23f, [-0.14, 1.42, 0.08]], [cone(0.18, 0.62, 5), 0xf4c7a1, [0.98, -0.15, 0], [0, 0, -1.3]], [cone(0.18, 0.62, 5), 0xf4c7a1, [-0.98, -0.15, 0], [0, 0, 1.3]]],
   () => [[tor(0.62, 0.16), 0xffffff, [0, 0.03, 0], [H, 0, 0]], [dome(0.64), 0x3f6fd8, [0, 0.05, 0]], [tor(0.52, 0.09), 0xffffff, [0, 0.36, 0], [H, 0, 0]], [ball(0.26), 0xffffff, [0, 0.82, 0]]],
 ];
+
+/** The parts of hat number `hat`, moved to sit at (x, y, z). */
+export const hatOn = (hat, x, y, z) => hatParts[hat % hatParts.length]().map(([g, c, p = [0, 0, 0], r, s]) => [g, c, [p[0] + x, p[1] + y, p[2] + z], r, s]);
 
 export function makeTank(color, hat) {
   const c = COLORS[color % COLORS.length].hex, dark = new T.Color(c).multiplyScalar(0.55), light = new T.Color(c).lerp(new T.Color(0xffffff), 0.25);
@@ -66,7 +69,7 @@ export function makeTank(color, hat) {
     hullParts.push([box(0.62, 0.1, 2.9), dark, [s * 1.05, 0.82, 0]]);
   }
   const turretParts = [[cyl(0.95, 1.02, 0.3, 16), dark, [0, 0.12, 0]], [dome(0.92, 16), c, [0, 0.25, 0], [0, 0, 0], [1, 0.95, 1]], [ball(0.17, 8, 6), 0xffffff, [-0.33, 0.62, -0.7]], [ball(0.17, 8, 6), 0xffffff, [0.33, 0.62, -0.7]], [ball(0.09, 6, 5), 0x1c1c24, [-0.33, 0.64, -0.84]], [ball(0.09, 6, 5), 0x1c1c24, [0.33, 0.64, -0.84]]];
-  for (const h of hatParts[hat % hatParts.length]()) { const p = h[2] || [0, 0, 0]; turretParts.push([h[0], h[1], [p[0], p[1] + 1.12, p[2] + 0.05], h[3], h[4]]); }
+  turretParts.push(...hatOn(hat, 0, 1.12, 0.05));
   // Candy-cane barrel, pointing down -z.
   const barrelParts = [];
   for (let k = 0; k < 7; k++) barrelParts.push([cyl(0.2, 0.2, 0.27, 10), k % 2 ? 0xffffff : 0xe0342f, [0, 0, -0.75 - k * 0.26], [H, 0, 0]]);
@@ -97,7 +100,7 @@ export function makeGhost(color, hat) {
   const parts = [[dome(1, 16), c, [0, 1.1, 0]], [cyl(1, 1.18, 1.3, 16), c, [0, 0.45, 0]], [ball(0.17, 8, 6), 0x1c1c24, [-0.33, 1.3, -0.88], [0, 0, 0], [1, 1.5, 0.6]], [ball(0.17, 8, 6), 0x1c1c24, [0.33, 1.3, -0.88], [0, 0, 0], [1, 1.5, 0.6]], [ball(0.19, 8, 6), 0x1c1c24, [0, 0.82, -1.03], [0, 0, 0], [1, 1.25, 0.5]],
     [ball(0.3, 8, 6), c, [-1.12, 0.75, -0.35]], [ball(0.3, 8, 6), c, [1.12, 0.75, -0.35]]];
   for (let k = 0; k < 7; k++) parts.push([cone(0.42, 0.7, 7), c, [Math.sin(k * 0.898) * 0.86, -0.42, Math.cos(k * 0.898) * 0.86], [Math.PI, 0, 0]]);
-  for (const h of hatParts[hat % hatParts.length]()) { const p = h[2] || [0, 0, 0]; parts.push([h[0], h[1], [p[0], p[1] + 2.0, p[2]], h[3], h[4]]); }
+  parts.push(...hatOn(hat, 0, 2, 0));
   return new T.Mesh(bake(parts), spook);
 }
 
@@ -119,7 +122,8 @@ export function makeCrown() {
   for (let k = 0; k < 6; k++) { const s = Math.sin(k * 1.047), c = Math.cos(k * 1.047); parts.push([cone(0.27, 0.75, 5), 0xffc42e, [s * 0.8, 0.8, c * 0.8]], [ball(0.13, 7, 5), 0xffffff, [s * 0.8, 1.2, c * 0.8]], [ball(0.12, 7, 5), k % 2 ? 0xe0342f : 0x2f8ff0, [s * 0.93, 0.27, c * 0.93]]); }
   return new T.Mesh(bake(parts), gold);
 }
-function sign(w, h, draw) {
+/** A material with something drawn on it, lit well enough to read by moonlight. */
+export function sign(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g);
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.45 }); // readable by moonlight
 }

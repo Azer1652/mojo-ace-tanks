@@ -51,6 +51,21 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 
 ## How it works
 
+What every game shares:
+
+| File | Job |
+| --- | --- |
+| `js/games.js` | The list of games. Add one here. |
+| `js/room.js` | Who is in the room: roster, settings, reconnects, the Family Cup. |
+| `js/net.js` | WebRTC connections, introduced by the free PeerJS server, with a fast lane for positions. |
+| `js/play.js` | What each device does in any game: who plays here, short messages, passing the phone. |
+| `js/scene.js` | The 3D basics: light, particles, labels, coping with slow phones. |
+| `js/models.js`, `js/audio.js` | Toy models and sounds, all made in code. |
+| `js/cup.js` | The Family Cup's points and table. |
+| `js/main.js` | Menus, lobby and results. |
+
+The tanks:
+
 | File | Job |
 | --- | --- |
 | `js/sim.js` | The rules and physics. Gives identical results on every device, so only players' commands are sent. |
@@ -58,16 +73,14 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/twists.js` | The jokes and surprise rules inside the Christmas crackers. |
 | `js/ghosts.js` | What ghosts can do, and how long the show takes. |
 | `js/replay.js` | Finds the shot of the match and works out how to replay it. |
-| `js/cup.js` | The Family Cup's points and table. |
 | `js/cinema.js` | The replay and the podium, as you see them. |
 | `js/talk.js` | What the tanks say, and when. |
-| `js/host.js` | The referee: roster, clock, turn flow, reconnects. |
-| `js/net.js` | WebRTC connections, introduced by the free PeerJS server. |
+| `js/host.js` | The referee: clock and turn flow. |
 | `js/bot.js` | Computer players. |
-| `js/view.js`, `js/models.js` | three.js scene, effects, cameras and models. |
+| `js/view.js` | The globe, tanks, effects and cameras. |
 | `js/slice.js` | The side view you aim in. |
 | `js/guide.js` | The first-round guide with the ghost hand. |
-| `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
+| `js/game.js` | Touch controls and HUD. |
 | `check.html`, `js/check.js` | The **Check this phone** page. |
 | `js/trial.js` | Plays random matches to compare devices; used by the Check page and the tests. |
 

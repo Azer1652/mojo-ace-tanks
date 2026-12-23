@@ -17,21 +17,24 @@ export function unlock() {
   }
   if (ctx.state !== 'running') ctx.resume();
 }
-const ready = () => ctx && ctx.state === 'running' && sound.on && !sound.quiet;
+/** Games with sounds of their own build them from these. Always ask ready() first. */
+export const ready = () => ctx && ctx.state === 'running' && sound.on && !sound.quiet;
 
-function tone(freq, to, dur, vol, type = 'sine', delay = 0, dest = out) {
+export function tone(freq, to, dur, vol, type = 'sine', delay = 0, dest = out) {
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (to !== freq) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
 }
-function hiss(dur, vol, from, to, delay = 0) {
+export function hiss(dur, vol, from, to, delay = 0) {
   const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.02);
 }
+/** For sounds that go on and on, such as an engine: { ctx, out, noise }, or null. */
+export const speaker = () => (ready() ? { ctx, out, noise } : null);
 let lastBoom = 0;
 export const sfx = {
   fire: () => ready() && (tone(190, 55, 0.22, 0.5, 'triangle'), hiss(0.16, 0.35, 2600, 300)),

@@ -1081,6 +1081,11 @@ export function winner(S) {
   if (s.length > 1 && s[0].key === s[1].key) return { draw: true };
   return { i: s[0].i };
 }
+/** The final placings as the Family Cup wants them; see cup.js. */
+export function result(S, star) {
+  const w = winner(S);
+  return { rows: standings(S).map(({ p, key }) => ({ id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, team: p.team, key })), teams: !S.cfg.teams ? null : w.draw ? 'draw' : w.team, star };
+}
 
 // ---------- aiming help ----------
 

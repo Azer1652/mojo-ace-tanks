@@ -100,12 +100,13 @@
   <div class="sheet wide">
     <h2 id="lobby-title"></h2>
     <div id="invite"><div id="qr"></div><div><small>Scan, or enter this code</small><div id="code"></div><button id="b-share" class="plain">Share link</button></div></div>
+    <div id="games" hidden><div id="games-row"></div><p id="games-tip" class="tip"></p></div>
     <div class="cols">
       <section>
         <div id="cup-card" hidden></div>
         <ul id="roster"></ul>
         <p id="boost-tip" class="tip" hidden>Tap 💪 to give a younger or newer player more health and stronger hits.</p>
-        <div id="add-local" hidden><div class="row"><input id="local-name" maxlength="14" placeholder="Add a player" autocomplete="off" aria-label="Player name"><button id="local-add" class="plain">Add</button></div><label class="check"><input type="checkbox" id="local-help"> Give them a longer aim line</label></div>
+        <div id="add-local" hidden><div class="row"><input id="local-name" maxlength="14" placeholder="Add a player" autocomplete="off" aria-label="Player name"><button id="local-add" class="plain">Add</button></div><label class="check"><input type="checkbox" id="local-help"> <span id="local-help-t">Give them a longer aim line</span></label></div>
         <button id="b-bot" class="plain">Add an elf (computer)</button>
         <label class="check" id="tv-row"><input type="checkbox" id="tv"> This is the TV: show the battle, don't play</label>
       </section>
@@ -129,13 +130,16 @@
   <label class="check"><input type="checkbox" id="m-sound"> Sound</label>
   <label class="check"><input type="checkbox" id="m-talk"> Talking tanks</label>
   <label class="check"><input type="checkbox" id="m-music"> Carols (best on one device)</label>
-  <label class="check" id="m-help-row"><input type="checkbox" id="m-help"> Longer aim line (for beginners)</label>
+  <label class="check" id="m-help-row"><input type="checkbox" id="m-help"> <span id="m-help-t">Longer aim line (for beginners)</span></label>
   <button id="m-full" class="plain">Full screen</button><button id="m-how" class="plain">How to play</button>
-  <button id="m-leave" class="plain">Leave game</button><button id="m-close" class="big">Back to the battle</button>
+  <button id="m-leave" class="plain">Leave game</button><button id="m-close" class="big">Back to the game</button>
 </div></div>
 
 <div id="how" class="veil" hidden><div class="sheet">
   <h2>How to play</h2>
+  <div id="how-pick" class="seg" hidden></div>
+  <div id="how-other" hidden></div>
+  <div id="how-tanks">
   <p>Each round has two stages. First everyone drives. Once all have parked, everyone aims, then you watch the shots one by one.</p>
   <ul class="tips">
     <li><b>Drive</b> with the stick, then tap Done. The green ring is how far your fuel will take you. Drive into a gift box to grab it before someone else does: it can hold weapons, health and a shield, all at once.</li>
@@ -150,6 +154,7 @@
     <li><b>Mind the wind.</b> The arrow points where it will push your shot.</li>
     <li><b>Christmas crackers</b> pop every few rounds with a joke and a surprise rule for that round. Tap the round number to read the rule again.</li>
   </ul>
+  </div>
   <button id="how-guide" class="plain">Show me the aiming guide again</button>
   <button id="how-ok" class="big">Got it</button>
 </div></div>

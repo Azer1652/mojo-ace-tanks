@@ -473,15 +473,15 @@ test('shot of the match: skill beats firepower, people beat elves, friendly fire
 test('family cup: places, ties, elves, the shot bonus and a double final', () => {
   const people = [['a', 'Gran'], ['b', 'Tom'], ['c', 'Ann']], team = people.map(([id, name], k) => ({ id, name, color: k, hat: k, team: k % 2 })), elf = { id: 'bot-1', name: 'Tinsel', color: 7, hat: 0, bot: 'hard', team: 1 };
   const played = (scores, o = {}) => { const S = match({ roster: [...team, elf], ...o }); S.players.forEach((p, i) => { p.score = scores[i]; }); S.over = true; return S; }, cup = newCup(3);
-  award(cup, played([50, 80, 80, 999]), { id: 'a' }); const pts = () => Object.fromEntries(rank(cup).map((e) => [e.name, e.pts]));
+  award(cup, sim.result(played([50, 80, 80, 999]), { id: 'a', icon: '🎬' })); const pts = () => Object.fromEntries(rank(cup).map((e) => [e.name, e.pts]));
   assert.deepEqual(pts(), { Tom: PLACE[0], Ann: PLACE[0], Gran: PLACE[2] + SHOT_POINTS }, 'a tie shares first place; the elf is not in it'); assert.deepEqual(leaders(cup).sort(), ['b', 'c']); assert.equal(isFinal(cup), false);
-  award(cup, played([90, 80, 10, 0]), { id: 'bot-1' }); assert.deepEqual(pts(), { Tom: 17, Gran: 17, Ann: 15 }); assert.ok(isFinal(cup)); assert.equal(cup.done, false);
-  award(cup, played([90, 10, 20, 0]), { id: 'c' }); assert.deepEqual(pts(), { Gran: 37, Ann: 33, Tom: 27 }, 'the final counts double'); assert.ok(cup.done && cup.double); assert.equal(champions(cup), 'Gran');
-  const t = newCup(3); award(t, played([10, 5, 10, 0], { teams: true }), null); assert.deepEqual(rank(t).map((e) => [e.name, e.pts, e.rank]), [['Gran', 8, 1], ['Ann', 8, 1], ['Tom', 3, 3]]); assert.equal(champions(t), 'Gran and Ann');
+  award(cup, sim.result(played([90, 80, 10, 0]), { id: 'bot-1', icon: '🎬' })); assert.deepEqual(pts(), { Tom: 17, Gran: 17, Ann: 15 }); assert.ok(isFinal(cup)); assert.equal(cup.done, false);
+  award(cup, sim.result(played([90, 10, 20, 0]), { id: 'c', icon: '🎬' })); assert.deepEqual(pts(), { Gran: 37, Ann: 33, Tom: 27 }, 'the final counts double'); assert.ok(cup.done && cup.double); assert.equal(champions(cup), 'Gran');
+  const t = newCup(3); award(t, sim.result(played([10, 5, 10, 0], { teams: true }), null)); assert.deepEqual(rank(t).map((e) => [e.name, e.pts, e.rank]), [['Gran', 8, 1], ['Ann', 8, 1], ['Tom', 3, 3]]); assert.equal(champions(t), 'Gran and Ann');
 });
 
 test('family cup: someone on a shared phone, or away for a match, keeps their points', () => {
-  const cup = newCup(5), go = (list) => { const S = match({ roster: list.map(([id, name], k) => ({ id, name, color: k, hat: 0, team: 0 })) }); S.players.forEach((p, i) => { p.score = 100 - i; }); award(cup, S, null); };
+  const cup = newCup(5), go = (list) => { const S = match({ roster: list.map(([id, name], k) => ({ id, name, color: k, hat: 0, team: 0 })) }); S.players.forEach((p, i) => { p.score = 100 - i; }); award(cup, sim.result(S, null)); };
   go([['x1', 'Gran'], ['seat-1', 'Tom']]); go([['x1', 'Gran'], ['seat-9', ' tom'], ['y', 'Tom']]); go([['y', 'Tom']]);
   assert.deepEqual(rank(cup).map((e) => [e.id, e.pts]), [['x1', 20], ['y', 15], ['seat-9', 14]], 'two Toms at once stay apart'); assert.equal(cup.table.length, 3); assert.equal(cup.table.find((e) => e.id === 'x1').gain, 0);
 });

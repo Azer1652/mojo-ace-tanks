@@ -12,18 +12,26 @@ class Link {
     this.conn = conn; this.seen = Date.now(); this.dead = false;
     const die = () => { if (this.dead) return; this.dead = true; clearInterval(this.timer); try { conn.close(); } catch { /* already gone */ } onDead(this); };
     this.close = die;
-    conn.on('data', (d) => {
+    const take = (d) => {
       this.seen = Date.now();
       let m; try { m = JSON.parse(d); } catch { return; }
       if (m && m.t && m.t !== 'hb') onMsg(m, this);
-    });
+    };
+    conn.on('data', take);
+    // Positions in a race are old news in a moment, so they go over a second channel
+    // that never waits for something lost. Without it, they take the ordinary one.
+    try { this.quick = conn.peerConnection.createDataChannel('quick', { negotiated: true, id: 101, ordered: false, maxRetransmits: 0 }); this.quick.onmessage = (e) => take(e.data); } catch { this.quick = null; }
     conn.on('close', die);
     conn.on('error', die);
     this.timer = setInterval(() => {
       if (Date.now() - this.seen > DEAD) die(); else this.send({ t: 'hb' });
     }, BEAT);
   }
-  send(m) { try { if (this.conn.open) this.conn.send(JSON.stringify(m)); } catch { /* the heartbeat will notice */ } }
+  send(m, quick) {
+    try {
+      if (quick && this.quick && this.quick.readyState === 'open') { if (this.quick.bufferedAmount < 9000) this.quick.send(JSON.stringify(m)); } else if (this.conn.open) this.conn.send(JSON.stringify(m));
+    } catch { /* the heartbeat will notice */ }
+  }
 }
 
 export class HostNet {
@@ -60,7 +68,7 @@ export class HostNet {
       setTimeout(() => this.start(), this.tries > 8 ? 5000 : 2500);
     });
   }
-  broadcast(m, except) { for (const l of this.links) if (l !== except) l.send(m); }
+  broadcast(m, except, quick) { for (const l of this.links) if (l !== except) l.send(m, quick); }
   close() { this.closed = true; for (const l of [...this.links]) l.close(); this.peer.destroy(); }
 }
 
@@ -112,7 +120,7 @@ export class ClientNet {
     if (old) old.destroy();
     this.timer = setTimeout(() => this.start(), ms);
   }
-  send(m) { if (this.link) this.link.send(m); }
+  send(m, quick) { if (this.link) this.link.send(m, quick); }
   close() {
     this.closed = true; clearTimeout(this.timer);
     document.removeEventListener('visibilitychange', this.wake);

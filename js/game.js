@@ -1,4 +1,4 @@
-// One device's side of a match: touch controls, aiming, HUD and playback.
+// One device's side of a tank battle: touch controls, aiming, HUD and playback.
 import * as sim from './sim.js';
 import { HAUNTS, SCENE, scenes } from './ghosts.js';
 import { Talk, line } from './talk.js';
@@ -9,22 +9,23 @@ import { COLORS, css } from './models.js';
 import { sfx, buzz } from './audio.js';
 import { drawSlice, pullLength, relative } from './slice.js';
 import { Guide } from './guide.js';
+import { Play, $, el, clamp, EMOTES } from './play.js';
 
-const $ = (id) => document.getElementById(id);
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const EMOTES = ['😂', '🎉', '😱', '😡', '🎯', '❤️', '🙈', '🎅'];
 const DRIVE = 7.5;
 const wrap = (d) => d - Math.round(d / 360) * 360;
 const EYE = { off: 20, tilt: 30 }; // default camera: raised and a little to one side, so an arc looks like an arc
 
-export class Game {
-  /** send(id, msg) reaches the host. on: { over(S), sync() } */
+export class Game extends Play {
   constructor(view, send, on) {
-    Object.assign(this, { view, send, on, S: null, phase: 'none', seats: new Set(), helper: new Set(), live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 }, chatty: true, ear: new Talk(), scenes: [], spook: new Map(), ghostsAsked: new Set(), haunter: null, picking: null, film: null, shot: null, note: '' });
+    super(view, send, on);
+    Object.assign(this, { S: null, phase: 'none', live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 }, ear: new Talk(), scenes: [], spook: new Map(), ghostsAsked: new Set(), haunter: null, picking: null, shot: null });
     this.guide = new Guide(() => { sfx.lock(); buzz(25); }, () => this.measure());
     this.bindControls();
   }
+
+  /** Nothing here may stir while another game has the screen. */
+  leave() { if (this.film) this.film.stop(true); this.closeCracker(); this.guide.stop(); $('pass').hidden = $('controls').hidden = $('ghost').hidden = $('stage').hidden = $('status').hidden = true; document.body.classList.remove('aiming', 'haunting'); this.demo = true; this.phase = 'none'; super.leave(); }
+  speaker() { return this.cur ? this.cur.id : super.speaker(); }
 
   // ---------- messages from the host ----------
   handle(m) {
@@ -174,11 +175,6 @@ export class Game {
   /** Where a player's tank is right now, including moves not yet final. */
   pose(p) { const o = this.live[p.id] || {}; return { x: o.x ?? p.x, z: o.z ?? p.z, hull: o.hull ?? p.hull, yaw: o.yaw ?? p.yaw, pitch: o.pitch ?? p.pitch }; }
   askPass(id) { const p = this.S.players.find((q) => q.id === id); this.veil(p, p.name, () => { this.passed = this.S.n; this.takeSeat(id); }); }
-  veil(p, name, go) {
-    const box = $('pass');
-    box.style.setProperty('--c', css(COLORS[p.color % 8].hex)); $('pass-name').textContent = name; box.hidden = false;
-    $('pass-go').onclick = () => { box.hidden = true; go(); };
-  }
   takeSeat(id) {
     const i = this.S.players.findIndex((p) => p.id === id), p = this.S.players[i], m = this.mem[id] || {};
     const w = m.w && p.hand.includes(m.w) ? m.w : 'snowball';
@@ -376,6 +372,22 @@ export class Game {
   }
   /** Returns whether it was cut short, even if it had yet to appear. */
   closeCracker() { const was = (this.ck || []).length > 0; for (const t of this.ck || []) clearTimeout(t); this.ck = []; $('cracker').hidden = true; return was; }
+  finale(done) { this.replay(done); }
+  summary() {
+    const S = this.S, w = sim.winner(S), aw = [], n = (v, one, many) => (v === 1 ? '1 ' + one : `${v} ${many}`);
+    const top = (what, k, min, say) => { const s = S.players.slice().sort((a, b) => b.st[k] - a.st[k])[0]; if (s.st[k] >= min) aw.push([what, s, say(s.st[k])]); };
+    top('Biggest hit', 'best', 1, (v) => `${v} damage`);
+    top('Long shot', 'far', 30, (v) => `${v} m`);
+    top('Trick shot', 'glass', 1, (v) => n(v, 'glass bounce', 'glass bounces'));
+    top('Gift goblin', 'crates', 1, (v) => n(v, 'gift', 'gifts'));
+    top('Busiest ghost', 'haunts', 2, (v) => `${v} hauntings`);
+    top('Own worst enemy', 'self', 5, (v) => `${v} self-damage`);
+    return {
+      title: w.draw ? 'It\'s a draw!' : S.cfg.teams ? (w.team ? 'The Elves win!' : 'The Santas win!') : `${S.players[w.i].name} wins!`,
+      rows: sim.standings(S).map(({ p }) => ({ p, note: p.kos ? n(p.kos, 'knockout', 'knockouts') : '', score: p.score })),
+      awards: aw, again: this.shot && ((done) => this.replay(done)),
+    };
+  }
   /** Shows the shot of the match, then calls done. Straight away if there is none. */
   replay(done) { if (this.film) this.film.stop(); if (!Replay.make(this, this.shot, done)) done(); }
   podium(cup, done) { if (this.film) this.film.stop(); new Podium(this, cup, done); }
@@ -502,13 +514,6 @@ export class Game {
     const box = $('about'); box.classList.remove('brief'); void box.offsetWidth; box.classList.add('brief'); // fades, so it never sits on the view
     $('w-name').textContent = W.name; $('w-desc').textContent = W.desc; $('fire-t').textContent = W.kind === 'heal' ? 'DRINK' : W.kind === 'shield' ? 'WEAR' : 'FIRE';
   }
-  toast(text, color) {
-    if (this.demo || this.film) return;
-    const t = el('div', 'toast', text); t.style.setProperty('--c', css(COLORS[color % 8].hex)); $('toasts').append(t);
-    while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-    setTimeout(() => t.remove(), 3200);
-  }
-  banner(a, b) { if (this.film) return; const e = $('banner'); e.replaceChildren(el('b', '', a), el('span', '', b)); e.hidden = false; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); clearTimeout(this.bt); this.bt = setTimeout(() => { e.hidden = true; }, 2600); }
 
   // ---------- input ----------
   bindControls() {
@@ -579,14 +584,12 @@ export class Game {
     $('fire').addEventListener('click', () => this.fire());
     $('b-eye').addEventListener('click', () => this.recentre());
     $('b-view').addEventListener('click', () => { this.wide = !this.wide; this.touched = true; if (this.wide) { this.view.orbit.yaw = 180 - (this.cur ? this.cur.yaw : this.view.heading()); this.view.orbit.pitch = this.cur && this.stage === 'aim' ? 60 : 30; } this.eyeButton(); $('b-view').classList.toggle('on', this.wide); this.guide.away(this.wide); });
-    $('emotes').replaceChildren(...EMOTES.map((e, k) => { const b = el('button', '', e); b.type = 'button'; b.onclick = () => { $('emotes').hidden = true; const id = this.cur ? this.cur.id : [...this.seats][0]; if (id) this.send(id, { t: 'emote', k }); }; return b; }));
     $('round').addEventListener('click', () => this.S && this.recall());
     $('cracker').addEventListener('click', () => { if (this.closeCracker()) this.on.skip(); });
-    $('b-emote').addEventListener('click', () => { $('emotes').hidden = !$('emotes').hidden; });
 
     const typing = (e) => /INPUT|SELECT/.test(e.target.tagName);
     window.addEventListener('resize', () => { this.measure(); this.guide.place(); this.dirty = true; });
-    window.addEventListener('keydown', (e) => { if (typing(e) || this.demo) return; if (this.film) { if (/^(Space|Enter|Escape)$/.test(e.code) && !$('film').hidden && !e.repeat) { e.preventDefault(); this.film.skip(); } return; } this.keys.add(e.code); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); this.fire(); } if (e.code === 'KeyV' && !e.repeat) $('b-view').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); });
+    window.addEventListener('keydown', (e) => { if (typing(e) || this.demo || !this.active) return; if (this.film) { if (/^(Space|Enter|Escape)$/.test(e.code) && !$('film').hidden && !e.repeat) { e.preventDefault(); this.film.skip(); } return; } this.keys.add(e.code); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); this.fire(); } if (e.code === 'KeyV' && !e.repeat) $('b-view').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => this.keys.clear());
   }
   zoomBy(f) { if (this.phase === 'aim' && !this.wide) { this.view.zoom = clamp(this.view.zoom * f, 0.6, 3.2); this.eyeButton(); } else this.view.orbit.zoom = clamp(this.view.orbit.zoom * f, 0.35, 1.5); }

@@ -1,11 +1,15 @@
 // The Family Cup: points that carry over from match to match. The host keeps
 // the table. Elves play along but never score, so a real person always wins.
-import { standings, winner } from './sim.js';
+//
+// Every game reports its result in the same way:
+//   rows   everyone, best first: { id, name, color, hat, bot, team, key }; equal keys share a place
+//   teams  null, or which team won: 0, 1 or 'draw'
+//   star   null, or who earned the extra points, with the icon to show for it: { id, icon }
 
 export const CUPS = [3, 5, 7];
 export const PLACE = [10, 7, 5, 4, 3, 2, 1, 1]; // even last place gets something
 export const TEAM = { win: 8, draw: 5, lose: 3 };
-export const SHOT_POINTS = 2; // for the shot of the match
+export const SHOT_POINTS = 2; // for the shot of the match, or whatever counts as one in another game
 
 export const newCup = (of) => ({ of, played: 0, done: false, at: Date.now(), table: [] });
 /** Is the next match the last one? That one counts double. */
@@ -20,15 +24,15 @@ function entry(cup, p, ids) {
 }
 
 /** Adds the points of a finished match. */
-export function award(cup, S, shot) {
-  const times = isFinal(cup) ? 2 : 1, people = standings(S).filter((s) => !s.p.bot), ids = new Set(people.map((s) => s.p.id)), w = winner(S);
+export function award(cup, { rows, teams = null, star }) {
+  const times = isFinal(cup) ? 2 : 1, people = rows.filter((p) => !p.bot), ids = new Set(people.map((p) => p.id)), solo = teams === null;
   for (const e of cup.table) { e.gain = 0; e.place = 0; e.shot = false; }
   let place = 0;
-  people.forEach((s, k) => {
-    if (!k || s.key !== people[k - 1].key) place = k; // a tie shares the better place
-    const e = entry(cup, s.p, ids), won = S.cfg.teams ? !w.draw && w.team === s.p.team : place === 0;
-    e.place = place + 1; e.shot = !!shot && shot.id === s.p.id;
-    e.gain = ((S.cfg.teams ? (w.draw ? TEAM.draw : won ? TEAM.win : TEAM.lose) : PLACE[place]) + (e.shot ? SHOT_POINTS : 0)) * times;
+  people.forEach((p, k) => {
+    if (!k || p.key !== people[k - 1].key) place = k; // a tie shares the better place
+    const e = entry(cup, p, ids), won = solo ? place === 0 : teams === p.team;
+    e.place = place + 1; e.shot = !!star && star.id === p.id && star.icon;
+    e.gain = ((solo ? PLACE[place] : teams === 'draw' ? TEAM.draw : won ? TEAM.win : TEAM.lose) + (e.shot ? SHOT_POINTS : 0)) * times;
     e.pts += e.gain; if (won) e.wins++; if (e.shot) e.shots++;
   });
   cup.played++; cup.at = Date.now(); cup.double = times === 2; cup.done = cup.played >= cup.of;
