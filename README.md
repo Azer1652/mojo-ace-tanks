@@ -24,7 +24,7 @@ Beginners can turn on *Show my full aim line* from the in-game menu.
 
 ## Publish
 
-It is a plain static site with no build step. In **Settings → Pages**, choose *Deploy from a branch*, pick the branch and the `/ (root)` folder.
+Every push to the published branch runs `.github/workflows/pages.yml`, which tests the game rules and then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
 
 ## How it works
 
