@@ -42,7 +42,7 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
 - If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
-- The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections; see `js/config.js` to add a TURN relay.
+- The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
 
 ## Publish
 

@@ -1,5 +1,5 @@
 // Tries everything the game needs on this very phone, over its own connection.
-import { peerOptions, ICE_SERVERS } from './config.js';
+import { peerOptions, ICE_SERVERS, RELAYS } from './config.js';
 import { trial } from './trial.js';
 import { unlock, sfx, sound } from './audio.js';
 
@@ -31,12 +31,15 @@ const CHECKS = [
   } },
   { id: 'server', name: 'Introductions server', run: async () => { const t = performance.now(); out.a = await within(open(), 15000, NO_SERVER); return `Answered in ${((performance.now() - t) / 1000).toFixed(1)} s.`; } },
   { id: 'link', name: 'Phone-to-phone connection', run: async () => { const t = performance.now(); await talk(false); return `Sent a whole match across in ${((performance.now() - t) / 1000).toFixed(1)} s.`; } },
-  { id: 'far', name: 'Outside your own Wi-Fi', run: async () => {
-    const kinds = await gather(); out.kinds = kinds;
-    if (!kinds.has('srflx') && !kinds.has('relay')) return { meh: 'This network hides the phone. Playing together works if everyone is on the same Wi-Fi.' };
-    let relay = kinds.has('relay'); if (relay) try { await talk(true); } catch { relay = false; } out.relay = relay;
-    if (!relay) return { meh: 'Direct connections work, but the relay does not answer. Most networks are fine without it. If someone on mobile data cannot join, put them on the Wi-Fi.' };
-    return 'Direct connections work, and so does the relay for difficult networks.';
+  { id: 'far', name: 'Playing from another network', run: async () => {
+    const seen = await gather(), types = new Set(seen.map((c) => c.type)); out.kinds = [...types];
+    if (RELAYS.length) try { await talk(true); out.relay = true; return 'The relay works, so this phone can join from any network.'; } catch { out.relay = false; }
+    if (!types.has('srflx')) return { meh: 'This network hides the phone. Join the same Wi-Fi as the host.' };
+    // The same phone showing a different door to every server: nobody can knock on that.
+    const doors = {}; for (const c of seen) if (c.type === 'srflx' && !c.host.includes(':')) (doors[c.host] = doors[c.host] || new Set()).add(c.port);
+    out.hard = Object.values(doors).some((d) => d.size > 1);
+    if (out.hard) return { meh: 'This is a difficult network, as mobile data often is. If joining fails, use the same Wi-Fi as the host.' };
+    return 'This network lets other phones in.' + (out.relay === false ? ' The relay does not answer, but this phone does not need it.' : '');
   } },
 ];
 const NO_SERVER = 'No answer. Check the internet connection. If other phones have the same problem, the server is down: play on one phone, or try again later.';
@@ -56,11 +59,11 @@ async function talk(relay) {
   });
   try { if (!await within(trip, 15000, 'The phones could not find each other. Try another browser or network.')) throw new Error('The message arrived damaged.'); } finally { a.destroy(); b.destroy(); }
 }
-/** Which kinds of route this network offers. */
+/** The addresses at which this phone can be reached: its own, and those that servers outside see. */
 async function gather() {
-  const pc = new RTCPeerConnection({ iceServers: peerOptions().config.iceServers }), kinds = new Set();
-  const all = new Promise((ok) => { pc.onicecandidate = (e) => { if (!e.candidate) return ok(); const m = / typ (\w+)/.exec(e.candidate.candidate); if (m) kinds.add(m[1]); if (kinds.has('relay') && kinds.has('srflx')) ok(); }; });
-  pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer()); await Promise.race([all, sleep(9000)]); pc.close(); return kinds;
+  const pc = new RTCPeerConnection({ iceServers: peerOptions().config.iceServers }), seen = [];
+  const all = new Promise((ok) => { pc.onicecandidate = (e) => { if (!e.candidate) return ok(); const m = /^\S+ \d+ (\S+) \d+ (\S+) (\d+) typ (\w+)/.exec(e.candidate.candidate); if (m) seen.push({ proto: m[1], host: m[2], port: m[3], type: m[4] }); }; });
+  pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer()); await Promise.race([all, sleep(8000)]); pc.close(); return seen;
 }
 
 async function check() {

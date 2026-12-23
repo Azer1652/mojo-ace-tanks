@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: check-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
   rules:
     name: Rules and chaos
@@ -42,14 +46,15 @@ jobs:
   live:
     name: Real server, ${{ matrix.browsers }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, browsers: chromium chromium firefox }
-          - { os: macos-latest, browsers: chromium webkit }
-          - { os: macos-latest, browsers: webkit chromium }
+          - { os: macos-latest, browsers: chromium safari }
+          - { os: macos-latest, browsers: safari chromium }
+          - { os: macos-latest, browsers: chromium iphone }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -57,7 +62,12 @@ jobs:
       - name: Get the browsers
         run: |
           npm i --silent --prefix "$RUNNER_TEMP/pw" playwright
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps $(echo ${{ matrix.browsers }} | tr ' ' '\n' | sort -u)
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps $(echo ${{ matrix.browsers }} | tr ' ' '\n' | grep -E 'chromium|firefox' | sort -u)
+      - name: Wake up Safari
+        if: runner.os == 'macOS'
+        run: |
+          sudo safaridriver --enable
+          case "${{ matrix.browsers }}" in *iphone*) ID=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $ID; xcrun simctl bootstatus $ID | tail -1;; esac
       - name: Play
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then python3 -m http.server 8123 >/dev/null 2>&1 & BASE=http://localhost:8123/; else BASE=https://azer1652.github.io/mojo-ace-tanks/; fi
