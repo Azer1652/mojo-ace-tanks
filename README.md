@@ -1,0 +1,43 @@
+# Mojo Ace Tanks
+
+Toy tanks battle inside a snow globe. Aim, set your power, and bounce shells off the glass. It is a 3D artillery game for 2–8 players that runs in a phone browser with nothing to install.
+
+## Play
+
+1. One person opens the game and taps **Host a game**.
+2. Everyone else scans the QR code, or opens the link and enters the four-letter code.
+3. Tap **Start**. Everyone aims at once, then all the shots fire together.
+
+Other ways to play:
+
+- **On the TV:** host from a laptop plugged into the TV and tick *This is the TV*. Phones become the controllers.
+- **Share one phone:** pass it around. This needs no connection once the page has loaded.
+- **Practise v elves:** just you against the computer.
+
+Beginners can turn on *Show my full aim line* from the in-game menu.
+
+### Tips for hosts
+
+- Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
+- If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
+- The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections; see `js/config.js` to add a TURN relay.
+
+## Publish
+
+It is a plain static site with no build step. In **Settings → Pages**, choose *Deploy from a branch*, pick the branch and the `/ (root)` folder.
+
+## How it works
+
+| File | Job |
+| --- | --- |
+| `js/sim.js` | The rules and physics. Gives identical results on every device, so only players' commands are sent. |
+| `js/weapons.js` | Weapon stats. Tweak or add weapons here. |
+| `js/host.js` | The referee: roster, clock, turn flow, reconnects. |
+| `js/net.js` | WebRTC connections, introduced by the free PeerJS server. |
+| `js/bot.js` | Computer players. |
+| `js/view.js`, `js/models.js` | three.js scene, effects, cameras and models. |
+| `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
+
+Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; its header says what it needs.
+
+Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).

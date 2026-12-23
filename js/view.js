@@ -206,11 +206,11 @@ export class View {
   buildHelpers() {
     const dots = (n, size, color, opacity) => {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage));
-      const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 14, 0, 7); x.fill();
+      const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#2a1016'; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 10.5, 0, 7); x.fill();
       const m = new T.Points(g, new T.PointsMaterial({ size, color, opacity, transparent: true, map: new T.CanvasTexture(c), alphaTest: 0.3, depthWrite: false }));
       m.frustumCulled = false; m.visible = false; m.renderOrder = 7; this.scene.add(m); return m;
     };
-    this.aimDots = dots(260, 0.62, 0xfff0a8, 1); this.ghost = dots(420, 0.4, 0xff9a8a, 0.75);
+    this.aimDots = dots(260, 0.7, 0xffd23f, 1); this.ghost = dots(420, 0.46, 0xff86a8, 0.85);
     this.ring = new T.Mesh(new T.RingGeometry(0.8, 1, 40), new T.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.85, depthTest: false, side: T.DoubleSide }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; this.ring.renderOrder = 7; this.scene.add(this.ring);
     this.range = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: 0x57d7a0, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide }));
@@ -499,7 +499,7 @@ export class View {
       P.set(c.x + Math.sin(a) * d, c.y + 14, c.z + Math.cos(a) * d); L.set(c.x, c.y, c.z);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 3); k = 3.5;
     } else {
-      const o = this.orbit, d = 118 * fit * o.zoom, a = o.yaw * RAD, e = o.pitch * RAD;
+      const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom, a = o.yaw * RAD, e = o.pitch * RAD;
       if (c.spin) o.yaw += dt * c.spin;
       const tx = c.tx || 0, tz = c.tz || 0, ty = c.ty === undefined ? 6 : c.ty;
       P.set(tx + Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, tz + Math.cos(a) * Math.cos(e) * d); L.set(tx, ty, tz);
