@@ -5,7 +5,7 @@
 const pw = require('playwright'), safari = require('./safari.cjs');
 const assert = require('node:assert/strict');
 const [base = 'http://localhost:8123/', ...kinds] = process.argv.slice(2);
-const ARGS = { chromium: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } /* these machines cannot look each other up by name */, firefox: { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disable-fail-if-major-performance-caveat': true, 'media.peerconnection.ice.obfuscate_host_addresses': false } } };
+const ARGS = { chromium: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } /* these machines cannot look each other up by name */, firefox: { headless: false /* it has no 3D otherwise; use xvfb-run */, firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disable-fail-if-major-performance-caveat': true, 'media.peerconnection.ice.obfuscate_host_addresses': false } } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, fn, ms = 90000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await sleep(200); } };
 (async () => {

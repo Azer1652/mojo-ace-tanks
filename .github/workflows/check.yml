@@ -72,4 +72,5 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then python3 -m http.server 8123 >/dev/null 2>&1 & BASE=http://localhost:8123/; else BASE=https://azer1652.github.io/mojo-ace-tanks/; fi
           sleep 2
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/live.e2e.cjs $BASE ${{ matrix.browsers }}
+          if [ "$RUNNER_OS" = Linux ]; then SCREEN='xvfb-run -a'; fi
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" $SCREEN node tests/live.e2e.cjs $BASE ${{ matrix.browsers }}

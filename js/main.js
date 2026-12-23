@@ -74,7 +74,7 @@ const needName = () => { if (me.name) return true; const i = document.querySelec
 function home() {
   leaveSession(); if (!demo) startDemo();
   profile($('home-me')); screen('home');
-  const s = savedHost(); $('b-resume').hidden = !s; if (s) $('b-resume').textContent = `Go back to hosting ${s.room}`;
+  const s = savedHost(); $('b-resume').hidden = !s; if (s) $('b-resume').textContent = s.local ? 'Go back to your match' : `Go back to hosting ${s.room}`;
 }
 function leaveSession() {
   inRoom(null);
@@ -219,10 +219,16 @@ function lobby(m) {
 // ---------- one phone ----------
 function passGame() {
   if (!needName()) return;
-  const host = new Host({ deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 }, cup: loadCup(), keepCup });
+  const host = new Host({ deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 }, cup: loadCup(), keepCup, local: () => ses.local });
   ses = { role: 'local', host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   $('local-name').value = ''; host.lobby();
+}
+/** Picks up a match on a shared phone after a reload. */
+function backToOne(saved) {
+  const host = new Host({ deliver: onMsg, saved, cup: saved.solo ? null : loadCup(true), keepCup: saved.solo ? null : keepCup, local: () => ses.local, solo: saved.solo });
+  ses = { role: 'local', solo: saved.solo, host, local: saved.local }; $('local-name').value = '';
+  if (host.S) { onMsg(host.lobbyMsg()); host.catchUp({ send: onMsg }); } else host.lobby();
 }
 function addLocal() {
   const i = $('local-name'), n = i.value.trim(); if (!n || ses.host.roster.length >= 8) { i.focus(); return; }
@@ -233,7 +239,7 @@ function addLocal() {
 }
 function practice() {
   if (!needName()) return;
-  const host = new Host({ deliver: onMsg, settings: { secs: 0 } });
+  const host = new Host({ deliver: onMsg, settings: { secs: 0 }, local: () => ses.local, solo: true });
   ses = { role: 'local', solo: true, host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   for (let k = 0; k < 3; k++) host.addBot(k ? 'normal' : 'easy');
@@ -276,7 +282,7 @@ document.addEventListener('pointerdown', unlock, true); document.addEventListene
 document.addEventListener('contextmenu', (e) => { if (!/INPUT/.test(e.target.tagName)) e.preventDefault(); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
-$('b-host').onclick = () => hostGame(); $('b-resume').onclick = () => hostGame(savedHost());
+$('b-host').onclick = () => hostGame(); $('b-resume').onclick = () => { const s = savedHost(); if (!s) home(); else if (s.local) backToOne(s); else hostGame(s); };
 $('b-pass').onclick = passGame; $('b-solo').onclick = practice;
 $('b-join').onclick = () => { $('join-code').value = ''; profile($('join-me')); screen('join'); $('join-code').focus(); };
 $('join-go').onclick = () => joinGame($('join-code').value); $('join-code').onkeydown = (e) => { if (e.key === 'Enter') joinGame(e.target.value); };

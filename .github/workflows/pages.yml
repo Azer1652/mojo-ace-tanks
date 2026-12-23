@@ -24,8 +24,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
       - name: Test the game rules
         run: npm test
+      - name: Play a few virtual evenings
+        run: |
+          for m in calm rough storm; do npm run -s test:evening -- 1 4 $m & done | tee "$RUNNER_TEMP/out"
+          test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 3
       - name: Collect the site files
         run: |
           mkdir _site

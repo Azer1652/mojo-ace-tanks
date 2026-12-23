@@ -50,6 +50,11 @@ const part = process.argv[2] || 'drop';
   // The same for two people on one phone.
   const one = await open('Gran'); await one.click('#b-pass'); await one.fill('#local-name', 'Tom'); await one.click('#local-add'); await one.click('#b-start'); await one.click('#pass-go'); await until('Gran drives', async () => (await st(one)).phase === 'aim');
   await one.evaluate(() => window.__game.ses.host.toLobby()); await one.waitForSelector('#lobby:not([hidden])'); await one.waitForTimeout(700); await one.click('#b-start'); await one.click('#pass-go', { timeout: 20000 }); await until('someone drives again', async () => (await st(one)).phase === 'aim');
+  // And that phone's browser gets closed halfway: the match is still there.
+  const was = await one.evaluate(() => { const S = window.__game.ses.host.S; return { seed: S.cfg.seed, n: S.n, who: S.players.map((p) => p.name).join() }; });
+  await one.reload(); await one.waitForSelector('#b-resume:not([hidden])'); assert.equal(await one.textContent('#b-resume'), 'Go back to your match'); await one.click('#b-resume'); await one.click('#pass-go', { timeout: 20000 });
+  await until('someone drives after the reload', async () => (await st(one)).phase === 'aim'); assert.deepEqual(await one.evaluate(() => { const S = window.__game.ses.host.S; return { seed: S.cfg.seed, n: S.n, who: S.players.map((p) => p.name).join() }; }), was);
+  console.log('ok a shared phone picks its match up again');
   assert.deepEqual(errs, []); await b.close(); console.log('ALL OK', part); return;
   }
   if (part === 'cup' || part === 'podium') {

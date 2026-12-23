@@ -42,11 +42,12 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
 - If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
+- If the host's browser closes, open the game again on that device and tap **Go back to hosting**. The others wait and reconnect by themselves. The same works for a match on one shared phone.
 - The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
 
 ## Publish
 
-Every push to `main` runs `.github/workflows/pages.yml`, which tests the game rules and then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
+Every push to `main` runs `.github/workflows/pages.yml`, which tests the game rules, plays a few virtual evenings and only then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
 
 ## How it works
 
@@ -67,7 +68,23 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/slice.js` | The side view you aim in. |
 | `js/guide.js` | The first-round guide with the ghost hand. |
 | `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
+| `check.html`, `js/check.js` | The **Check this phone** page. |
+| `js/trial.js` | Plays random matches to compare devices; used by the Check page and the tests. |
 
-Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls `tests/guide.e2e.cjs` the first-round guide, `tests/cracker.e2e.cjs` the crackers and boosts and `tests/ghost.e2e.cjs` the ghosts and talking tanks, `tests/film.e2e.cjs` the replay and the Family Cup; their headers say what they need.
+Run locally with `npm start`, then open http://localhost:8080.
+
+## Tests
+
+| Command | What it proves |
+| --- | --- |
+| `npm test` | The rules, on every map and in every mode. |
+| `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
+| `npm run test:evening -- 1 5 rough` | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
+| `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
+| `tests/live.e2e.cjs` | A match over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
+| `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
+
+The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and every morning in December against the live game.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).

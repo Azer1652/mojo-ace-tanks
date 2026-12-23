@@ -20,8 +20,8 @@ function steady(fn, plan) { try { return fn(); } catch (e) { console.error(e); r
 export class Host {
   /** deliver(msg) hands a message to this device's own screen; net may be null.
       cup: one to carry on with. keepCup(cup) stores it. demo: nobody is watching closely. */
-  constructor({ net, room, token, deliver, settings, saved, cup, keepCup, demo }) {
-    this.net = net; this.room = room || ''; this.token = token || ''; this.deliver = deliver;
+  constructor({ net, room, token, local, solo, deliver, settings, saved, cup, keepCup, demo }) {
+    /* local: () => the players sharing this phone */ this.net = net; this.local = local; this.solo = !!solo; this.room = room || ''; this.token = token || ''; this.deliver = deliver;
     this.set = { ...DEFAULTS, ...settings };
     this.roster = []; this.links = new Map(); // link -> player id
     this.phase = 'lobby'; this.S = null; this.done = new Map(); this.live = new Map(); this.joins = []; this.haunts = new Map(); // ghost id -> mischief waiting for its moment
@@ -273,19 +273,17 @@ export class Host {
     this.lobby();
   }
   save() {
-    if (!this.net) return;
+    if (!this.net && !this.local) return;
     try {
-      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, token: this.token, set: this.set, roster: this.roster, snap: this.S ? sim.saveState(this.S) : null, best: this.judge && this.S ? this.judge.best : null }));
+      localStorage.setItem(this.net ? 'mat-host' : 'mat-one', JSON.stringify({ ...(this.net ? {} : { local: this.local(), solo: this.solo }), v: PROTOCOL, at: Date.now(), room: this.room, token: this.token, set: this.set, roster: this.roster, snap: this.S ? sim.saveState(this.S) : null, best: this.judge && this.S ? this.judge.best : null }));
     } catch { /* storage full or blocked: only costs reload recovery */ }
   }
   /** The saved match stays: leaving by accident must not end everyone's game. */
   close() { clearInterval(this.timer); if (this.net) this.net.close(); }
 }
 
-/** A game this device was hosting before a reload, if recent. */
+/** The last game this device was running before a reload, if recent. */
 export function savedHost() {
-  try {
-    const s = JSON.parse(localStorage.getItem('mat-host'));
-    return s && s.v === PROTOCOL && Date.now() - s.at < 3 * 3600e3 && s.roster.length ? s : null;
-  } catch { return null; }
+  const read = (key) => { try { const s = JSON.parse(localStorage.getItem(key)); return s && s.v === PROTOCOL && Date.now() - s.at < 3 * 3600e3 && s.roster.length ? s : null; } catch { return null; } };
+  return [read('mat-host'), read('mat-one')].filter(Boolean).sort((a, b) => b.at - a.at)[0] || null;
 }
