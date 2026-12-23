@@ -1049,10 +1049,9 @@ export function finishRound(S, joins = []) {
 }
 
 /** Resolves a whole volley at once, after applyMoves(). Returns how many ticks it took. */
-export function runRound(S, cmds, joins) {
+export function runRound(S, cmds, joins, watch) {
   startRound(S, cmds);
-  while (stepRound(S)) S.events.length = 0;
-  S.events.length = 0;
+  for (let more = true; more;) { more = stepRound(S); if (watch) watch(S); S.events.length = 0; }
   finishRound(S, joins);
   S.events.length = 0;
   return S.t;

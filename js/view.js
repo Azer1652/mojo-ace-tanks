@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
 import { WEAPONS } from './weapons.js';
-import { COLORS, css, shotModels, makeGhost, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
+import { COLORS, css, shotModels, makeCrown, makeGhost, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
 
 const EDGE = 50.5, RAD = Math.PI / 180;
 const THEMES = {
@@ -43,7 +43,8 @@ export class View {
     this.time = 0; this.tanks = []; this.floaters = []; this.shake = 0; this.slow = 0;
     this.orbit = { yaw: 25, pitch: 24, zoom: 1, tx: 0, ty: 5, tz: 0 };
     this.zoom = 1; this.pos = new T.Vector3(0, 60, 150); this.look = new T.Vector3(0, 5, 0);
-    this.mode = 'orbit';
+    this.mode = 'orbit'; this.leaders = new Set(); // ids wearing the Family Cup crown
+    this.frac = 0; this.calm = 0; this.rate = 1; // slow motion: progress between two ticks, softer following, thinner trails
 
     this.sun = new T.DirectionalLight(0xffffff, 2);
     this.sun.castShadow = true;
@@ -408,6 +409,8 @@ export class View {
     }
     this.settleProps();
   }
+  /** Skips gifts floating down, for a scene that starts halfway. */
+  settle() { for (const c of this.S.crates) { const m = this.crates.get(c.id); if (m) m.position.y = heightAt(this.S.H, c.x, c.z); } }
   settleProps() {
     if (!this.props) return;
     const m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
@@ -531,7 +534,7 @@ export class View {
         s.long = !!long; s.m.geometry = shotShape(b.w) || this.shotGeo; s.m.scale.set(W.size, W.size, W.size * (long || 1)); s.m.visible = s.sh.visible = true;
         this.shots.set(b.id, s);
       }
-      s.m.position.set(b.x, b.y, b.z);
+      const u = b.st === 0 ? this.frac / 60 : 0; s.m.position.set(b.x + b.vx * u, b.y + b.vy * u, b.z + b.vz * u);
       if (s.long && (b.st === 0 || W.kind === 'train')) s.m.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz); else if (b.w === 'log') s.m.rotation.set(0, Math.atan2(b.vx, b.vz) + Math.PI / 2, 0); else s.m.rotation.set(this.time * 6, this.time * 4, 0);
       if (W.kind === 'vortex' && b.st === 1) {
         s.m.scale.setScalar(1.2 + Math.sin(this.time * 20) * 0.2);
@@ -552,14 +555,15 @@ export class View {
       } else if (b.w === 'train' && b.st === 1) this.puff(b.x, b.y + 0.9, b.z, S0(0.6), 2.6, S0(0.6), 0.9, 0.6, 0xe8e4ee, { a: 0.7, grow: 1.4 });
       const h = heightAt(this.S.H, b.x, b.z);
       s.sh.position.set(b.x, h + 0.2, b.z); s.sh.scale.setScalar(W.size * 1.2 + Math.max(0, b.y - h) * 0.02); s.sh.visible = b.y > h;
-      if (b.st === 0) this.puff(b.x, b.y, b.z, 0, 0.3, 0, 0.65, W.size * 0.95, b.w === 'snowball' ? 0xdfeeff : W.color, { a: 0.6, glow: GLOW.has(b.w), drag: 0 });
+      if (b.st === 0 && (this.rate === 1 || Math.random() < this.rate)) this.puff(b.x, b.y, b.z, 0, 0.3, 0, 0.65, W.size * 0.95, b.w === 'snowball' ? 0xdfeeff : W.color, { a: 0.6, glow: GLOW.has(b.w), drag: 0 });
     }
     for (const [id, s] of this.shots) if (!now.has(id)) { this.freeShot(s); this.shots.delete(id); }
   }
 
   // ---------- per frame ----------
   /** poses: optional overrides { playerIndex: {x,z,yaw,pitch,hull} } while aiming. */
-  update(dt, poses = {}, fast = false) {
+  /** dt drives the scene; `real` the camera and labels, which never slow down. */
+  update(dt, poses = {}, fast = false, real = dt) {
     this.time += dt;
     const S = this.S;
     if (S) {
@@ -570,13 +574,16 @@ export class View {
         this.floatGhost(k, p, i, dt, S.cfg.mode !== 'party' && !k.root.visible);
         if (!k.root.visible) { k.wasDead = true; return; }
         const x = o ? o.x : p.x, z = o ? o.z : p.z, y = o ? heightAt(S.H, x, z) : p.y;
-        const f = k.warp || k.wasDead ? 1 : fast ? 0.6 : o && o.mine ? 1 : 1 - Math.exp(-9 * dt), fa = o && o.mine ? 1 : 1 - Math.exp(-12 * dt);
+        const f = k.warp || k.wasDead ? 1 : fast ? this.calm || 0.6 : o && o.mine ? 1 : 1 - Math.exp(-9 * dt), fa = o && o.mine ? 1 : 1 - Math.exp(-12 * dt);
         k.warp = k.wasDead = false;
         // Shield bubble (brighter the stronger it is) and a block of ice.
         k.sh = lerp(k.sh, p.shield ? 0.55 + p.shield / 130 : 0, 1 - Math.exp(-6 * dt)); k.hit *= Math.exp(-5 * dt);
         k.bubble.visible = p.alive && (k.sh > 0.02 || k.hit > 0.05);
         k.bubble.material.uniforms.a.value = Math.max(k.sh, k.hit); k.bubble.material.uniforms.hit.value = k.hit; k.bubble.scale.setScalar(1 + k.hit * 0.12 + Math.sin(this.time * 2.4 + i) * 0.012);
         k.ice.visible = p.alive && p.frozen;
+        const king = p.alive && this.leaders.has(p.id);
+        if (king && !k.crown) { k.crown = makeCrown(); k.root.add(k.crown); }
+        if (k.crown) { k.crown.visible = king; k.crown.position.y = 4.15 + Math.sin(this.time * 2 + i) * 0.14; k.crown.rotation.y = this.time * 0.9; }
         if (fast || f === 1) { k.x = lerp(k.x, x, f); k.y = lerp(k.y, y, f); k.z = lerp(k.z, z, f); } else {
           // Between volleys, others drive to their spot instead of sliding there.
           const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz), s = d > 0.01 ? Math.min(f, (13 * dt) / d) : 1;
@@ -597,13 +604,13 @@ export class View {
     if (this.fall) this.sink(dt);
     this.brink.material.opacity = 0.65 + Math.sin(this.time * 4) * 0.3;
     this.stepParticles(dt);
-    this.moveCamera(dt);
+    this.moveCamera(real);
     this.clearSight();
     for (const g of this.glass) g.material.uniforms.time.value = this.time;
     this.snowMat.uniforms.time.value = this.time; this.snowMat.uniforms.px.value = this.partMat.uniforms.px.value = this.ratio * (this.h / 900 + 0.25);
     this.r.render(this.scene, this.camera);
-    this.placeTags(dt);
-    this.adapt(dt);
+    this.placeTags(real);
+    this.adapt(real);
   }
   /** Ghosts bob about where they fell, and swoop when they are up to something. */
   floatGhost(k, p, i, dt, on) {
@@ -639,7 +646,7 @@ export class View {
       b.t += dt; if (b.t > b.life) { b.el.remove(); return false; }
       const k = this.tanks[b.i], alive = this.S.players[b.i].alive;
       if (b.ghost ? k.ghost : alive) { const p = b.ghost ? k.ghost.position : k; b.x = p.x; b.y = p.y; b.z = p.z; }
-      const v = (this.tv || (this.tv = new T.Vector3())).set(b.x, b.y + (b.ghost ? 3.6 : 5.6), b.z).project(this.camera), ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2;
+      const v = (this.tv || (this.tv = new T.Vector3())).set(b.x, b.y + (b.ghost ? 3.6 : this.leaders.has(this.S.players[b.i].id) ? 7.4 : 5.6), b.z).project(this.camera), ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2;
       b.el.style.display = ok ? '' : 'none'; if (!ok) return true;
       const half = b.half || (b.half = b.el.firstChild.offsetWidth / 2 + 6), x = ((v.x + 1) / 2) * this.w, at = Math.max(half, Math.min(this.w - half, x)), high = b.el.firstChild.offsetHeight + (this.hudBottom || 0) + 12;
       b.el.style.transform = `translate(${at.toFixed(1)}px,${Math.max(high, ((1 - v.y) / 2) * this.h).toFixed(1)}px)`; b.el.style.setProperty('--tip', Math.max(-half + 22, Math.min(half - 22, x - at)).toFixed(0) + 'px'); b.el.style.opacity = Math.min(1, (b.life - b.t) * 4);
@@ -658,6 +665,12 @@ export class View {
   // ---------- camera ----------
   // cam: { mode:'aim', x,z,yaw,pitch } | { mode:'orbit' } | { mode:'chase', x,y,z,vx,vz } | { mode:'spot', x,y,z }
   setCam(cam) { this.cam = cam; }
+  /** How high a camera must be to see a spot over the hills in between. */
+  rise(at, a, d, h) {
+    const sx = Math.sin(a * RAD) * d, sz = Math.cos(a * RAD) * d, y = at.y + 1.2; let need = at.y + h;
+    for (let u = 0.12; u <= 1; u += 0.08) need = Math.max(need, y + (heightAt(this.S.H, at.x + sx * u, at.z + sz * u) + 0.9 - y) / u);
+    return Math.min(need, at.y + h + 18);
+  }
   moveCamera(dt) {
     const c = this.cam || { mode: 'orbit' }, P = this.goalP || (this.goalP = new T.Vector3()), L = this.goalL || (this.goalL = new T.Vector3());
     let k = 3.2;
@@ -684,6 +697,8 @@ export class View {
       const a = Math.atan2(this.pos.x - c.x, this.pos.z - c.z), far = c.far || 1, d = 21 * fit * far;
       P.set(c.x + Math.sin(a) * d, c.y + 14 * far, c.z + Math.cos(a) * d); L.set(c.x, c.y, c.z);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 3); k = 3.5;
+    } else if (c.mode === 'cine') { // a camera on a tripod: `a` is where it stands
+      const d = c.d * fit; P.set(c.x + Math.sin(c.a * RAD) * d, this.rise(c, c.a, d, c.h * fit), c.z + Math.cos(c.a * RAD) * d); L.set(c.x, c.y + c.ly, c.z); k = c.k || 6;
     } else {
       const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom * (this.shrink || 1) * (this.S ? 0.62 + 0.38 * (this.S.land / 46) : 1), a = o.yaw * RAD, e = o.pitch * RAD;
       if (c.spin) o.yaw += dt * c.spin;
@@ -691,7 +706,7 @@ export class View {
       P.set(tx + Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, tz + Math.cos(a) * Math.cos(e) * d); L.set(tx, ty, tz);
       k = 4;
     }
-    const f = 1 - Math.exp(-k * dt);
+    const f = this.cut ? 1 : 1 - Math.exp(-k * dt); this.cut = false;
     if (!this.lookAt) this.lookAt = L.clone();
     this.pos.lerp(P, f); this.lookAt.lerp(L, f);
     if (this.S && Math.hypot(this.pos.x, this.pos.z) < EDGE) this.pos.y = Math.max(this.pos.y, heightAt(this.S.H, this.pos.x, this.pos.z) + 1.2);
@@ -721,7 +736,8 @@ export class View {
       k.tag.classList.toggle('boo', !!boo);
       if (boo) { const g = k.ghost.position; k.tag.classList.remove('self', 'under', 'lined'); if (k.ft) { k.ft = ''; k.far.textContent = ''; } this.place(k.tag, g.x, g.y + 3.6, g.z); return; }
       k.tag.classList.toggle('self', !!(this.cam && this.cam.mode === 'aim' && Math.hypot(this.cam.x - k.x, this.cam.z - k.z) < 0.5));
-      const py = this.place(k.tag, k.x, k.y + 4.1, k.z), top = this.hudBottom || 0;
+      const king = this.leaders.has(p.id); k.tag.classList.toggle('king', king);
+      const py = this.place(k.tag, k.x, k.y + (king ? 6 : 4.1), k.z), top = this.hudBottom || 0;
       k.tag.classList.toggle('under', py - 22 < top && py + 44 > top); // name below the tank when the top bar would hide it
       const far = this.from && this.from.i !== i ? ` ${Math.round(Math.hypot(k.x - this.from.x, k.z - this.from.z))} m` : '';
       if (k.ft !== far) { k.ft = far; k.far.textContent = far; }

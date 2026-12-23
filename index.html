@@ -57,6 +57,7 @@
   </div>
 </div>
 
+<div id="film" hidden><div id="f-top"><small id="f-tag"></small><h2 id="f-title"></h2><p id="f-sub"></p></div><div id="f-bot"><div id="f-note" role="status"></div><button id="f-skip">Skip</button></div></div>
 <div id="pass" class="veil" hidden><div class="sheet"><p>Pass the phone to</p><h2 id="pass-name"></h2><button id="pass-go" class="big">I'm ready</button></div></div>
 <div id="link" hidden>Connection lost. Reconnecting…</div>
 
@@ -88,6 +89,7 @@
     <div id="invite"><div id="qr"></div><div><small>Scan, or enter this code</small><div id="code"></div><button id="b-share" class="plain">Share link</button></div></div>
     <div class="cols">
       <section>
+        <div id="cup-card" hidden></div>
         <ul id="roster"></ul>
         <p id="boost-tip" class="tip" hidden>Tap 💪 to give a younger or newer player more health and stronger hits.</p>
         <div id="add-local" hidden><div class="row"><input id="local-name" maxlength="14" placeholder="Add a player" autocomplete="off" aria-label="Player name"><button id="local-add" class="plain">Add</button></div><label class="check"><input type="checkbox" id="local-help"> Give them a longer aim line</label></div>
@@ -103,7 +105,7 @@
 </main>
 
 <main id="results" class="screen" hidden>
-  <div class="sheet"><h2 id="res-title"></h2><ol id="res-list"></ol><div id="awards"></div>
+  <div class="sheet"><h2 id="res-title"></h2><div class="rcols"><section><ol id="res-list"></ol><div id="awards"></div><button id="b-watch" class="plain">🎬 Watch the shot of the match again</button></section><section id="res-cup" hidden></section></div>
     <button id="b-again" class="big">Play again</button><button id="b-lobby" class="plain">Change players or settings</button><p id="res-wait">Waiting for the host.</p><button class="text" data-home>Leave</button></div>
 </main>
 
@@ -131,6 +133,7 @@
     <li><b>Use the glass.</b> Shells bounce off the globe.</li>
     <li><b>In battle royale</b> the ground outside the red ring breaks off after each round. Be inside it before you tap Done.</li>
     <li><b>Knocked out for good?</b> In battle royale and last one standing you become a ghost. Once a round, throw a snowball, drop a gift or stir up the wind.</li>
+    <li><b>Family Cup.</b> Switch it on in the lobby to add up points over 3, 5 or 7 matches. The leader wears a crown, the shot of the match earns 2 extra, and the last match counts double.</li>
     <li><b>Mind the wind.</b> The arrow points where it will push your shot.</li>
     <li><b>Christmas crackers</b> pop every few rounds with a joke and a surprise rule for that round. Tap the round number to read the rule again.</li>
   </ul>

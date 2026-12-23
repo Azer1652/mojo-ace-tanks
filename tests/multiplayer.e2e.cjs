@@ -1,6 +1,6 @@
 // Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
 // a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
-// and the same with: reload, host, ghost  (independent, can run together)
+// and the same with: reload, host, ghost, cup  (independent, can run together)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
@@ -36,6 +36,7 @@ const part = process.argv[2] || 'drop';
 
   if (part === 'ghost') await host.locator('#settings button', { hasText: 'Last one standing' }).click();
   if (part === 'reload') await host.locator('#settings button', { hasText: 'Battle royale' }).click();
+  if (part === 'cup') { await host.locator('#settings button', { hasText: '3 matches' }).click(); await until('Ann sees the setting', () => ann.locator('#settings button.on', { hasText: '3 matches' }).count()); }
   await host.click('#b-start');
   const all = [host, ann, bob];
   // The next cracker gives everyone a shield, to check that it stops a ghost's snowball.
@@ -65,6 +66,21 @@ const part = process.argv[2] || 'drop';
   await Promise.all(all.map(fire)); all.push(cat); await same(all, 2);
   assert.ok((await st(host)).names.includes('Cat'));
   console.log('ok reconnect and late join');
+
+  } else if (part === 'cup') {
+  // The last round of the last match: everyone sees the same shot, the same points and the same podium.
+  await Promise.all(all.map((p) => until(p.nick + ' at the next drive', async () => { const s = await st(p); return s.n === 1 && s.stage === 'move' && s.phase === 'aim'; })));
+  for (const p of all) await p.evaluate(() => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host && ses.host.S]) if (S) { S.round = S.cfg.rounds; S.crates = []; S.players.forEach((q, i) => { q.x = i * 6 - 6; q.z = 0; q.hand = ['coal']; q.score = 30 * i; }); } if (ses.host) ses.host.cup.played = 2; if (g.cur) { const q = g.S.players[g.cur.i]; g.cur.x = q.x; g.cur.z = q.z; } });
+  await Promise.all(all.map(press)); await Promise.all(all.map((p) => aim(p, 1)));
+  await Promise.all(all.map((p) => p.evaluate(() => { const g = window.__game.game, c = g.cur, q = g.S.players[(c.i + 1) % 3]; c.yaw = (Math.atan2(q.x - c.x, -(q.z - c.z)) * 180 / Math.PI + 360) % 360; c.pitch = 45; c.power = 26; c.w = 'coal'; }))); await Promise.all(all.map(press));
+  const film = (p) => p.evaluate(() => { const g = window.__game.game; return g.film && g.shot && [g.shot.id, g.shot.w, g.shot.dmg, g.film.p.key, document.getElementById('f-title').textContent].join(); });
+  const saw = await Promise.all(all.map((p) => until(p.nick + ' sees the replay', () => film(p)))); assert.equal(new Set(saw).size, 1, saw.join(' | ')); console.log('ok same shot of the match on three phones:', saw[0]);
+  await Promise.all(all.map((p) => until(p.nick + ' sees the winner', () => p.evaluate(() => window.__game.game.film && window.__game.game.film.won && document.getElementById('f-title').textContent)))); const crowned = await Promise.all(all.map((p) => p.textContent('#f-title'))); assert.equal(new Set(crowned).size, 1); assert.match(crowned[0], /the cup!/);
+  await Promise.all(all.map((p) => p.evaluate(() => document.getElementById('f-skip').click()))); const tables = await Promise.all(all.map((p) => p.locator('#res-cup ol').textContent())); assert.equal(new Set(tables).size, 1); assert.match(tables[0], /\+2[0-9]/); console.log('ok same cup table:', crowned[0], tables[0]);
+  // A phone that reloads now still gets the whole ceremony. The others follow the host into the next match.
+  await bob.reload(); await bob.click('#join-go'); await until('Bob gets the replay too', () => film(bob)); await host.click('#b-again');
+  await Promise.all(all.map((p) => until(p.nick + ' is in the next match', async () => { const s = await st(p); return s.n === 0 && s.stage === 'move' && s.phase === 'aim'; }))); for (const p of all) assert.deepEqual(await p.evaluate(() => [!!window.__game.game.film, window.__game.game.view.leaders.size, document.getElementById('results').hidden]), [false, 0, true], p.nick);
+  console.log('ok late reload, then a new cup for all');
 
   } else if (part === 'ghost') {
   // Bob is out. He haunts Ann from his own phone, and nobody has to wait for him.

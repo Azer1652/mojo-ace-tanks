@@ -7,6 +7,7 @@ import { PROTOCOL } from './config.js';
 import { BOT_LEVELS } from './bot.js';
 import { COLORS, HATS, css } from './models.js';
 import { MAPS, standings, winner } from './sim.js';
+import { CUPS, rank, leaders, champions, progress, isFinal } from './cup.js';
 import { sound, sfx, unlock, setMusic } from './audio.js';
 import { qrcode } from '../vendor/qrcode.min.js';
 
@@ -28,17 +29,22 @@ const view = new View($('view'), $('tags'));
 let ses = null; // { role, host, net, room, local }
 const toHost = (id, m) => { if (!ses) return; if (ses.host) ses.host.fromPlayer(id, m); else if (ses.net) ses.net.send(m); };
 const game = new Game(view, toHost, {
-  over: (S) => { if (!game.demo) setTimeout(() => results(S), 1400); },
+  over: (S) => { if (!game.demo) setTimeout(() => { if (ses && !game.demo && game.S === S) ceremony(S); }, 1400); },
   skip: () => { if (ses && ses.host && !ses.net) ses.host.skip(); },
   sync: () => { if (ses && ses.net && !ses.host) ses.net.send({ t: 'sync' }); else if (ses && ses.host && ses.host.S) ses.host.catchUp({ send: (m) => game.handle(m) }); },
 });
+
+// ---------- the Family Cup is kept on the host's device, for as long as it takes ----------
+const loadCup = () => { try { const c = JSON.parse(localStorage.getItem('mat-cup')); return c && !c.done && c.played && Date.now() - c.at < 21 * 864e5 ? c : null; } catch { return null; } };
+const keepCup = (c) => { try { if (c && c.played && !c.done) localStorage.setItem('mat-cup', JSON.stringify(c)); else localStorage.removeItem('mat-cup'); } catch { /* lasts until the page closes */ } };
+const cupNow = () => { const c = ses && ses.last && ses.last.cup; return c && !c.paused ? c : null; };
 
 // ---------- attract mode: elves battle behind the menus ----------
 let demo = null;
 function startDemo() {
   stopDemo(); game.demo = true; sound.quiet = true; game.seats = view.mine = new Set(); view.hideTags = true;
   const run = () => {
-    demo = new Host({ deliver: (m) => { if (m.t !== 'lobby') game.handle(m); }, settings: { ...DEFAULTS, rounds: 40, secs: 0, map: 'random', crackers: false } });
+    demo = new Host({ demo: true, deliver: (m) => { if (m.t !== 'lobby') game.handle(m); }, settings: { ...DEFAULTS, rounds: 40, secs: 0, map: 'random', crackers: false } });
     for (let k = 0; k < 6; k++) demo.addBot('normal');
     demo.start();
   };
@@ -87,7 +93,7 @@ function hostGame(saved) {
     msg: (m, l) => ses && ses.host.onMsg(m, l), leave: (l) => ses && ses.host.onLeave(l),
     fail: (t) => { home(); notice(t + ' You can still play on one phone or against elves.'); },
   });
-  const host = new Host({ net, room, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved });
+  const host = new Host({ net, room, deliver: onMsg, settings: load('mat-set', DEFAULTS), saved, cup: loadCup(), keepCup });
   ses = { role: 'host', host, net, room };
   if (!saved) host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   const mine = host.roster.some((r) => r.id === myId);
@@ -117,6 +123,8 @@ function onMsg(m) {
   if (m.t === 'start' || m.t === 'snap') {
     stopDemo(); game.demo = false; sound.quiet = false; view.hideTags = false; game.touched = false;
     game.helper = new Set(ses.local ? ses.local.filter((p) => p.assist).map((p) => p.id) : me.assist ? [myId] : []);
+    const cup = cupNow(); view.leaders = new Set(cup && !cup.done ? leaders(cup) : []); // the crown changes heads between matches
+    game.note = !cup || cup.done ? '' : isFinal(cup) ? 'Family Cup final: double points!' : `Family Cup, match ${cup.played + 1} of ${cup.of}.`;
     screen(null); $('b-emote').hidden = !!ses.local || !game.seats.size; awake();
   }
   game.handle(m);
@@ -125,7 +133,7 @@ function toLobby() { if (!demo) startDemo(); screen('lobby'); }
 
 // ---------- lobby ----------
 const seg = (label, opts, cur, pick, off) => { const w = el('div', 'opt'); w.append(el('label', '', label)); const s = el('div', 'seg'); for (const [v, t] of opts) { const b = el('button', v === cur ? 'on' : '', t); b.type = 'button'; b.disabled = off; b.onclick = () => { sfx.tap(); pick(v); }; s.append(b); } w.append(s); return w; };
-function settingsUI(box, set, change, off, local) {
+function settingsUI(box, set, change, off, local, cup) {
   const list = [
     seg('Goal', [['party', 'Most points'], ['last', 'Last one standing'], ['royale', 'Battle royale']], set.mode, (v) => change({ mode: v }), off),
   ];
@@ -133,9 +141,27 @@ function settingsUI(box, set, change, off, local) {
   if (set.mode === 'party') list.push(seg('Rounds', [[5, '5'], [8, '8'], [12, '12']], set.rounds, (v) => change({ rounds: v }), off));
   if (!local) list.push(seg('Time to aim (half that to drive)', [[20, '20s'], [30, '30s'], [45, '45s'], [0, 'No limit']], set.secs, (v) => change({ secs: v }), off));
   list.push(seg('Teams', [[false, 'Everyone for themselves'], [true, 'Santas v Elves']], set.teams, (v) => change({ teams: v }), off));
+  if (!ses.solo) list.push(seg('Family Cup (points add up over several matches)', [[0, 'Off'], ...CUPS.filter((n) => !cup || cup.done || n > cup.played).map((n) => [n, n + ' matches'])], set.cup, (v) => change({ cup: v }), off));
   list.push(seg('Christmas crackers (a joke and a surprise rule)', [[true, 'Every few rounds'], [false, 'Off']], set.crackers, (v) => change({ crackers: v }), off));
   list.push(seg('Globe', [['random', 'Surprise'], ...Object.entries(MAPS)], set.map, (v) => change({ map: v }), off));
   box.replaceChildren(...list);
+}
+/** The standings so far, as a list. */
+function cupTable(cup) {
+  const ol = el('ol', 'cup');
+  ol.append(...rank(cup).map((e) => {
+    const d = el('li', e.rank === 1 ? 'first' : ''); d.style.setProperty('--c', css(COLORS[e.color % 8].hex));
+    d.append(el('i', '', e.rank === 1 ? '👑' : e.rank), el('span', 'dot', HAT_ICONS[e.hat % 8]), el('b', '', e.name));
+    if (e.gain) d.append(el('small', '', (e.shot ? '🎬 ' : '') + '+' + e.gain));
+    d.append(el('strong', '', e.pts)); return d;
+  }));
+  return ol;
+}
+function cupCard(cup, host) {
+  const box = $('cup-card'); box.hidden = !cup || !cup.played; if (box.hidden) return;
+  const parts = [el('h3', '', cup.done ? `🏆 ${champions(cup)} won the Family Cup` : cup.paused ? '🏆 Family Cup (paused)' : '🏆 Family Cup'), el('p', '', cup.paused ? `${progress(cup)}. Matches do not count until you switch it back on.` : isFinal(cup) ? 'Next is the final. It counts double!' : progress(cup)), cupTable(cup)];
+  if (host && !cup.done) { const b = el('button', 'text', 'Start the cup over'); b.onclick = () => { if (b.dataset.sure) host.dropCup(); else { b.dataset.sure = 1; b.textContent = 'Tap again to wipe all points'; } }; parts.push(b); }
+  box.replaceChildren(...parts);
 }
 function rosterRow(r, set, host) {
   const d = el('li', r.on ? '' : 'away'); d.style.setProperty('--c', css(COLORS[r.color % 8].hex));
@@ -162,7 +188,7 @@ function lobby(m) {
   $('boost-tip').hidden = !host;
   $('add-local').hidden = !ses.local || !!ses.solo; $('b-bot').hidden = !host || m.roster.length >= 8; $('tv-row').hidden = !(host && net);
   if (host) $('tv').checked = !m.roster.some((r) => r.id === myId);
-  settingsUI($('settings'), m.set, (c) => { host.change(c); const { mode, turns, rounds, secs, map, teams, crackers } = host.set; if (net) try { localStorage.setItem('mat-set', JSON.stringify({ mode, turns, rounds, secs, map, teams, crackers })); } catch { /* fine */ } }, !host, !!ses.local);
+  settingsUI($('settings'), m.set, (c) => { host.change(c); const { mode, turns, rounds, secs, map, teams, crackers } = host.set; if (net) try { localStorage.setItem('mat-set', JSON.stringify({ mode, turns, rounds, secs, map, teams, crackers })); } catch { /* fine */ } }, !host, !!ses.local, m.cup); cupCard(m.cup, host);
   $('b-start').hidden = !host; $('b-start').disabled = m.roster.length < 2; $('b-start').textContent = m.roster.length < 2 ? 'Need two tanks' : 'Start';
   $('wait-host').hidden = !!host;
 }
@@ -170,7 +196,7 @@ function lobby(m) {
 // ---------- one phone ----------
 function passGame() {
   if (!needName()) return;
-  const host = new Host({ deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 } });
+  const host = new Host({ deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 }, cup: loadCup(), keepCup });
   ses = { role: 'local', host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   game.seats = new Set([myId]); $('local-name').value = ''; host.lobby();
@@ -191,11 +217,16 @@ function practice() {
 }
 
 // ---------- results ----------
+/** Between the last shot and the results: the shot of the match, then perhaps the podium. */
+function ceremony(S) {
+  game.replay(() => { const cup = cupNow(); if (cup && cup.done && cup.table.length) game.podium(cup, () => results(S)); else results(S); });
+}
 function results(S) {
   if (!ses) return;
+  const cup = cupNow(), gains = new Map(cup ? cup.table.map((e) => [e.id, e.gain]) : []);
   const w = winner(S), table = standings(S);
   $('res-title').textContent = w.draw ? 'It\'s a draw!' : S.cfg.teams ? (w.team ? 'The Elves win!' : 'The Santas win!') : `${S.players[w.i].name} wins!`;
-  $('res-list').replaceChildren(...table.map(({ p }) => { const d = el('li'); d.style.setProperty('--c', css(COLORS[p.color % 8].hex)); d.append(el('span', 'dot', HAT_ICONS[p.hat % 8]), el('b', '', p.name), el('small', '', p.kos === 1 ? '1 knockout' : `${p.kos} knockouts`), el('strong', '', String(p.score))); return d; }));
+  $('res-list').replaceChildren(...table.map(({ p }) => { const d = el('li'); d.style.setProperty('--c', css(COLORS[p.color % 8].hex)); d.append(el('span', 'dot', HAT_ICONS[p.hat % 8]), el('b', '', p.name), el('small', '', !p.kos ? '' : p.kos === 1 ? '1 knockout' : `${p.kos} knockouts`), ...(gains.get(p.id) ? [el('em', '', '+' + gains.get(p.id))] : []), el('strong', '', String(p.score))); return d; }));
   const top = (k, min) => { const s = S.players.slice().sort((a, b) => b.st[k] - a.st[k])[0]; return s.st[k] >= min ? s : null; };
   const aw = [];
   let p;
@@ -206,6 +237,11 @@ function results(S) {
   if ((p = top('haunts', 2))) aw.push(['Busiest ghost', p, `${p.st.haunts} hauntings`]);
   if ((p = top('self', 5))) aw.push(['Own worst enemy', p, `${p.st.self} self-damage`]);
   $('awards').replaceChildren(...aw.map(([t, q, d]) => { const e = el('div', 'award'); e.append(el('small', '', t), el('b', '', q.name), el('span', '', d)); return e; }));
+  $('res-cup').hidden = !cup;
+  if (cup) $('res-cup').replaceChildren(el('h3', '', cup.done ? `🏆 ${champions(cup)} ${leaders(cup).length > 1 ? 'share' : 'wins'} the Family Cup!` : '🏆 Family Cup'), el('p', '', progress(cup) + (cup.double ? '. The final counted double.' : isFinal(cup) ? '. Next is the final, for double points!' : '')), cupTable(cup));
+  $('results').classList.toggle('with-cup', !!cup);
+  $('b-again').textContent = !cup ? 'Play again' : cup.done ? 'Start a new cup' : isFinal(cup) ? 'Play the final' : 'Next match';
+  $('b-watch').hidden = !game.shot; $('b-watch').onclick = () => { screen(null); game.replay(() => results(S)); };
   $('b-again').hidden = $('b-lobby').hidden = !ses.host; $('res-wait').hidden = !!ses.host; screen('results');
 }
 

@@ -2,6 +2,7 @@
 import * as sim from './sim.js';
 import { HAUNTS, SCENE, scenes } from './ghosts.js';
 import { Talk, line } from './talk.js';
+import { Replay, Podium } from './cinema.js';
 import { TWISTS, JOKES, CRACKER } from './twists.js';
 import { WEAPONS } from './weapons.js';
 import { COLORS, css } from './models.js';
@@ -20,7 +21,7 @@ const EYE = { off: 20, tilt: 30 }; // default camera: raised and a little to one
 export class Game {
   /** send(id, msg) reaches the host. on: { over(S), sync() } */
   constructor(view, send, on) {
-    Object.assign(this, { view, send, on, S: null, phase: 'none', seats: new Set(), helper: new Set(), live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 }, chatty: true, ear: new Talk(), scenes: [], spook: new Map(), ghostsAsked: new Set(), haunter: null, picking: null });
+    Object.assign(this, { view, send, on, S: null, phase: 'none', seats: new Set(), helper: new Set(), live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 }, chatty: true, ear: new Talk(), scenes: [], spook: new Map(), ghostsAsked: new Set(), haunter: null, picking: null, film: null, shot: null, note: '' });
     this.guide = new Guide(() => { sfx.lock(); buzz(25); }, () => this.measure());
     this.bindControls();
   }
@@ -52,17 +53,20 @@ export class Game {
         break;
       case 'locked': if (this.S && m.n === this.S.n) { const more = m.ids.length > this.locked.size; this.locked = new Set(m.ids); if (more && !this.demo) sfx.tap(); this.chips(); this.status(); } break;
       case 'live': if (this.S && m.n === this.S.n && m.stage === this.S.stage && m.a && !this.seats.has(m.id)) this.live[m.id] = { ...this.live[m.id], ...m.a }; break;
+      case 'shot': this.shot = m.shot; break;
       case 'emote': if (this.S) this.view.say(this.S.players.findIndex((p) => p.id === m.id), EMOTES[m.k] || ''); break;
     }
   }
   begin(S, fresh) {
+    if (this.film) this.film.stop(true);
+    this.shot = null;
     this.closeCracker();
     this.S = S; this.phase = 'wait'; this.live = {}; this.locked.clear(); this.pending = null; this.cur = null; this.passed = -1; this.hold = null; this.me = -1; this.grabs = []; this.asked = new Set();
     if (fresh) this.mem = {};
     this.ear = new Talk(); this.scenes = []; this.spook.clear(); this.ghostsAsked.clear(); this.haunter = this.picking = null; this.view.hush();
     this.view.load(S, this.seats); this.view.orbit.zoom = 1;
     this.wide = false; this.show(null); this.chips(); this.wind(); this.status();
-    if (fresh && !this.demo) this.banner(sim.MAPS[S.cfg.map], { party: `${S.cfg.rounds} rounds. Most points wins.`, last: 'Last tank standing wins.', royale: 'The ground breaks off every round. Last tank standing wins.' }[S.cfg.mode]);
+    if (fresh && !this.demo) this.banner(sim.MAPS[S.cfg.map], (this.note ? this.note + '\n' : '') + { party: `${S.cfg.rounds} rounds. Most points wins.`, last: 'Last tank standing wins.', royale: 'The ground breaks off every round. Last tank standing wins.' }[S.cfg.mode]);
     if (S.over) this.finish();
   }
 
@@ -141,7 +145,7 @@ export class Game {
   }
   /** The ghost's own controls: pick some mischief, then a victim. Never holds up the game. */
   ghosts() {
-    const S = this.S, box = $('ghost'), dead = this.demo || S.over ? [] : S.players.filter((p) => this.seats.has(p.id) && sim.isGhost(S, p)), living = S.players.some((p) => this.seats.has(p.id) && p.alive);
+    const S = this.S, box = $('ghost'), dead = this.demo || this.film || S.over ? [] : S.players.filter((p) => this.seats.has(p.id) && sim.isGhost(S, p)), living = S.players.some((p) => this.seats.has(p.id) && p.alive);
     for (const [id, h] of this.spook) if (h.to && !S.players.some((p) => p.id === h.to && p.alive)) this.spook.delete(id);
     const g = dead.find((p) => p.id === this.haunter) || (living ? null : dead.find((p) => !this.spook.has(p.id)) || dead[0]);
     box.hidden = !g || this.phase === 'aim'; document.body.classList.toggle('haunting', !box.hidden);
@@ -372,6 +376,9 @@ export class Game {
   }
   /** Returns whether it was cut short, even if it had yet to appear. */
   closeCracker() { const was = (this.ck || []).length > 0; for (const t of this.ck || []) clearTimeout(t); this.ck = []; $('cracker').hidden = true; return was; }
+  /** Shows the shot of the match, then calls done. Straight away if there is none. */
+  replay(done) { if (this.film) this.film.stop(); if (!Replay.make(this, this.shot, done)) done(); }
+  podium(cup, done) { if (this.film) this.film.stop(); new Podium(this, cup, done); }
   finish() {
     if (!this.demo && !this.S.cfg.teams) { const w = sim.winner(this.S); if (!w.draw && this.S.players[w.i].alive) this.speak(w.i, line('win', this.S.n)); }
     this.phase = 'over'; this.show(null); this.status(); if (!this.demo) { sfx.win(); } this.on.over(this.S); }
@@ -379,6 +386,7 @@ export class Game {
   // ---------- every frame ----------
   frame(dt) {
     if (!this.S) return this.view.update(dt);
+    if (this.film) return this.film.frame(dt);
     if (this.phase === 'resolve') {
       this.acc += dt * 60 * (this.pending ? 4 : 1);
       let guard = 60;
@@ -431,7 +439,7 @@ export class Game {
     box.replaceChildren(...S.players.map((p, i) => {
       const c = el('div', 'chip'); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', (p.hp / p.max) * 100 + '%'); c.style.setProperty('--sh', (p.shield / sim.MAX_SHIELD) * 100 + '%');
       if (this.seats.has(p.id)) c.classList.add('me'); if (!p.alive) c.classList.add('dead');
-      if (i === firing) c.classList.add('turn'); if (this.locked.has(p.id)) c.classList.add('locked');
+      if (!this.demo && this.view.leaders.has(p.id)) c.classList.add('king'); if (i === firing) c.classList.add('turn'); if (this.locked.has(p.id)) c.classList.add('locked');
       if (S.cfg.teams) c.classList.add(p.team ? 'elves' : 'santas');
       c.append(el('b', '', p.name), el('span', '', last ? (p.alive ? '♥' + p.hp : 'out') : String(p.score)));
       if (last && p.alive && p.shield) c.append(el('span', 'sh', '+' + p.shield));
@@ -495,12 +503,12 @@ export class Game {
     $('w-name').textContent = W.name; $('w-desc').textContent = W.desc; $('fire-t').textContent = W.kind === 'heal' ? 'DRINK' : W.kind === 'shield' ? 'WEAR' : 'FIRE';
   }
   toast(text, color) {
-    if (this.demo) return;
+    if (this.demo || this.film) return;
     const t = el('div', 'toast', text); t.style.setProperty('--c', css(COLORS[color % 8].hex)); $('toasts').append(t);
     while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
     setTimeout(() => t.remove(), 3200);
   }
-  banner(a, b) { const e = $('banner'); e.replaceChildren(el('b', '', a), el('span', '', b)); e.hidden = false; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); clearTimeout(this.bt); this.bt = setTimeout(() => { e.hidden = true; }, 2600); }
+  banner(a, b) { if (this.film) return; const e = $('banner'); e.replaceChildren(el('b', '', a), el('span', '', b)); e.hidden = false; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); clearTimeout(this.bt); this.bt = setTimeout(() => { e.hidden = true; }, 2600); }
 
   // ---------- input ----------
   bindControls() {
@@ -578,7 +586,7 @@ export class Game {
 
     const typing = (e) => /INPUT|SELECT/.test(e.target.tagName);
     window.addEventListener('resize', () => { this.measure(); this.guide.place(); this.dirty = true; });
-    window.addEventListener('keydown', (e) => { if (typing(e) || this.demo) return; this.keys.add(e.code); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); this.fire(); } if (e.code === 'KeyV' && !e.repeat) $('b-view').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); });
+    window.addEventListener('keydown', (e) => { if (typing(e) || this.demo) return; if (this.film) { if (/^(Space|Enter|Escape)$/.test(e.code) && !$('film').hidden && !e.repeat) { e.preventDefault(); this.film.skip(); } return; } this.keys.add(e.code); if (e.code === 'Space' && !e.repeat) { e.preventDefault(); this.fire(); } if (e.code === 'KeyV' && !e.repeat) $('b-view').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => this.keys.clear());
   }
   zoomBy(f) { if (this.phase === 'aim' && !this.wide) { this.view.zoom = clamp(this.view.zoom * f, 0.6, 3.2); this.eyeButton(); } else this.view.orbit.zoom = clamp(this.view.orbit.zoom * f, 0.35, 1.5); }

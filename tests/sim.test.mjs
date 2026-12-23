@@ -5,6 +5,9 @@ import * as sim from '../js/sim.js';
 import { TWISTS, JOKES } from '../js/twists.js';
 import { SNOWBALL, scenes } from '../js/ghosts.js';
 import { Talk, LINES, line } from '../js/talk.js';
+import { Judge, plan, speed, caption } from '../js/replay.js';
+import { newCup, award, rank, leaders, champions, isFinal, PLACE, SHOT_POINTS } from '../js/cup.js';
+import { Host } from '../js/host.js';
 import { WEAPONS } from '../js/weapons.js';
 import { botCommand, botMove, botHaunt } from '../js/bot.js';
 
@@ -438,4 +441,57 @@ test('talking tanks: every phone says the same, about one remark a shot, and las
   }
   assert.ok(lines / shots > 0.45 && lines / shots < 1.25, `${lines} lines for ${shots} shots`);
   for (const k of ['hit', 'big', 'near', 'far', 'ko']) assert.ok(kinds.has(k), 'never heard ' + k);
+});
+
+test('shot of the match: the best shot is found, and plays back exactly the same', () => {
+  let seen = 0, longest = 0; const kinds = new Set();
+  for (let seed = 1; seed <= 26; seed++) {
+    const S = match({ seed, map: Object.keys(sim.MAPS)[seed % 4], mode: ['party', 'royale', 'last'][seed % 3], teams: seed % 5 === 0, turns: seed % 7 === 0, rounds: 4, crackers: true, roster: roster(6) }), J = new Judge();
+    for (let r = 0; r < 6 && !S.over; r++) {
+      sim.applyMoves(S, sim.activeIds(S).map((id) => botMove(S, id))); S.events.length = 0;
+      const cmds = sim.activeIds(S).map((id) => botCommand(S, id, 'hard')); J.start(S, cmds); sim.runRound(S, cmds, [], () => J.hear(S)); J.close();
+    }
+    const b = J.best && JSON.parse(JSON.stringify(J.best)); if (!b) continue; // as it arrives on a phone
+    seen++; const p = plan(b); assert.ok(p, 'can be replayed'); assert.ok(p.fired < p.key && p.key <= p.end);
+    let dmg = 0, kos = 0, t = 0, secs = 0; const w = [];
+    while (t < p.end) { secs += 1 / 60 / speed(p, t); sim.stepRound(p.S); t++; for (const e of p.S.events) { if (e.e === 'fire') w.push([e.i, e.w]); if (e.o === b.i && b.hits.includes(e.i)) { if (e.e === 'dmg') dmg += e.amt + e.soak; if (e.e === 'ko') kos++; } } p.S.events.length = 0; }
+    assert.deepEqual(w, [[b.i, b.w]], 'exactly one shot'); assert.ok(dmg > 0 && dmg <= b.dmg); if (p.end < p.key + 170) { assert.equal(dmg, b.dmg); assert.equal(kos, b.kos); }
+    longest = Math.max(longest, secs); const c = caption(b); assert.ok(c.quip && c.stats[0] === b.dmg + ' damage'); kinds.add(c.quip);
+  }
+  assert.ok(seen >= 24, 'found ' + seen); assert.ok(longest < 15, 'longest replay ' + longest); assert.ok(kinds.size > 5);
+});
+
+test('shot of the match: skill beats firepower, people beat elves, friendly fire never counts', () => {
+  const J = new Judge(), S = match({ teams: true }); S.players[0].bot = null; S.queue = [];
+  const play = (i, w, evs, last) => { J.src = {}; S.events = [{ e: 'fire', i, w, last, x: S.players[i].x, z: S.players[i].z }, ...evs]; J.hear(S); J.close(); return J.best && J.best.w; };
+  assert.equal(play(0, 'snowball', [{ e: 'dmg', i: 2, o: 0, amt: 90, soak: 0 }, { e: 'dmg', i: 0, o: 0, amt: 90, soak: 0 }]), null, 'own team and yourself');
+  assert.equal(play(1, 'coal', [{ e: 'dmg', i: 0, o: 1, amt: 40, soak: 0 }]), 'coal'); assert.equal(play(0, 'snowball', [{ e: 'dmg', i: 1, o: 0, amt: 32, soak: 0 }]), 'snowball');
+  assert.equal(play(0, 'fruitcake', [{ e: 'dmg', i: 1, o: 0, amt: 50, soak: 0 }]), 'snowball'); assert.equal(play(0, 'coal', [{ e: 'dmg', i: 1, o: 0, amt: 10, soak: 5 }, { e: 'ko', i: 1, o: 0 }]), 'coal'); assert.equal(J.best.kos, 1);
+});
+
+test('family cup: places, ties, elves, the shot bonus and a double final', () => {
+  const people = [['a', 'Gran'], ['b', 'Tom'], ['c', 'Ann']], team = people.map(([id, name], k) => ({ id, name, color: k, hat: k, team: k % 2 })), elf = { id: 'bot-1', name: 'Tinsel', color: 7, hat: 0, bot: 'hard', team: 1 };
+  const played = (scores, o = {}) => { const S = match({ roster: [...team, elf], ...o }); S.players.forEach((p, i) => { p.score = scores[i]; }); S.over = true; return S; }, cup = newCup(3);
+  award(cup, played([50, 80, 80, 999]), { id: 'a' }); const pts = () => Object.fromEntries(rank(cup).map((e) => [e.name, e.pts]));
+  assert.deepEqual(pts(), { Tom: PLACE[0], Ann: PLACE[0], Gran: PLACE[2] + SHOT_POINTS }, 'a tie shares first place; the elf is not in it'); assert.deepEqual(leaders(cup).sort(), ['b', 'c']); assert.equal(isFinal(cup), false);
+  award(cup, played([90, 80, 10, 0]), { id: 'bot-1' }); assert.deepEqual(pts(), { Tom: 17, Gran: 17, Ann: 15 }); assert.ok(isFinal(cup)); assert.equal(cup.done, false);
+  award(cup, played([90, 10, 20, 0]), { id: 'c' }); assert.deepEqual(pts(), { Gran: 37, Ann: 33, Tom: 27 }, 'the final counts double'); assert.ok(cup.done && cup.double); assert.equal(champions(cup), 'Gran');
+  const t = newCup(3); award(t, played([10, 5, 10, 0], { teams: true }), null); assert.deepEqual(rank(t).map((e) => [e.name, e.pts, e.rank]), [['Gran', 8, 1], ['Ann', 8, 1], ['Tom', 3, 3]]); assert.equal(champions(t), 'Gran and Ann');
+});
+
+test('family cup: someone on a shared phone, or away for a match, keeps their points', () => {
+  const cup = newCup(5), go = (list) => { const S = match({ roster: list.map(([id, name], k) => ({ id, name, color: k, hat: 0, team: 0 })) }); S.players.forEach((p, i) => { p.score = 100 - i; }); award(cup, S, null); };
+  go([['x1', 'Gran'], ['seat-1', 'Tom']]); go([['x1', 'Gran'], ['seat-9', ' tom'], ['y', 'Tom']]); go([['y', 'Tom']]);
+  assert.deepEqual(rank(cup).map((e) => [e.id, e.pts]), [['x1', 20], ['y', 15], ['seat-9', 14]], 'two Toms at once stay apart'); assert.equal(cup.table.length, 3); assert.equal(cup.table.find((e) => e.id === 'x1').gain, 0);
+});
+
+test('family cup: the host adds up matches, can pause, and carries on another day', () => {
+  let kept = null; const out = [], keepCup = (c) => { kept = c && JSON.parse(JSON.stringify(c)); };
+  const play = (h) => { h.start(); for (let g = 0; !h.S.over && g < 90; g++) { h.phase = 'move'; h.trips = []; h.done.clear(); const real = h.beginStage; h.beginStage = () => {}; h.park(sim.activeIds(h.S), (id) => h.roster.find((r) => r.id === id)); h.beginStage = real; h.done.clear(); for (const id of sim.activeIds(h.S)) h.done.set(id, botCommand(h.S, id, 'hard')); h.fire(sim.activeIds(h.S), (id) => h.roster.find((r) => r.id === id)); } };
+  const open = (cup) => { const h = new Host({ deliver: (m) => out.push(m), settings: { rounds: 2 }, cup, keepCup }); clearInterval(h.timer); h.add({ id: 'a', name: 'Gran', color: 1, hat: 0 }); h.add({ id: 'b', name: 'Tom', color: 2, hat: 0 }); h.addBot('hard'); return h; };
+  let h = open(null); play(h); assert.equal(h.cup, null, 'off by default'); assert.equal(out.filter((m) => m.t === 'shot').length, 1); assert.equal(out.at(-1).cup, null);
+  h.change({ cup: 3 }); play(h); assert.equal(kept.played, 1); assert.equal(kept.table.length, 2, 'no elves');
+  h.change({ cup: 0 }); assert.equal(h.lobbyMsg().cup.paused, true); const was = JSON.stringify(h.cup.table); play(h); assert.equal(JSON.stringify(h.cup.table), was, 'a paused cup does not count'); h.change({ cup: 3 });
+  h = open(JSON.parse(JSON.stringify(kept))); assert.equal(h.set.cup, 3); play(h); play(h); assert.ok(kept.done); assert.equal(kept.played, 3); const last = out.at(-1); assert.equal(last.t, 'lobby'); assert.ok(last.cup.done && last.playing);
+  h.start(); assert.equal(h.cup.played, 0, 'then a new cup begins'); assert.equal(h.cup.table.length, 0); h.dropCup(); assert.equal(kept, null);
 });

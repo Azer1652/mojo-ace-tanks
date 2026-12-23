@@ -30,6 +30,10 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 
 **Ghosts:** in *Battle royale* and *Last one standing*, knocked-out players stay in the game as ghosts. Once a round they can throw a snowball (5 damage, never a knockout), drop a gift next to someone or stir up the wind. It happens after everyone has parked and before anyone aims, and nobody ever has to wait for a ghost.
 
+**Shot of the match:** every match ends with a slow-motion replay of the best shot. Damage, knockouts, distance and bounces off the glass all count, and a plain snowball scores better than an overkill weapon that does the same damage.
+
+**Family Cup:** switch it on in the lobby to add up points over 3, 5 or 7 matches. First place earns 10 points, then 7, 5, 4, 3, 2 and 1 (in teams: 8 for winning, 5 for a draw, 3 for losing). The shot of the match earns 2 extra and the last match counts double. The leader wears a crown, and the cup ends with a podium. Elves play along but do not score. The host's device keeps the points for three weeks, so a cup can be spread over several days, as long as the same device and browser hosts.
+
 **Talking tanks** comment on hits, misses and their own demise. Turn them off in the in-game menu, or write your own lines in `js/talk.js`.
 
 **Playing with children or beginners?** Tap 💪 next to their name in the lobby to give them 30, 60 or 100% more health and damage.
@@ -52,6 +56,9 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/weapons.js` | Weapon stats. Tweak or add weapons here. |
 | `js/twists.js` | The jokes and surprise rules inside the Christmas crackers. |
 | `js/ghosts.js` | What ghosts can do, and how long the show takes. |
+| `js/replay.js` | Finds the shot of the match and works out how to replay it. |
+| `js/cup.js` | The Family Cup's points and table. |
+| `js/cinema.js` | The replay and the podium, as you see them. |
 | `js/talk.js` | What the tanks say, and when. |
 | `js/host.js` | The referee: roster, clock, turn flow, reconnects. |
 | `js/net.js` | WebRTC connections, introduced by the free PeerJS server. |
@@ -61,6 +68,6 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/guide.js` | The first-round guide with the ghost hand. |
 | `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
 
-Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls `tests/guide.e2e.cjs` the first-round guide, `tests/cracker.e2e.cjs` the crackers and boosts and `tests/ghost.e2e.cjs` the ghosts and talking tanks; their headers say what they need.
+Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls `tests/guide.e2e.cjs` the first-round guide, `tests/cracker.e2e.cjs` the crackers and boosts and `tests/ghost.e2e.cjs` the ghosts and talking tanks, `tests/film.e2e.cjs` the replay and the Family Cup; their headers say what they need.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).

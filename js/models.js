@@ -112,6 +112,32 @@ export const shotModels = {
 };
 shotModels.doves = shotModels.geese;
 
+const gold = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.35, emissive: 0x7a4e00, emissiveIntensity: 0.7 });
+/** Floats above whoever leads the Family Cup. */
+export function makeCrown() {
+  const parts = [[cyl(0.95, 0.82, 0.5, 18), 0xffc42e, [0, 0.25, 0]], [tor(0.84, 0.1), 0xffe27a, [0, 0.03, 0], [H, 0, 0]]];
+  for (let k = 0; k < 6; k++) { const s = Math.sin(k * 1.047), c = Math.cos(k * 1.047); parts.push([cone(0.27, 0.75, 5), 0xffc42e, [s * 0.8, 0.8, c * 0.8]], [ball(0.13, 7, 5), 0xffffff, [s * 0.8, 1.2, c * 0.8]], [ball(0.12, 7, 5), k % 2 ? 0xe0342f : 0x2f8ff0, [s * 0.93, 0.27, c * 0.93]]); }
+  return new T.Mesh(bake(parts), gold);
+}
+function sign(w, h, draw) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g);
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.45 }); // readable by moonlight
+}
+/** steps: [{ x, h, rank }]. Faces +z, with a banner between two candy canes behind it. */
+export function makePodium(steps, w, year) {
+  const g = new T.Group(), tint = { 1: 0xf2b233, 2: 0xc9d3e0, 3: 0xc97b45 }, parts = [];
+  for (const { x, h, rank } of steps) {
+    parts.push([box(w - 0.15, h, 6), 0xd8322b, [x, h / 2, 0]], [box(w + 0.1, 0.45, 6.3), tint[rank] || tint[3], [x, h - 0.2, 0]]);
+    const n = new T.Mesh(new T.PlaneGeometry(2.6, Math.min(2.6, h - 0.55)), sign(128, Math.round(128 * Math.min(1, (h - 0.55) / 2.6)), (c) => { c.fillStyle = '#d8322b'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff4e0'; c.font = '112px Lilita, sans-serif'; c.fillText(rank, 64, c.canvas.height / 2 + 6); }));
+    n.position.set(x, (h - 0.45) / 2, 3.02); g.add(n);
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 11; k++) parts.push([cyl(0.42, 0.42, 1.55, 10), k % 2 ? 0xffffff : 0xd8322b, [s * 11.6, k * 1.55 + 0.6, -5]]);
+  const m = new T.Mesh(bake(parts), shared); m.castShadow = m.receiveShadow = true; g.add(m);
+  const b = new T.Mesh(new T.PlaneGeometry(23, 4), sign(1024, 178, (c) => { c.fillStyle = '#1f8a56'; c.fillRect(0, 0, 1024, 178); c.strokeStyle = '#f2b233'; c.lineWidth = 12; c.strokeRect(10, 10, 1004, 158); c.fillStyle = '#fff4e0'; c.font = '116px Lilita, sans-serif'; c.fillText(`FAMILY CUP ${year}`, 512, 96); }));
+  b.position.set(0, 15.2, -4.8); g.add(b);
+  return g;
+}
+
 export function makeCrate() {
   const g = bake([[box(1.8, 1.5, 1.8), 0xe0342f, [0, 0.75, 0]], [box(1.95, 0.4, 1.95), 0xc42a26, [0, 1.55, 0]], [box(0.36, 1.98, 2), 0xffd23f, [0, 0.8, 0]], [box(2, 1.98, 0.36), 0xffd23f, [0, 0.8, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [0.3, 2, 0], [0, 0, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [-0.3, 2, 0], [0, 0, 0]]]);
   const m = new T.Mesh(g, shared);

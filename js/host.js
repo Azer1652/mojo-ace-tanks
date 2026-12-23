@@ -6,28 +6,33 @@ import { botCommand, botMove, botHaunt } from './bot.js';
 import { hauntSecs } from './ghosts.js';
 import { PROTOCOL } from './config.js';
 import { CRACKER } from './twists.js';
+import { Judge } from './replay.js';
+import { newCup, award } from './cup.js';
 
 const BOT_NAMES = ['Tinsel', 'Nutmeg', 'Jingle', 'Pudding', 'Rudolf', 'Frosty', 'Sprout', 'Marzipan'];
 const GRACE = 2500;
-export const DEFAULTS = { mode: 'party', turns: false, rounds: 8, secs: 30, map: 'random', teams: false, crackers: true };
+export const DEFAULTS = { mode: 'party', turns: false, rounds: 8, secs: 30, map: 'random', teams: false, crackers: true, cup: 0 };
 
 export class Host {
-  /** deliver(msg) hands a message to this device's own screen; net may be null. */
-  constructor({ net, room, deliver, settings, saved }) {
+  /** deliver(msg) hands a message to this device's own screen; net may be null.
+      cup: one to carry on with. keepCup(cup) stores it. demo: nobody is watching closely. */
+  constructor({ net, room, deliver, settings, saved, cup, keepCup, demo }) {
     this.net = net; this.room = room || ''; this.deliver = deliver;
     this.set = { ...DEFAULTS, ...settings };
     this.roster = []; this.links = new Map(); // link -> player id
     this.phase = 'lobby'; this.S = null; this.done = new Map(); this.live = new Map(); this.joins = []; this.haunts = new Map(); // ghost id -> mischief waiting for its moment
+    this.cup = cup || null; this.keepCup = keepCup || (() => {}); this.judge = demo ? null : new Judge();
+    if (cup && !saved) this.set.cup = cup.paused ? 0 : cup.of;
     if (saved) {
       this.set = saved.set; this.roster = saved.roster.map((r) => ({ ...r, on: !!(r.bot || r.local) }));
-      if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = 'resolve'; this.until = Date.now() + 6000; }
+      if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = 'resolve'; this.until = Date.now() + 6000; this.judge = new Judge(saved.best); }
     }
     this.timer = setInterval(() => this.tick(), 200);
   }
 
   send(m) { this.deliver(m); if (this.net) this.net.broadcast(m); }
   lobby() { this.send(this.lobbyMsg()); this.save(); }
-  lobbyMsg() { return { t: 'lobby', room: this.room, roster: this.roster, set: this.set, playing: this.phase !== 'lobby' }; }
+  lobbyMsg() { return { t: 'lobby', room: this.room, roster: this.roster, set: this.set, playing: this.phase !== 'lobby', cup: this.cup && (this.set.cup || (this.cup.played && !this.cup.done)) ? { ...this.cup, paused: !this.set.cup } : null }; }
 
   // ---------- roster ----------
   add(p) {
@@ -59,7 +64,14 @@ export class Host {
   /** Steps through the handicaps: more health and stronger hits. */
   setBoost(id) { const r = this.roster.find((q) => q.id === id), k = sim.BOOSTS; if (r) r.boost = k[(k.indexOf(r.boost) + 1) % k.length]; this.lobby(); }
   setBot(id, level) { const r = this.roster.find((q) => q.id === id); if (r && r.bot) r.bot = level; this.lobby(); }
-  change(set) { Object.assign(this.set, set); this.lobby(); }
+  change(set) {
+    Object.assign(this.set, set);
+    // Switching the cup off only pauses it: the points stay.
+    const c = this.cup;
+    if ('cup' in set && c && !c.done) { if (set.cup > c.played) c.of = set.cup; c.paused = !set.cup; this.keepCup(c); }
+    this.lobby();
+  }
+  dropCup() { this.cup = null; this.keepCup(null); this.lobby(); }
 
   // ---------- network ----------
   onMsg(m, link) {
@@ -127,12 +139,13 @@ export class Host {
     if (this.roster.length < 2) return;
     const maps = Object.keys(sim.MAPS);
     const map = this.set.map === 'random' ? maps.filter((m) => !this.S || m !== this.S.cfg.map)[Math.floor(Math.random() * (maps.length - (this.S ? 1 : 0)))] : this.set.map;
-    this.joins = []; this.haunts.clear();
+    this.joins = []; this.haunts.clear(); if (this.judge) this.judge = new Judge();
+    if (this.set.cup && (!this.cup || this.cup.done)) this.cup = newCup(this.set.cup);
     this.S = sim.createMatch({ ...this.set, map, seed: Math.floor(Math.random() * 2 ** 31), roster: this.roster });
     this.phase = 'resolve';
     this.until = Date.now() + 2600;
+    this.lobby(); // first, so everyone knows whose tank gets the crown
     this.send({ ...this.snapMsg(), t: 'start' });
-    this.lobby();
   }
   snapMsg() { return { t: 'snap', snap: sim.saveState(this.S) }; }
   staged() { return this.phase === 'move' || this.phase === 'aim'; }
@@ -140,7 +153,8 @@ export class Host {
   secs() { return this.phase === 'move' ? Math.ceil(this.set.secs / 2) : this.set.secs; }
   stageMsg() { return { t: 'stage', stage: this.phase, n: this.S.n, secs: this.secs(), left: this.set.secs ? Math.max(0, this.deadline - Date.now()) / 1000 : 0, ids: [...this.done.keys()] }; }
   /** Everything a phone needs to rejoin at this moment. */
-  catchUp(link) { link.send(this.snapMsg()); if (this.staged()) link.send(this.stageMsg()); }
+  catchUp(link) { link.send(this.snapMsg()); if (this.staged()) link.send(this.stageMsg()); if (this.S.over) link.send(this.shotMsg()); }
+  shotMsg() { return { t: 'shot', shot: this.judge ? this.judge.best : null }; }
 
   beginStage() {
     this.phase = this.S.stage; this.done.clear(); this.live.clear();
@@ -224,11 +238,18 @@ export class Host {
       if (c) cmds.push(c);
     }
     const joins = this.joins; this.joins = [];
-    const n = S.n, ticks = sim.runRound(S, cmds, joins);
+    const n = S.n, J = this.judge;
+    if (J) J.start(S, cmds);
+    const ticks = sim.runRound(S, cmds, joins, J && (() => J.hear(S)));
+    if (J) J.close();
     this.phase = 'resolve';
     this.until = Date.now() + (ticks / 60) * 1000 + 1700 + (S.cracker === S.n && !S.over ? CRACKER.wait + CRACKER.end : 0);
     this.send({ t: 'round', n, cmds, joins, hash: sim.hashState(S) });
     this.save();
+    if (!S.over || !J) return;
+    // The result is known here before anyone has seen it. Screens wait for the end of the round.
+    if (this.set.cup) { this.cup = award(this.cup || newCup(this.set.cup), S, J.best); this.keepCup(this.cup); }
+    this.send(this.shotMsg()); this.lobby();
   }
   /** Everyone here has seen enough of the cracker. Only used when one device plays alone. */
   skip() { if (this.phase === 'resolve' && this.S.cracker === this.S.n) this.until = Math.min(this.until, Date.now() + 250); }
@@ -240,7 +261,7 @@ export class Host {
   save() {
     if (!this.net) return;
     try {
-      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null }));
+      localStorage.setItem('mat-host', JSON.stringify({ v: PROTOCOL, at: Date.now(), room: this.room, set: this.set, roster: this.roster, snap: this.S && !this.S.over ? sim.saveState(this.S) : null, best: this.judge && this.S && !this.S.over ? this.judge.best : null }));
     } catch { /* storage full or blocked: only costs reload recovery */ }
   }
   close() { clearInterval(this.timer); if (this.net) this.net.close(); localStorage.removeItem('mat-host'); }

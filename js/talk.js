@@ -17,6 +17,9 @@ export const LINES = {
   gift: ['Ooh, shiny!', 'For me? You shouldn\'t have!', 'It\'s what I always wanted!', 'Finders keepers!', 'No socks this year!'],
   boo: ['Boo!', 'Miss me?', 'Wooooo!', 'This is for earlier!', 'Being a ghost is great!', 'Guess who!', 'You can\'t shoot me now!'],
   pelted: ['Who threw that?!', 'I\'m being haunted!', 'That\'s going down my neck!', 'Not funny!', 'Ghosts can\'t DO that!'],
+  champion: ['The cup is MINE!', 'I\'d like to thank my gran.', 'Same time next year?', 'Can I keep the crown?', 'Best. Christmas. Ever!'],
+  second: ['So close!', 'I want a recount.', 'I let them win.', 'Silver is the new gold.'],
+  third: ['A medal is a medal!', 'I was only here for the pudding.', 'Bronze goes with my tracks.', 'I can see the crown from here.'],
   win: ['I\'d like to thank my barrel.', 'Who wants a rematch?', 'And that is how it\'s done.', 'Seconds, anyone?', 'Best. Christmas. Ever.'],
 };
 

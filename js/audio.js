@@ -87,6 +87,11 @@ export const sfx = {
   lock: () => ready() && [659, 988].forEach((f, k) => tone(f, f, 0.12, 0.2, 'triangle', k * 0.07)),
   tick: () => ready() && tone(1200, 1200, 0.05, 0.12, 'square'),
   turn: () => ready() && [784, 988, 1175].forEach((f, k) => tone(f, f, 0.18, 0.16, 'triangle', k * 0.08)),
+  drum: (secs) => { if (ready()) for (let t = 0; t < secs; t += 0.055) hiss(0.07, 0.07 + 0.2 * (t / secs), 5200, 1600, t); },
+  slow: () => ready() && (tone(420, 60, 1.3, 0.3, 'sawtooth'), hiss(1.5, 0.35, 2600, 120)),
+  tada: () => ready() && [[523, 0, 0.12], [659, 0, 0.12], [523, 0.16, 0.8], [659, 0.16, 0.8], [784, 0.16, 0.8], [1047, 0.16, 0.8]].forEach(([f, d, l]) => tone(f, f, l, 0.15, 'sawtooth', d)),
+  fanfare: () => ready() && [[523, 0, 0.14], [523, 0.15, 0.14], [523, 0.3, 0.14], [523, 0.45, 0.4], [415, 0.9, 0.35], [466, 1.3, 0.35], [523, 1.7, 0.2], [466, 1.95, 0.16], [523, 2.12, 1.2]].forEach(([f, d, l]) => { tone(f, f, l, 0.16, 'sawtooth', d); tone(f * 1.25, f * 1.25, l, 0.1, 'sawtooth', d); tone(f * 1.5, f * 1.5, l, 0.1, 'square', d); }),
+  firework: () => ready() && (tone(500, 1500, 0.25, 0.05, 'sine'), hiss(0.5, 0.22, 2500, 200, 0.22), [0.4, 0.48, 0.55, 0.65].forEach((d) => hiss(0.03, 0.14, 9000, 4000, d))),
   win: () => ready() && [523, 659, 784, 1047, 784, 1047].forEach((f, k) => tone(f, f, 0.3, 0.22, 'triangle', k * 0.13)),
 };
 export const buzz = (p) => { try { if (sound.on && !sound.quiet && navigator.vibrate) navigator.vibrate(p); } catch { /* unsupported */ } };
