@@ -90,6 +90,17 @@ export const props = {
   snowman: () => bake([[ball(0.95), 0xffffff, [0, 0.75, 0]], [ball(0.68), 0xffffff, [0, 1.95, 0]], [ball(0.46), 0xffffff, [0, 2.8, 0]], [cone(0.11, 0.55, 6), 0xff8a1f, [0, 2.82, -0.65], [-H, 0, 0]], [ball(0.07), 0x1c1c24, [-0.17, 2.98, -0.4]], [ball(0.07), 0x1c1c24, [0.17, 2.98, -0.4]], [tor(0.45, 0.13), 0xe0342f, [0, 2.45, 0], [H, 0, 0]], [cyl(0.05, 0.05, 1.3, 5), 0x6b4226, [1, 2.2, 0], [0, 0, -1]], [cyl(0.05, 0.05, 1.3, 5), 0x6b4226, [-1, 2.2, 0], [0, 0, 1]], [cyl(0.5, 0.5, 0.08), 0x23232e, [0, 3.15, 0]], [cyl(0.34, 0.34, 0.5), 0x23232e, [0, 3.4, 0]]]),
   cane: () => bake([...Array.from({ length: 9 }, (_, k) => [cyl(0.2, 0.2, 0.46, 9), k % 2 ? 0xffffff : 0xe0342f, [0, 0.2 + k * 0.44, 0]]), ...Array.from({ length: 6 }, (_, k) => { const a = (k * Math.PI) / 5.5; return [ball(0.23, 9, 7), k % 2 ? 0xe0342f : 0xffffff, [0.65 - Math.cos(a) * 0.65, 4.05 + Math.sin(a) * 0.65, 0]]; })]),
 };
+const spook = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, opacity: 0.8, emissive: 0x4a6a9a, emissiveIntensity: 0.55 });
+/** A sheet ghost in the player's colour and hat, facing -z. */
+export function makeGhost(color, hat) {
+  const c = new T.Color(COLORS[color % COLORS.length].hex).lerp(new T.Color(0xffffff), 0.6);
+  const parts = [[dome(1, 16), c, [0, 1.1, 0]], [cyl(1, 1.18, 1.3, 16), c, [0, 0.45, 0]], [ball(0.17, 8, 6), 0x1c1c24, [-0.33, 1.3, -0.88], [0, 0, 0], [1, 1.5, 0.6]], [ball(0.17, 8, 6), 0x1c1c24, [0.33, 1.3, -0.88], [0, 0, 0], [1, 1.5, 0.6]], [ball(0.19, 8, 6), 0x1c1c24, [0, 0.82, -1.03], [0, 0, 0], [1, 1.25, 0.5]],
+    [ball(0.3, 8, 6), c, [-1.12, 0.75, -0.35]], [ball(0.3, 8, 6), c, [1.12, 0.75, -0.35]]];
+  for (let k = 0; k < 7; k++) parts.push([cone(0.42, 0.7, 7), c, [Math.sin(k * 0.898) * 0.86, -0.42, Math.cos(k * 0.898) * 0.86], [Math.PI, 0, 0]]);
+  for (const h of hatParts[hat % hatParts.length]()) { const p = h[2] || [0, 0, 0]; parts.push([h[0], h[1], [p[0], p[1] + 2.0, p[2]], h[3], h[4]]); }
+  return new T.Mesh(bake(parts), spook);
+}
+
 /** Shots with a model of their own. All face +z, the way they travel. */
 export const shotModels = {
   reindeer: () => bake([[box(0.8, 0.8, 1.7), 0x9a6236, [0, 0.25, 0]], [box(0.45, 0.8, 0.45), 0x9a6236, [0, 0.8, 0.8], [0.4, 0, 0]], [box(0.5, 0.5, 0.85), 0xb0774a, [0, 1.25, 1.1]], [ball(0.22, 8, 6), 0xff2222, [0, 1.25, 1.6]], [ball(0.2, 6, 5), 0xffffff, [0, 0.5, -0.95]],

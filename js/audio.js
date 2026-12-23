@@ -51,6 +51,22 @@ export const sfx = {
   creak: () => ready() && [0, 0.2, 0.4, 0.6].forEach((d, k) => tone(150 + k * 40, 210 + k * 50, 0.16, 0.12, 'sawtooth', d)),
   snap: () => ready() && (hiss(0.05, 1, 9000, 3000), hiss(0.5, 0.35, 4000, 300, 0.03), [1047, 1319, 1568, 2093].forEach((f, k) => tone(f, f, 0.3, 0.12, 'triangle', 0.1 + k * 0.06))),
   rimshot: () => ready() && (tone(180, 120, 0.12, 0.5, 'triangle'), tone(130, 85, 0.14, 0.5, 'triangle', 0.16), hiss(0.08, 0.5, 6000, 2000, 0.36), hiss(0.9, 0.35, 11000, 5000, 0.36)),
+  /** Squeaky nonsense in time with the words. voice 0..1 sets the pitch. */
+  talk: (text, voice = 0.5) => {
+    if (!ready()) return;
+    const base = 380 * 2 ** (voice * 1.2), ask = text.endsWith('?'), loud = text.endsWith('!') ? 0.13 : 0.09;
+    let t = 0, k = 0;
+    for (const ch of text.toLowerCase()) {
+      if (t > 1.8) break;
+      if (!/[a-z]/.test(ch)) { t += ch === ' ' ? 0.035 : 0.07; continue; }
+      if (k++ % 2) continue;
+      const f = base * ('aeiou'.includes(ch) ? 1.2 : 0.92) * (1 + (((ch.charCodeAt(0) * 7) % 9) - 4) * 0.04) * (ask ? 1 + t * 0.22 : 1.08 - t * 0.08);
+      tone(f, f * 1.14, 0.075, loud, 'square', t); tone(f * 2.5, f * 2.2, 0.06, loud * 0.5, 'sine', t); t += 0.072;
+    }
+  },
+  ghost: () => ready() && (tone(330, 700, 0.5, 0.16, 'sine'), tone(700, 280, 0.8, 0.16, 'sine', 0.48), tone(334, 708, 0.5, 0.08, 'triangle'), tone(708, 284, 0.8, 0.08, 'triangle', 0.48)),
+  splat: () => ready() && (hiss(0.14, 0.7, 3200, 500), tone(240, 90, 0.12, 0.3, 'triangle')),
+  gust: () => ready() && (hiss(1.4, 0.5, 400, 2600), hiss(0.8, 0.35, 2600, 300, 1.0)),
   shield: () => ready() && [330, 494, 740].forEach((f, k) => tone(f, f * 1.01, 0.5, 0.16, 'triangle', k * 0.06)),
   soak: () => ready() && (tone(980, 640, 0.18, 0.2, 'triangle'), tone(1470, 1200, 0.12, 0.1)),
   freeze: () => ready() && [1760, 2217, 2637, 3520].forEach((f, k) => tone(f, f * 1.02, 0.4, 0.09, 'sine', k * 0.05)),

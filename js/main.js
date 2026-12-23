@@ -17,12 +17,12 @@ const params = new URLSearchParams(location.search);
 
 // ---------- this player ----------
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } };
-const me = load('mat-me', { id: Math.random().toString(36).slice(2) + Date.now().toString(36), name: '', color: Math.floor(Math.random() * 8), hat: Math.floor(Math.random() * 8), assist: false, sound: true });
+const me = load('mat-me', { id: Math.random().toString(36).slice(2) + Date.now().toString(36), name: '', color: Math.floor(Math.random() * 8), hat: Math.floor(Math.random() * 8), assist: false, sound: true, talk: true });
 const keep = () => { try { localStorage.setItem('mat-me', JSON.stringify(me)); } catch { /* private mode */ } };
 keep();
 // Lets two tabs in one browser be two players, for testing.
 const myId = params.get('as') ? me.id + params.get('as') : me.id;
-sound.on = me.sound;
+sound.on = me.sound; setTimeout(() => { game.chatty = me.talk !== false; });
 
 const view = new View($('view'), $('tags'));
 let ses = null; // { role, host, net, room, local }
@@ -203,6 +203,7 @@ function results(S) {
   if ((p = top('far', 30))) aw.push(['Long shot', p, `${p.st.far} m`]);
   if ((p = top('glass', 1))) aw.push(['Trick shot', p, p.st.glass === 1 ? '1 glass bounce' : `${p.st.glass} glass bounces`]);
   if ((p = top('crates', 1))) aw.push(['Gift goblin', p, p.st.crates === 1 ? '1 gift' : `${p.st.crates} gifts`]);
+  if ((p = top('haunts', 2))) aw.push(['Busiest ghost', p, `${p.st.haunts} hauntings`]);
   if ((p = top('self', 5))) aw.push(['Own worst enemy', p, `${p.st.self} self-damage`]);
   $('awards').replaceChildren(...aw.map(([t, q, d]) => { const e = el('div', 'award'); e.append(el('small', '', t), el('b', '', q.name), el('span', '', d)); return e; }));
   $('b-again').hidden = $('b-lobby').hidden = !ses.host; $('res-wait').hidden = !!ses.host; screen('results');
@@ -227,9 +228,10 @@ $('b-share').onclick = async () => { const url = joinUrl(ses.room); try { if (na
 $('local-add').onclick = addLocal; $('local-name').onkeydown = (e) => { if (e.key === 'Enter') addLocal(); };
 $('b-again').onclick = () => ses.host.start(); $('b-lobby').onclick = () => ses.host.toLobby();
 $('notice-ok').onclick = () => { $('notice').hidden = true; };
-$('b-menu').onclick = () => { $('menu').hidden = false; $('m-sound').checked = sound.on; $('m-music').checked = sound.music; $('m-help').checked = me.assist; $('m-help-row').hidden = game.seats.size !== 1; };
+$('b-menu').onclick = () => { $('menu').hidden = false; $('m-sound').checked = sound.on; $('m-talk').checked = game.chatty; $('m-music').checked = sound.music; $('m-help').checked = me.assist; $('m-help-row').hidden = game.seats.size !== 1; };
 $('m-close').onclick = () => { $('menu').hidden = true; };
 $('m-sound').onchange = (e) => { sound.on = me.sound = e.target.checked; keep(); };
+$('m-talk').onchange = (e) => { game.chatty = me.talk = e.target.checked; keep(); if (!me.talk) view.hush(); };
 $('m-music').onchange = (e) => { unlock(); setMusic(e.target.checked); };
 $('m-help').onchange = (e) => { me.assist = e.target.checked; keep(); game.helper = new Set(me.assist ? [...game.seats] : []); game.dirty = true; };
 $('m-full').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); $('menu').hidden = true; };

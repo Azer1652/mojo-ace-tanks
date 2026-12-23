@@ -6,6 +6,7 @@
 // exactly specified, and never Math.sin / cos / pow / exp / atan2, which are not.
 import { WEAPONS, TIERS } from './weapons.js';
 import { TWISTS, JOKES, crackerRound } from './twists.js';
+import { HAUNTS, SNOWBALL, PELT_MAX } from './ghosts.js';
 
 export const N = 129;
 export const HALF = 52;
@@ -207,8 +208,8 @@ function newPlayer(r) {
     boost, max: 100 + boost,
     id: r.id, name: r.name, color: r.color, hat: r.hat, team: r.team | 0, bot: r.bot || null, assist: !!r.assist,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 45, hull: 0,
-    hp: 100 + boost, shield: 0, frozen: false, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1,
-    st: { self: 0, best: 0, glass: 0, far: 0, crates: 0 },
+    hp: 100 + boost, shield: 0, frozen: false, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1, haunted: 0,
+    st: { self: 0, best: 0, glass: 0, far: 0, crates: 0, haunts: 0 },
   };
 }
 
@@ -356,7 +357,46 @@ export function canReach(S, id, crate) {
 }
 
 /** Ends the driving stage: parks everyone, then moves on to aiming. */
-export function applyMoves(S, moves) {
+/** Out for good, but not gone: a ghost can do one bit of mischief a round. */
+export const isGhost = (S, p) => knockout(S) && !p.alive && !S.over;
+
+/** Checks what a ghost wants to do. Returns null if it may not. */
+export function cleanHaunt(S, c, id) {
+  const p = S.players.find((q) => q.id === id), H = c && Object.hasOwn(HAUNTS, c.k) ? HAUNTS[c.k] : null;
+  if (!p || !H || !isGhost(S, p) || p.haunted === S.round) return null;
+  if (c.k === 'wind') return { id, k: 'wind' };
+  const i = S.players.indexOf(p), j = S.players.findIndex((q) => q.id === c.to && q.alive);
+  return j < 0 || (H.rivals && !enemies(S, i, j)) ? null : { id, k: c.k, to: c.to };
+}
+function applyHaunts(S, haunts) {
+  const pelted = {};
+  for (const h of haunts) {
+    const c = cleanHaunt(S, h, h.id);
+    if (!c) continue;
+    const i = S.players.findIndex((q) => q.id === c.id), j = S.players.findIndex((q) => q.id === c.to), g = S.players[i], p = S.players[j];
+    const ev = { e: 'haunt', i, k: c.k, to: j, amt: 0, soak: 0 };
+    g.haunted = S.round; g.st.haunts++;
+    if (c.k === 'wind') {
+      const a = rnd(S) * 360, w = S.twist === 'gale' ? 15 + Math.floor(rnd(S) * 6) : 7 + Math.floor(rnd(S) * 6);
+      S.wind = [dsin(a) * w * 0.3, -dcos(a) * w * 0.3];
+    } else if (c.k === 'gift') {
+      const max = landLimit(S.land) - 2;
+      let a = rnd(S) * 360, x = 0, z = 0;
+      for (let t = 0; t < 8; t++, a += 45) { const d = 5 + rnd(S) * 2; x = p.x + dsin(a) * d; z = p.z + dcos(a) * d; if (x * x + z * z < max * max) break; }
+      const r = Math.sqrt(x * x + z * z);
+      if (r > max) { x *= max / r; z *= max / r; }
+      S.crates.push({ id: ++S.crateId, x, z });
+    } else {
+      const n = (pelted[j] = (pelted[j] || 0) + 1);
+      const amt = n > PELT_MAX ? 0 : Math.min(SNOWBALL, p.shield + p.hp - 1);
+      ev.soak = Math.min(amt, p.shield); ev.amt = amt - ev.soak;
+      p.shield -= ev.soak; p.hp -= ev.amt;
+    }
+    S.events.push(ev);
+  }
+}
+
+export function applyMoves(S, moves, haunts = []) {
   S.events = []; S.stage = 'aim';
   for (const p of S.players) {
     const m = moves.find((q) => q.id === p.id);
@@ -389,6 +429,7 @@ export function applyMoves(S, moves) {
       if (dx * dx + dz * dz < REACH * REACH) takeCrate(S, c, i);
     }
   });
+  applyHaunts(S, haunts);
 }
 
 // ---------- resolving a volley ----------

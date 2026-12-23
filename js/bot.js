@@ -85,3 +85,12 @@ function roll(S, me, a, want, edge) {
   }
   return [x, z, (Math.atan2(x - me.x, -(z - me.z)) * 180) / Math.PI];
 }
+
+/** What a computer ghost gets up to. Mostly snowballs at whoever did it. */
+export function botHaunt(S, id) {
+  if (Math.random() < 0.55) return null;
+  const me = S.players.find((p) => p.id === id), live = S.players.filter((p) => p.alive), any = live[Math.floor(Math.random() * live.length)];
+  if (!any) return null;
+  const u = Math.random(), k = u < 0.55 ? 'snow' : u < 0.8 ? 'gift' : 'wind', by = S.players[me.by];
+  return { k, to: k === 'snow' && by && by.alive && Math.random() < 0.6 ? by.id : any.id };
+}

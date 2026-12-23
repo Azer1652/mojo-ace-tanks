@@ -28,6 +28,10 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 
 **Christmas crackers** pop at the start of rounds 2, 5, 8 and so on, with a joke and a surprise rule for that round: moon gravity, double damage, overkill for everyone and more. Turn them off in the lobby, or add your own jokes and rules in `js/twists.js`.
 
+**Ghosts:** in *Battle royale* and *Last one standing*, knocked-out players stay in the game as ghosts. Once a round they can throw a snowball (5 damage, never a knockout), drop a gift next to someone or stir up the wind. It happens after everyone has parked and before anyone aims, and nobody ever has to wait for a ghost.
+
+**Talking tanks** comment on hits, misses and their own demise. Turn them off in the in-game menu, or write your own lines in `js/talk.js`.
+
 **Playing with children or beginners?** Tap 💪 next to their name in the lobby to give them 30, 60 or 100% more health and damage.
 
 ### Tips for hosts
@@ -47,6 +51,8 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/sim.js` | The rules and physics. Gives identical results on every device, so only players' commands are sent. |
 | `js/weapons.js` | Weapon stats. Tweak or add weapons here. |
 | `js/twists.js` | The jokes and surprise rules inside the Christmas crackers. |
+| `js/ghosts.js` | What ghosts can do, and how long the show takes. |
+| `js/talk.js` | What the tanks say, and when. |
 | `js/host.js` | The referee: roster, clock, turn flow, reconnects. |
 | `js/net.js` | WebRTC connections, introduced by the free PeerJS server. |
 | `js/bot.js` | Computer players. |
@@ -55,6 +61,6 @@ Every push to `main` runs `.github/workflows/pages.yml`, which tests the game ru
 | `js/guide.js` | The first-round guide with the ghost hand. |
 | `js/game.js`, `js/main.js` | Touch controls, HUD, menus. |
 
-Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls `tests/guide.e2e.cjs` the first-round guide and `tests/cracker.e2e.cjs` the crackers and boosts; their headers say what they need.
+Run locally with `npm start`, then open http://localhost:8080. Test the rules with `npm test`. `tests/multiplayer.e2e.cjs` plays real matches between several browsers; `tests/touch.e2e.cjs` checks the touch controls `tests/guide.e2e.cjs` the first-round guide, `tests/cracker.e2e.cjs` the crackers and boosts and `tests/ghost.e2e.cjs` the ghosts and talking tanks; their headers say what they need.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).

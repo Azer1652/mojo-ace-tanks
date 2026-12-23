@@ -1,5 +1,7 @@
 // One device's side of a match: touch controls, aiming, HUD and playback.
 import * as sim from './sim.js';
+import { HAUNTS, SCENE, scenes } from './ghosts.js';
+import { Talk, line } from './talk.js';
 import { TWISTS, JOKES, CRACKER } from './twists.js';
 import { WEAPONS } from './weapons.js';
 import { COLORS, css } from './models.js';
@@ -18,7 +20,7 @@ const EYE = { off: 20, tilt: 30 }; // default camera: raised and a little to one
 export class Game {
   /** send(id, msg) reaches the host. on: { over(S), sync() } */
   constructor(view, send, on) {
-    Object.assign(this, { view, send, on, S: null, phase: 'none', seats: new Set(), helper: new Set(), live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 } });
+    Object.assign(this, { view, send, on, S: null, phase: 'none', seats: new Set(), helper: new Set(), live: {}, locked: new Set(), mem: {}, joy: [0, 0], keys: new Set(), cur: null, wide: false, demo: true, eye: { ...EYE, yaw: 0 }, pad: { span: 0 }, chatty: true, ear: new Talk(), scenes: [], spook: new Map(), ghostsAsked: new Set(), haunter: null, picking: null });
     this.guide = new Guide(() => { sfx.lock(); buzz(25); }, () => this.measure());
     this.bindControls();
   }
@@ -41,7 +43,7 @@ export class Game {
         while (this.phase === 'resolve') this.tickRound(); // this phone fell behind: catch up
         this.openGifts();
         if (m.n !== this.S.n || this.S.stage !== 'move') return this.on.sync();
-        this.parked(m.moves);
+        this.parked(m.moves, m.haunts || []);
         break;
       case 'round':
         if (!this.S) return;
@@ -57,6 +59,7 @@ export class Game {
     this.closeCracker();
     this.S = S; this.phase = 'wait'; this.live = {}; this.locked.clear(); this.pending = null; this.cur = null; this.passed = -1; this.hold = null; this.me = -1; this.grabs = []; this.asked = new Set();
     if (fresh) this.mem = {};
+    this.ear = new Talk(); this.scenes = []; this.spook.clear(); this.ghostsAsked.clear(); this.haunter = this.picking = null; this.view.hush();
     this.view.load(S, this.seats); this.view.orbit.zoom = 1;
     this.wide = false; this.show(null); this.chips(); this.wind(); this.status();
     if (fresh && !this.demo) this.banner(sim.MAPS[S.cfg.map], { party: `${S.cfg.rounds} rounds. Most points wins.`, last: 'Last tank standing wins.', royale: 'The ground breaks off every round. Last tank standing wins.' }[S.cfg.mode]);
@@ -72,12 +75,27 @@ export class Game {
     if (m.n !== this.S.n || m.stage !== this.S.stage) return this.on.sync();
     this.stage = m.stage; this.phase = 'wait'; this.locked = new Set(m.ids); this.until = m.until; this.secs = m.secs; this.wide = false; $('b-view').classList.remove('on'); this.cur = null; this.lastTick = 99; this.hold = null;
     if (m.stage === 'move') this.live = {};
-    const mine = sim.activeIds(this.S).filter((id) => this.seats.has(id) && !this.locked.has(id));
+    this.haunter = null; while (this.scenes.length) this.scene(this.scenes.shift(), true);
     this.chips(); this.wind();
+    // On a shared phone, the ghosts get it first, once a round.
+    if (m.stage !== 'move' || this.seats.size < 2 || !this.myTurn().length || !this.askGhost()) this.nextSeat();
+  }
+  myTurn() { return sim.activeIds(this.S).filter((id) => this.seats.has(id) && !this.locked.has(id)); }
+  nextSeat() {
+    const mine = this.myTurn();
     if (!mine.length) { this.show(null); this.status(); return; }
     // On a shared phone, hand it over once per turn rather than once per stage.
     if (this.seats.size > 1 && this.passed !== this.S.n) { this.show(null); this.askPass(mine[0]); return; }
     this.takeSeat(mine[0]);
+  }
+  /** Hands a shared phone to the next ghost who has not chosen yet. */
+  askGhost() {
+    const S = this.S, g = S.players.find((p) => this.seats.has(p.id) && sim.isGhost(S, p) && p.haunted !== S.round && !this.spook.has(p.id) && !this.ghostsAsked.has(p.id + S.round));
+    this.haunter = null;
+    if (!g) return false;
+    this.ghostsAsked.add(g.id + S.round); this.show(null); this.status();
+    this.veil(g, `${g.name} 👻`, () => { this.haunter = g.id; this.picking = null; this.status(); });
+    return true;
   }
   /** Gifts someone just drove past, in the order the host announced them. */
   openGifts() {
@@ -86,19 +104,76 @@ export class Game {
     if (list.length) { this.events(); this.view.syncPlayers(); }
   }
   /** Everyone has finished driving: positions are now fixed. */
-  parked(moves) {
-    $('pass').hidden = true; this.pending = null; this.phase = 'wait'; this.cur = null;
+  parked(moves, haunts = []) {
+    $('pass').hidden = true; this.haunter = null; this.pending = null; this.phase = 'wait'; this.cur = null;
     this.me = this.S.players.findIndex((p) => this.seats.has(p.id));
-    sim.applyMoves(this.S, moves);
+    sim.applyMoves(this.S, moves, haunts);
+    const deeds = this.S.events.filter((e) => e.e === 'haunt');
     for (const id in this.live) this.live[id] = { yaw: this.live[id].yaw }; // keep turrets where they were looking
     this.view.setRange(0, 0, 0); this.events(); this.chips(); this.view.syncPlayers();
+    for (const d of deeds) this.spook.delete(this.S.players[d.i].id);
+    this.scenes = scenes(deeds).map((list, k) => ({ at: this.view.time + SCENE.lead + k * SCENE.each, list }));
+    this.status();
   }
+  /** One short scene: a ghost swoops in and does its worst. `late` skips the show. */
+  scene({ list }, late) {
+    const S = this.S, V = this.view, [first] = list, t = first.to >= 0 ? S.players[first.to] : null;
+    if (!late) this.hold = { cam: t ? { mode: 'spot', x: t.x, y: t.y + 1, z: t.z } : { mode: 'orbit', spin: 14 }, until: V.time + SCENE.each };
+    list.forEach((d, k) => {
+      const g = S.players[d.i], p = S.players[d.to];
+      this.toast(d.k === 'wind' ? `👻 ${g.name} stirred up the wind` : d.k === 'gift' ? `👻 ${g.name} dropped a gift next to ${p.name}` : `👻 ${g.name} threw a snowball at ${p.name}`, g.color);
+      if (late) return;
+      if (p) V.swoop(d.i, p.x + (k % 3) * 1.6, p.y, p.z - (k % 2) * 2, SCENE.each);
+      if (!k) { sfx.ghost(); this.speak(d.i, line('boo', S.n * 31 + d.i), true); }
+      if (d.k === 'wind') { V.whirl(); sfx.gust(); }
+      if (d.k === 'snow') {
+        V.toss(p.x, p.y, p.z, SCENE.hit);
+        setTimeout(() => { if (this.S !== S) return; V.splat(p.x, p.y, p.z); sfx.splat(); if (d.soak) { V.event({ e: 'dmg', i: d.to, soak: d.soak }); V.floater(d.to, d.soak, 'soak'); } if (d.amt) V.floater(d.to, d.amt, this.seats.has(p.id) ? 'ouch' : ''); if (!k) this.speak(d.to, line('pelted', S.n * 37 + d.to)); }, SCENE.hit * 1000);
+      }
+    });
+    this.wind();
+  }
+  /** Puts words in a tank's mouth, and a squeaky voice behind them. */
+  speak(i, text, ghost) {
+    if (this.demo || !this.chatty) return;
+    const p = this.S.players[i]; let h = p.color * 3; for (const c of p.name) h += c.charCodeAt(0);
+    this.view.talk(i, text, ghost); sfx.talk(text, (h % 11) / 10);
+  }
+  /** The ghost's own controls: pick some mischief, then a victim. Never holds up the game. */
+  ghosts() {
+    const S = this.S, box = $('ghost'), dead = this.demo || S.over ? [] : S.players.filter((p) => this.seats.has(p.id) && sim.isGhost(S, p)), living = S.players.some((p) => this.seats.has(p.id) && p.alive);
+    for (const [id, h] of this.spook) if (h.to && !S.players.some((p) => p.id === h.to && p.alive)) this.spook.delete(id);
+    const g = dead.find((p) => p.id === this.haunter) || (living ? null : dead.find((p) => !this.spook.has(p.id)) || dead[0]);
+    box.hidden = !g || this.phase === 'aim'; document.body.classList.toggle('haunting', !box.hidden);
+    if (box.hidden) { this.ghostKey = ''; return; }
+    const i = S.players.indexOf(g), set = this.spook.get(g.id), pick = !set && this.picking && this.picking.id === g.id ? this.picking.k : '';
+    const who = pick ? S.players.filter((p, j) => p.alive && (!HAUNTS[pick].rivals || !S.cfg.teams || p.team !== S.players[i].team)) : [];
+    const key = JSON.stringify([g.id, set, pick, who.map((p) => p.id), this.haunter]);
+    if (key === this.ghostKey) return; // redrawing would swallow a tap in progress
+    this.ghostKey = key;
+    const btn = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = () => { sfx.tap(); fn(); this.status(); }; return b; };
+    const head = el('p', '', set ? `${HAUNTS[set.k].icon} ${HAUNTS[set.k].done(set.to ? S.players.find((p) => p.id === set.to).name : '')}` : pick ? HAUNTS[pick].ask : this.seats.size > 1 ? `👻 ${g.name}, haunt someone!` : '👻 You\'re a ghost. Haunt someone!'), row = el('div', pick ? 'who' : 'what');
+    if (set) { head.append(el('small', '', 'It happens when everyone has parked.')); row.append(btn('plain', 'Change my mind', () => { this.spook.delete(g.id); this.picking = null; })); }
+    else if (pick) row.append(...who.map((p) => { const b = btn('', p.name, () => this.haunt(g, pick, p.id)); b.style.setProperty('--c', css(COLORS[p.color % 8].hex)); return b; }), btn('plain', 'Back', () => { this.picking = null; }));
+    else {
+      for (const [k, H] of Object.entries(HAUNTS)) { const b = btn('', '', () => { if (H.ask) this.picking = { id: g.id, k }; else this.haunt(g, k); }); b.append(el('span', '', H.icon), el('b', '', H.name)); row.append(b); }
+      if (this.haunter) row.append(btn('plain', 'Skip', () => this.ghostDone()));
+    }
+    box.replaceChildren(head, row);
+  }
+  haunt(g, k, to) {
+    this.picking = null; this.spook.set(g.id, { k, to }); this.send(g.id, { t: 'haunt', k, to }); sfx.ghost(); buzz(30);
+    if (this.haunter === g.id) this.ghostDone();
+  }
+  /** Shared phone: on to the next ghost, or to whoever drives. */
+  ghostDone() { this.haunter = this.picking = null; if (!this.askGhost()) this.nextSeat(); }
   /** Where a player's tank is right now, including moves not yet final. */
   pose(p) { const o = this.live[p.id] || {}; return { x: o.x ?? p.x, z: o.z ?? p.z, hull: o.hull ?? p.hull, yaw: o.yaw ?? p.yaw, pitch: o.pitch ?? p.pitch }; }
-  askPass(id) {
-    const p = this.S.players.find((q) => q.id === id), box = $('pass');
-    box.style.setProperty('--c', css(COLORS[p.color % 8].hex)); $('pass-name').textContent = p.name; box.hidden = false;
-    $('pass-go').onclick = () => { box.hidden = true; this.passed = this.S.n; this.takeSeat(id); };
+  askPass(id) { const p = this.S.players.find((q) => q.id === id); this.veil(p, p.name, () => { this.passed = this.S.n; this.takeSeat(id); }); }
+  veil(p, name, go) {
+    const box = $('pass');
+    box.style.setProperty('--c', css(COLORS[p.color % 8].hex)); $('pass-name').textContent = name; box.hidden = false;
+    $('pass-go').onclick = () => { box.hidden = true; go(); };
   }
   takeSeat(id) {
     const i = this.S.players.findIndex((p) => p.id === id), p = this.S.players[i], m = this.mem[id] || {};
@@ -245,7 +320,7 @@ export class Game {
     if (this.pending) this.startStage();
   }
   events() {
-    const S = this.S, nm = (i) => S.players[i].name, sunk = new Set();
+    const S = this.S, nm = (i) => S.players[i].name, sunk = new Set(), lines = this.demo || !S.events.length ? [] : this.ear.hear(S.events, S);
     for (const ev of S.events) {
       this.view.event(ev);
       if (ev.e === 'boom') { this.focus = { x: ev.x, y: ev.y, z: ev.z, t: this.view.time, mine: ev.o === this.me, far: ev.r > 12 ? 2 : 1 }; (WEAPONS[ev.w].dig === 0 && sfx[ev.w] ? sfx[ev.w] : sfx.boom)(ev.r); if (ev.o === this.me) buzz(Math.min(120, ev.r * 14)); }
@@ -270,6 +345,7 @@ export class Game {
       else if (sfx[ev.e]) sfx[ev.e]();
     }
     S.events.length = 0;
+    for (const l of lines) this.speak(l.i, l.text);
   }
   /** Says what was inside. Which weapons someone got stays between them and Santa. */
   gift(ev) {
@@ -296,7 +372,9 @@ export class Game {
   }
   /** Returns whether it was cut short, even if it had yet to appear. */
   closeCracker() { const was = (this.ck || []).length > 0; for (const t of this.ck || []) clearTimeout(t); this.ck = []; $('cracker').hidden = true; return was; }
-  finish() { this.phase = 'over'; this.show(null); this.status(); if (!this.demo) { sfx.win(); } this.on.over(this.S); }
+  finish() {
+    if (!this.demo && !this.S.cfg.teams) { const w = sim.winner(this.S); if (!w.draw && this.S.players[w.i].alive) this.speak(w.i, line('win', this.S.n)); }
+    this.phase = 'over'; this.show(null); this.status(); if (!this.demo) { sfx.win(); } this.on.over(this.S); }
 
   // ---------- every frame ----------
   frame(dt) {
@@ -310,6 +388,7 @@ export class Game {
       this.aimFrame(dt);
       if (this.until && performance.now() > this.until) this.fire();
     }
+    while (this.scenes.length && this.view.time >= this.scenes[0].at) this.scene(this.scenes.shift());
     this.clock();
     this.view.setCam(this.camera());
     const poses = {};
@@ -346,7 +425,7 @@ export class Game {
   }
 
   // ---------- HUD ----------
-  show(what) { $('controls').hidden = what !== 'aim'; if (what !== 'aim') $('b-eye').hidden = true; this.measure(); document.body.dataset.stage = this.stage || 'move'; $('emotes').hidden = true; document.body.classList.toggle('aiming', what === 'aim'); if (what !== 'aim') this.view.hideTags = false; if (what === 'aim' && this.stage === 'aim' && !this.demo) this.guide.start(this.S.players[this.cur.i].name); else this.guide.stop(); }
+  show(what) { if (what === 'aim') { $('ghost').hidden = true; this.ghostKey = ''; document.body.classList.remove('haunting'); } $('controls').hidden = what !== 'aim'; if (what !== 'aim') $('b-eye').hidden = true; this.measure(); document.body.dataset.stage = this.stage || 'move'; $('emotes').hidden = true; document.body.classList.toggle('aiming', what === 'aim'); if (what !== 'aim') this.view.hideTags = false; if (what === 'aim' && this.stage === 'aim' && !this.demo) this.guide.start(this.S.players[this.cur.i].name); else this.guide.stop(); }
   chips() {
     const S = this.S, box = $('chips'), last = sim.knockout(S), firing = this.phase === 'resolve' ? S.shooter : S.cfg.turns && !S.over ? S.turn : -1;
     box.replaceChildren(...S.players.map((p, i) => {
@@ -369,12 +448,13 @@ export class Game {
       const doing = this.stage === 'move' ? 'driving' : 'aiming';
       if (S.cfg.turns) t = left.length ? `${left[0]} is ${doing}` : '';
       else if (left.length) t = left.length > 3 ? `${left.length} players still ${doing}` : `${left.join(', ')} still ${doing}`;
-      if (me && !me.alive) t = 'You are out. ' + t;
+      if (this.haunter) t = '';
       if (this.seats.size === 1 && !me) t = 'You join next round';
     }
     if (this.phase === 'resolve' && !this.demo && S.shooter >= 0) { const W = WEAPONS[this.shotW || 'snowball']; t = `${S.players[S.shooter].name} ${W.kind === 'heal' ? 'drinks' : W.kind === 'shield' ? 'puts on' : 'fires'} ${W.name}`; }
     $('status').textContent = t; $('status').hidden = !t;
     $('stage').hidden = this.demo || !(this.phase === 'aim' || (this.phase === 'wait' && this.stage)); $('stage').dataset.at = this.stage || '';
+    this.ghosts();
   }
   clock() {
     const on = this.until && (this.phase === 'aim' || this.phase === 'wait'), e = $('clock');

@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
 import { WEAPONS } from './weapons.js';
-import { COLORS, css, shotModels, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
+import { COLORS, css, shotModels, makeGhost, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
 
 const EDGE = 50.5, RAD = Math.PI / 180;
 const THEMES = {
@@ -301,7 +301,7 @@ export class View {
     this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.sun.position.set(...t.dir).multiplyScalar(1.4);
     this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
     this.backdrop(t);
-    for (const k of this.tanks) { this.world.remove(k.root); k.tag.remove(); k.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    for (const k of this.tanks) { this.world.remove(k.root); if (k.ghost) { this.world.remove(k.ghost); k.ghost.geometry.dispose(); } k.tag.remove(); k.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     for (const [, m] of this.crates) this.world.remove(m);
     for (const [, s] of this.shots) this.freeShot(s);
     this.fall = null; this.shots.clear(); this.crates.clear(); this.tanks = []; this.parts = [];
@@ -567,6 +567,7 @@ export class View {
       this.tanks.forEach((k, i) => {
         const p = S.players[i], o = poses[i];
         k.root.visible = p.alive || S.queue.some((q) => q.i === i); // wrecks stay for their last shot
+        this.floatGhost(k, p, i, dt, S.cfg.mode !== 'party' && !k.root.visible);
         if (!k.root.visible) { k.wasDead = true; return; }
         const x = o ? o.x : p.x, z = o ? o.z : p.z, y = o ? heightAt(S.H, x, z) : p.y;
         const f = k.warp || k.wasDead ? 1 : fast ? 0.6 : o && o.mine ? 1 : 1 - Math.exp(-9 * dt), fa = o && o.mine ? 1 : 1 - Math.exp(-12 * dt);
@@ -603,6 +604,47 @@ export class View {
     this.r.render(this.scene, this.camera);
     this.placeTags(dt);
     this.adapt(dt);
+  }
+  /** Ghosts bob about where they fell, and swoop when they are up to something. */
+  floatGhost(k, p, i, dt, on) {
+    if (!on) { if (k.ghost) k.ghost.visible = false; return; }
+    if (!k.ghost) { k.ghost = makeGhost(p.color, p.hat); this.world.add(k.ghost); k.ghost.visible = false; }
+    const g = k.ghost.position, a = this.time * 0.5 + i * 2.1, late = !p.x && !p.z ? 9 : 2.6; // latecomers never had a tank
+    const w = k.swoop && this.time < k.swoop.until ? k.swoop : null;
+    const x = w ? w.x : p.x + Math.sin(a) * late, z = w ? w.z : p.z + Math.cos(a) * late, y = (w ? w.y : heightAt(this.S.H, x, z) + 5.5) + Math.sin(this.time * 2.2 + i) * 0.5;
+    if (!k.ghost.visible) { if (!k.haunting) g.set(p.x, heightAt(this.S.H, p.x, p.z) + 0.5, p.z); k.haunting = true; }
+    const f = 1 - Math.exp(-(w ? 6 : 1.6) * dt); g.x += (x - g.x) * f; g.y += (y - g.y) * f; g.z += (z - g.z) * f;
+    k.ghost.rotation.set(Math.sin(this.time * 1.7 + i) * 0.1, Math.atan2(this.pos.x - g.x, this.pos.z - g.z) + Math.PI, Math.sin(this.time * 1.3 + i) * 0.12);
+    k.ghost.visible = Math.hypot(this.pos.x - g.x, this.pos.y - g.y, this.pos.z - g.z) > 7; // never in your face
+  }
+  /** Sends ghost i to hover beside a spot for a moment. */
+  swoop(i, x, y, z, secs) { const k = this.tanks[i]; if (k) k.swoop = { x: x + 1.8, y: y + 6.5, z: z + 1.8, until: this.time + secs }; }
+  /** A snowball dropped from a ghost's hands, and the splat. */
+  toss(x, y, z, secs) { for (let k = 0; k < 14; k++) this.puff(x + 1.4 - (k % 3) * 0.12, y + 6.2 + k * 0.09, z + 1.4 - (k % 2) * 0.12, -1.4 / secs, -5.2 / secs, -1.4 / secs, secs, 1.1 - k * 0.05, 0xf4faff, { drag: 0 }); }
+  splat(x, y, z) { this.burst(x, y + 1.4, z, 34, 8, [0xffffff, 0xdff1ff], { g: 14, life: 0.9, size: 0.6, up: 3 }); }
+  whirl() { for (let k = 0; k < 130; k++) { const a = Math.random() * 6.283, r = 8 + Math.random() * 34; this.puff(Math.sin(a) * r, 8 + Math.random() * 14, Math.cos(a) * r, Math.cos(a) * 26, Math.random() * 3, -Math.sin(a) * 26, 1.5, 0.7, 0xeaf6ff, { drag: 0.1 }); } }
+
+  /** A speech bubble. It stays put if its tank is gone. */
+  talk(i, text, ghost) {
+    const k = this.tanks[i]; if (!k) return;
+    this.hush(i);
+    const el = document.createElement('div'), s = document.createElement('span'); el.className = 'bubble' + (ghost ? ' boo' : ''); s.textContent = text; el.append(s); this.tagBox.append(el);
+    const at = ghost && k.ghost ? k.ghost.position : k;
+    (this.bubbles || (this.bubbles = [])).push({ el, i, ghost, x: at.x, y: at.y, z: at.z, t: 0, life: 2.3 + text.length * 0.03 });
+  }
+  /** Removes what tank i, or everyone, is saying. */
+  hush(i) { this.bubbles = (this.bubbles || []).filter((b) => { if (i !== undefined && b.i !== i) return true; b.el.remove(); return false; }); }
+  placeBubbles(dt) {
+    this.bubbles = (this.bubbles || []).filter((b) => {
+      b.t += dt; if (b.t > b.life) { b.el.remove(); return false; }
+      const k = this.tanks[b.i], alive = this.S.players[b.i].alive;
+      if (b.ghost ? k.ghost : alive) { const p = b.ghost ? k.ghost.position : k; b.x = p.x; b.y = p.y; b.z = p.z; }
+      const v = (this.tv || (this.tv = new T.Vector3())).set(b.x, b.y + (b.ghost ? 3.6 : 5.6), b.z).project(this.camera), ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2;
+      b.el.style.display = ok ? '' : 'none'; if (!ok) return true;
+      const half = b.half || (b.half = b.el.firstChild.offsetWidth / 2 + 6), x = ((v.x + 1) / 2) * this.w, at = Math.max(half, Math.min(this.w - half, x)), high = b.el.firstChild.offsetHeight + (this.hudBottom || 0) + 12;
+      b.el.style.transform = `translate(${at.toFixed(1)}px,${Math.max(high, ((1 - v.y) / 2) * this.h).toFixed(1)}px)`; b.el.style.setProperty('--tip', Math.max(-half + 22, Math.min(half - 22, x - at)).toFixed(0) + 'px'); b.el.style.opacity = Math.min(1, (b.life - b.t) * 4);
+      return true;
+    });
   }
   /** Lower the resolution if this phone cannot keep up. */
   adapt(dt) {
@@ -671,9 +713,13 @@ export class View {
   }
   placeTags(dt) {
     if (!this.S) return;
+    this.placeBubbles(dt);
     this.tanks.forEach((k, i) => {
       const p = this.S.players[i];
-      if (!p.alive || this.hideTags) { k.tag.style.display = 'none'; return; }
+      const boo = !p.alive && k.ghost && k.ghost.visible;
+      if ((!p.alive && !boo) || this.hideTags) { k.tag.style.display = 'none'; return; }
+      k.tag.classList.toggle('boo', !!boo);
+      if (boo) { const g = k.ghost.position; k.tag.classList.remove('self', 'under', 'lined'); if (k.ft) { k.ft = ''; k.far.textContent = ''; } this.place(k.tag, g.x, g.y + 3.6, g.z); return; }
       k.tag.classList.toggle('self', !!(this.cam && this.cam.mode === 'aim' && Math.hypot(this.cam.x - k.x, this.cam.z - k.z) < 0.5));
       const py = this.place(k.tag, k.x, k.y + 4.1, k.z), top = this.hudBottom || 0;
       k.tag.classList.toggle('under', py - 22 < top && py + 44 > top); // name below the tank when the top bar would hide it

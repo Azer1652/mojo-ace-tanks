@@ -1,6 +1,6 @@
 // Real browsers, real WebRTC, local PeerServer. Needs: a static server on 8123,
 // a PeerServer on 9000, and Playwright. Run: node tests/multiplayer.e2e.cjs drop
-// and the same with: reload, host  (independent, can run together)
+// and the same with: reload, host, ghost  (independent, can run together)
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
@@ -34,9 +34,12 @@ const part = process.argv[2] || 'drop';
   await until('Ann sees three', async () => ((await st(ann)).roster || []).length === 3);
   console.log('ok lobby', code);
 
+  if (part === 'ghost') await host.locator('#settings button', { hasText: 'Last one standing' }).click();
   if (part === 'reload') await host.locator('#settings button', { hasText: 'Battle royale' }).click();
   await host.click('#b-start');
   const all = [host, ann, bob];
+  // The next cracker gives everyone a shield, to check that it stops a ghost's snowball.
+  if (part === 'ghost') for (const p of all) await p.evaluate(() => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host && ses.host.S]) if (S) S.pulled = ['moon', 'double', 'gale', 'icy', 'wide', 'overkill', 'gifts', 'parcel', 'cocoa']; });
   const start = (await st(host)).players;
   await park(all, 0); await Promise.all(all.map((p) => aim(p, 0))); await same(all, 0);
   const parked = (await st(host)).players;
@@ -62,6 +65,23 @@ const part = process.argv[2] || 'drop';
   await Promise.all(all.map(fire)); all.push(cat); await same(all, 2);
   assert.ok((await st(host)).names.includes('Cat'));
   console.log('ok reconnect and late join');
+
+  } else if (part === 'ghost') {
+  // Bob is out. He haunts Ann from his own phone, and nobody has to wait for him.
+  const bobId = await bob.evaluate(() => [...window.__game.game.seats][0]);
+  await Promise.all(all.map((p) => until(p.nick + ' at the next drive', async () => { const s = await st(p); return s.n === 1 && s.stage === 'move' && s.phase === 'aim'; })));
+  const kill = (S, id) => { const q = S.players.find((o) => o.id === id); q.alive = false; q.hp = 0; q.out = 1; };
+  for (const p of all) await p.evaluate(`((kill, id) => { const { game: g, ses } = window.__game; kill(g.S, id); if (ses.host) kill(ses.host.S, id); if (g.seats.has(id)) { g.phase = 'wait'; g.cur = null; g.show(null); } g.status(); })(${kill}, '${bobId}')`);
+  await bob.locator('#ghost button', { hasText: 'Snowball' }).click(); await bob.locator('#ghost button', { hasText: 'Ann' }).click(); assert.match(await bob.textContent('#ghost'), /Snowball for Ann/);
+  const annHas = (p) => p.evaluate((id) => { const S = window.__game.game.S, q = S.players.find((o) => o.id === id); return { hp: q.hp, shield: q.shield, twist: S.twist, gifts: q.st.crates }; }, annId), before = await annHas(host);
+  await until('host heard Bob', () => host.evaluate(() => window.__game.ses.host.haunts.size === 1));
+  const two = [host, ann]; await park(two, 1); await Promise.all(two.map((p) => aim(p, 1)));
+  await same(all, 1); const after = await annHas(bob); console.log('Ann before and after:', JSON.stringify(before), JSON.stringify(after));
+  assert.equal(after.twist, 'shields'); if (after.gifts === before.gifts) assert.equal(after.hp + after.shield, before.hp + before.shield - 5, 'a shield takes the snowball first');
+  for (const p of all) assert.equal(await p.evaluate((id) => window.__game.game.S.players.find((q) => q.id === id).st.haunts, bobId), 1, p.nick + ' saw it');
+  assert.match(await bob.textContent('#ghost'), /Haunt someone/, 'free to choose again');
+  await Promise.all(two.map(fire)); await same(all, 2);
+  console.log('ok ghost on a phone of its own');
 
   } else if (part === 'reload') {
   // Ann reloads her page and gets her own tank back. Bob leaves for good.

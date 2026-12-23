@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as sim from '../js/sim.js';
 import { TWISTS, JOKES } from '../js/twists.js';
+import { SNOWBALL, scenes } from '../js/ghosts.js';
+import { Talk, LINES, line } from '../js/talk.js';
 import { WEAPONS } from '../js/weapons.js';
-import { botCommand, botMove } from '../js/bot.js';
+import { botCommand, botMove, botHaunt } from '../js/bot.js';
 
 const roster = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, color: i, hat: 0, team: i % 2, bot: 'normal' }));
 const match = (o = {}) => sim.createMatch({ seed: 7, map: 'hills', mode: 'party', rounds: 6, roster: roster(4), ...o });
@@ -22,6 +24,7 @@ test('simulation avoids maths that differs between browsers', () => {
 });
 
 test('full bot matches finish, on every map and mode, and replay identically', () => {
+  let haunted = 0;
   for (const map of Object.keys(sim.MAPS)) for (const mode of ['party', 'last', 'royale']) for (const turns of [false, true]) for (const teams of [false, true]) {
     const cfg = { seed: 99, map, mode, turns, teams, rounds: 5, crackers: true, roster: roster(teams ? 6 : 5).map((r, i) => ({ ...r, boost: i === 1 ? 60 : 0 })) };
     const A = sim.createMatch(cfg), B = sim.createMatch(cfg);
@@ -29,7 +32,8 @@ test('full bot matches finish, on every map and mode, and replay identically', (
     while (!A.over) {
       assert.ok(++guard < 400, `never ended ${map} ${mode} ${turns} ${teams}`);
       const moves = sim.activeIds(A).map((id) => botMove(A, id));
-      for (const S of [A, B, C]) { assert.equal(S.stage, 'move'); sim.applyMoves(S, JSON.parse(JSON.stringify(moves))); assert.equal(S.stage, 'aim'); }
+      const haunts = A.players.map((p) => { const h = sim.isGhost(A, p) && botHaunt(A, p.id); return h && { id: p.id, ...h }; }).filter(Boolean); if (haunts.length) haunted++;
+      for (const S of [A, B, C]) { assert.equal(S.stage, 'move'); sim.applyMoves(S, JSON.parse(JSON.stringify(moves)), JSON.parse(JSON.stringify(haunts))); assert.equal(S.stage, 'aim'); }
       C = sim.loadState(sim.saveState(C)); // someone rejoins between driving and aiming
       const cmds = sim.activeIds(A).map((id) => botCommand(A, id, 'normal'));
       const ticks = sim.runRound(A, cmds);
@@ -47,6 +51,7 @@ test('full bot matches finish, on every map and mode, and replay identically', (
     }
     sim.winner(A);
   }
+  assert.ok(haunted > 20, 'ghosts took part: ' + haunted);
 });
 
 test('every weapon resolves and does something', () => {
@@ -386,4 +391,51 @@ test('boosted players have more health and hit harder', () => {
     a.alive = false; sim.applyMoves(S, []); sim.runRound(S, []); assert.ok(a.alive && a.hp === 100 + boost);
   }
   assert.equal(match({ roster: roster(2).map((r) => ({ ...r, boost: 9000 })) }).players[0].hp, 100, 'only the offered steps');
+});
+
+test('ghosts: only the knocked out, once a round, and only at the living', () => {
+  const S = match({ mode: 'last', roster: roster(5) }), [a, b] = S.players;
+  assert.equal(sim.cleanHaunt(S, { k: 'wind' }, 'p0'), null, 'alive'); a.alive = false;
+  assert.deepEqual(sim.cleanHaunt(S, { k: 'snow', to: 'p1', x: 9 }, 'p0'), { id: 'p0', k: 'snow', to: 'p1' });
+  for (const bad of [null, {}, { k: 'nuke', to: 'p1' }, { k: 'constructor' }, { k: 'snow' }, { k: 'snow', to: 'p0' }, { k: 'gift', to: 'nobody' }]) assert.equal(sim.cleanHaunt(S, bad, 'p0'), null, JSON.stringify(bad));
+  const twice = { id: 'p0', k: 'snow', to: 'p1' };
+  sim.applyMoves(S, [], [twice, twice]); assert.equal(b.hp, 100 - SNOWBALL); assert.equal(sim.cleanHaunt(S, twice, 'p0'), null);
+  sim.runRound(S, []); assert.ok(sim.cleanHaunt(S, twice, 'p0'), 'again next round');
+  const P = match(); P.players[0].alive = false; assert.equal(sim.cleanHaunt(P, twice, 'p0'), null, 'in party mode you just come back');
+  const T = match({ mode: 'last', teams: true, roster: roster(4) }); T.players[0].alive = false;
+  assert.equal(sim.cleanHaunt(T, { k: 'snow', to: 'p2' }, 'p0'), null, 'not at a teammate'); assert.ok(sim.cleanHaunt(T, { k: 'gift', to: 'p2' }, 'p0')); assert.ok(sim.cleanHaunt(T, { k: 'snow', to: 'p1' }, 'p0'));
+});
+
+test('ghosts annoy, but can never knock anyone out or win', () => {
+  const S = match({ mode: 'last', roster: roster(8) }), v = S.players[0]; S.players.slice(2).forEach((p) => { p.alive = false; p.out = 1; });
+  const all = S.players.slice(2).map((p) => ({ id: p.id, k: 'snow', to: 'p0' }));
+  v.shield = 7; sim.applyMoves(S, [], all); assert.equal(v.shield, 0); assert.equal(v.hp, 100 - (3 * SNOWBALL - 7), 'only the first three hurt');
+  assert.equal(S.events.filter((e) => e.e === 'haunt').length, 6);
+  sim.runRound(S, []); v.hp = 3; S.twist = 'double'; sim.applyMoves(S, [], all); assert.ok(v.alive); assert.equal(v.hp, 1); assert.ok(S.players.slice(2).every((p) => p.score === 0 && p.st.haunts === 2));
+});
+
+test('ghosts: a gift lands beside someone, on land, and the wind really turns', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const S = match({ seed, mode: 'royale', roster: roster(4) }); S.land = seed % 2 ? 16 : 46; S.crates = []; S.players[0].alive = S.players[1].alive = false;
+    const q = S.players[2], a = seed * 0.7, r = sim.landLimit(S.land) - 0.5; q.x = Math.sin(a) * r; q.z = Math.cos(a) * r; const was = S.wind.join();
+    sim.applyMoves(S, [], [{ id: 'p0', k: 'gift', to: 'p2' }, { id: 'p1', k: 'wind' }]);
+    assert.equal(S.crates.length, 1); const c = S.crates[0], d = Math.hypot(c.x - q.x, c.z - q.z);
+    assert.ok(d > sim.REACH && d < 9, 'distance ' + d); assert.ok(Math.hypot(c.x, c.z) < sim.landLimit(S.land)); assert.notEqual(S.wind.join(), was); assert.ok(sim.windInfo(S).str >= 7);
+  }
+  assert.deepEqual(scenes([1, 2, 3, 4, 5].map((k) => ({ k: 'snow', to: 'p' + k }))).map((l) => l.length), [1, 1, 3]); assert.deepEqual(scenes([{ k: 'snow', to: 'a' }, { k: 'gift', to: 'a' }]).length, 1);
+});
+
+test('talking tanks: every phone says the same, about one remark a shot, and last words always', () => {
+  for (const [k, l] of Object.entries(LINES)) { assert.ok(l.length >= 3, k); for (const t of l) assert.ok(t.length < 46, t); for (let n = 0; n < 99; n++) for (const who of ['Gran', '']) assert.ok(!/undefined|[{}]|^ | gets? no.*you| ,|, ?[.!?]/.test(line(k, n, who)), line(k, n, who)); }
+  let shots = 0, lines = 0; const kinds = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    const S = match({ seed, mode: 'last', roster: roster(5) }), T = sim.loadState(sim.saveState(S)), A = new Talk(), B = new Talk(), said = [[], []];
+    for (let r = 0; r < 3 && !S.over; r++) {
+      const cmds = sim.activeIds(S).map((id) => botCommand(S, id, 'normal'));
+      [[S, A], [T, B]].forEach(([M, ear], k) => { sim.applyMoves(M, []); M.events.length = 0; sim.startRound(M, cmds); let more = true; while (more) { more = sim.stepRound(M); const kos = M.events.filter((e) => e.e === 'ko'), out = ear.hear(M.events, M); for (const e of kos) assert.ok(out.some((o) => o.i === e.i && LINES.ko.some((t) => o.text.startsWith(t.split('{')[0]))), 'last words'); if (!k) shots += M.events.filter((e) => e.e === 'fire').length; said[k].push(...out); M.events.length = 0; } sim.finishRound(M); M.events.length = 0; });
+    }
+    assert.deepEqual(said[0], said[1]); lines += said[0].length; for (const s of said[0]) for (const [k, l] of Object.entries(LINES)) if (l.includes(s.text)) kinds.add(k);
+  }
+  assert.ok(lines / shots > 0.45 && lines / shots < 1.25, `${lines} lines for ${shots} shots`);
+  for (const k of ['hit', 'big', 'near', 'far', 'ko']) assert.ok(kinds.has(k), 'never heard ' + k);
 });

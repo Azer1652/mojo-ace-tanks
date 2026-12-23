@@ -2,7 +2,8 @@
 // gathers commands, and tells everyone (itself included) when a volley fires.
 // It works out each result immediately and never waits for the 3D playback.
 import * as sim from './sim.js';
-import { botCommand, botMove } from './bot.js';
+import { botCommand, botMove, botHaunt } from './bot.js';
+import { hauntSecs } from './ghosts.js';
 import { PROTOCOL } from './config.js';
 import { CRACKER } from './twists.js';
 
@@ -16,7 +17,7 @@ export class Host {
     this.net = net; this.room = room || ''; this.deliver = deliver;
     this.set = { ...DEFAULTS, ...settings };
     this.roster = []; this.links = new Map(); // link -> player id
-    this.phase = 'lobby'; this.S = null; this.done = new Map(); this.live = new Map(); this.joins = [];
+    this.phase = 'lobby'; this.S = null; this.done = new Map(); this.live = new Map(); this.joins = []; this.haunts = new Map(); // ghost id -> mischief waiting for its moment
     if (saved) {
       this.set = saved.set; this.roster = saved.roster.map((r) => ({ ...r, on: !!(r.bot || r.local) }));
       if (saved.snap) { this.S = sim.loadState(saved.snap); this.phase = 'resolve'; this.until = Date.now() + 6000; }
@@ -102,6 +103,8 @@ export class Host {
   /** A message from a player, whether over the network or on this device. */
   fromPlayer(id, m, link) {
     if (m.t === 'emote') return this.send({ t: 'emote', id, k: m.k | 0 });
+    // Ghosts never hold up the game: they may choose at any time.
+    if (m.t === 'haunt') { if (this.S && this.phase !== 'lobby') this.haunts.set(id, { k: String(m.k), to: String(m.to) }); return; }
     // Anything for a stage that has already ended is ignored: once everyone has
     // parked, nobody can move.
     if (!this.staged() || m.n !== this.S.n || m.stage !== this.phase || !sim.activeIds(this.S).includes(id)) return;
@@ -124,7 +127,7 @@ export class Host {
     if (this.roster.length < 2) return;
     const maps = Object.keys(sim.MAPS);
     const map = this.set.map === 'random' ? maps.filter((m) => !this.S || m !== this.S.cfg.map)[Math.floor(Math.random() * (maps.length - (this.S ? 1 : 0)))] : this.set.map;
-    this.joins = [];
+    this.joins = []; this.haunts.clear();
     this.S = sim.createMatch({ ...this.set, map, seed: Math.floor(Math.random() * 2 ** 31), roster: this.roster });
     this.phase = 'resolve';
     this.until = Date.now() + 2600;
@@ -175,10 +178,24 @@ export class Host {
       if (!m && r) m = r.on && !r.bot ? sim.cleanMove(S, this.live.get(id), id) : botMove(S, id);
       if (m) moves.push(m);
     }
-    const n = S.n;
-    sim.applyMoves(S, moves); S.events.length = 0;
-    this.send({ t: 'moved', n, moves });
-    this.save(); this.beginStage();
+    const n = S.n, haunts = this.mischief();
+    sim.applyMoves(S, moves, haunts); S.events.length = 0;
+    this.send({ t: 'moved', n, moves, haunts });
+    this.save();
+    if (!haunts.length) return this.beginStage();
+    this.phase = 'haunt'; this.until = Date.now() + hauntSecs(haunts) * 1000; // let everyone watch
+  }
+  /** Collects what the ghosts have chosen since last time. */
+  mischief() {
+    const S = this.S, out = [];
+    for (const p of S.players) {
+      if (!sim.isGhost(S, p)) { this.haunts.delete(p.id); continue; }
+      if (p.haunted === S.round) continue; // once a round; keep it for the next one
+      const r = this.roster.find((q) => q.id === p.id), c = sim.cleanHaunt(S, this.haunts.get(p.id) || (r && r.bot ? botHaunt(S, p.id) : null), p.id);
+      this.haunts.delete(p.id);
+      if (c) out.push(c);
+    }
+    return out;
   }
   tick() {
     const now = Date.now();
@@ -186,6 +203,7 @@ export class Host {
       if (this.S.over) { this.phase = 'over'; this.save(); } else this.beginStage();
       return;
     }
+    if (this.phase === 'haunt' && now >= this.until) return this.beginStage();
     if (!this.staged()) return;
     if (this.phase === 'move') this.botGrabs();
     const ids = sim.activeIds(this.S), seat = (id) => this.roster.find((r) => r.id === id);
