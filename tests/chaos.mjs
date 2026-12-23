@@ -54,7 +54,7 @@ export async function evening(seed, mood = 'rough', o = {}) {
       if (see('lobby')) { this.settled = true; if (this.host) this.lobby(p, tap); return; }
       if (see('busy')) return;
       this.settled = true;
-      if (see('film')) { if (chance(calm ? 0.5 : 0.06)) tap('f-skip'); return; }
+      if (see('film')) { if (chance(calm || p.$('f-skip').textContent === 'Continue' ? 0.5 : 0.06)) tap('f-skip'); return; } // the podium waits for a tap once the winner is known
       if (see('results')) { this.done = p.ses.last && p.ses.last.cup ? p.ses.last.cup.played : 0; if (this.host) this.results(p, tap); return; }
       if (see('pass')) return tap('pass-go');
       if (see('ghost') && chance(0.4)) { const b = pick(p.$('ghost').querySelectorAll('button')); if (b) b.click(); }

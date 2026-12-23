@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { TRACKS, getTrack, locate, spot, VERGE, wrap } from '../js/race/track.js';
 import * as C from '../js/race/car.js';
 import { Race } from '../js/race/host.js';
+import { PROTOCOL } from '../js/config.js';
 
 const drive = (t, inp, o = {}, slot = 0) => { const c = C.newCar(t, slot), n = { wall: 0, turbo: 0, off: 0, ticks: 0 }; while (c.dist < (o.laps || 2) * t.len && n.ticks < 60 * 200) { for (const e of C.stepCar(c, inp(c, n.ticks), t, o)) n[e] = (n[e] || 0) + 1; if (c.off) n.off++; n.ticks++; assert.ok(Number.isFinite(c.x + c.z + c.h) && Math.abs(c.d) <= t.wide + VERGE, 'on the road, or beside it'); } return { c, ...n }; };
 
@@ -74,3 +75,8 @@ test('the host reloads in the middle of a race', () => fake(() => {
   now += 5000; const g = make({ saved: JSON.parse(store['mat-host']) }); assert.equal(g.S.id, id); assert.equal(g.phase, 'race'); const bob = Object.assign(person(g, 'b'), { S: id, c: b.c, ran: b.ran, fin: false }); run(1500, () => { if (k++ % 5 === 0) bob.go(); }); assert.ok(g.cars.every((q, i) => q.c.dist > d[i] + 60), 'everyone has driven on'); run(60000, () => { if (g.phase === 'race' && k++ % 5 === 0) bob.go(); }); assert.equal(g.phase, 'over'); assert.ok(g.verdict().rows.every((r) => r.time)); delete globalThis.localStorage;
 }));
 test('elves alone on the television race to the end', () => fake(() => { const h = make(); h.addBot('easy'); h.addBot('hard'); h.start(); run(30000); assert.equal(h.phase, 'race'); run(40000); assert.equal(h.phase, 'over'); assert.ok(h.verdict().rows.every((r) => r.time)); assert.ok(h.of('go').length > 5 && h.of('go').every((m, i, l) => m.clock < 0 && (!i || m.clock > l[i - 1].clock)), 'the clock is told before the start'); }));
+test('a full room: whoever lost their seat to an elf gets it back after the match, not during it', () => fake(() => {
+  const h = make(), said = [], link = { send: (m) => said.push(m), close() {} }, knock = () => { said.length = 0; h.onMsg({ t: 'hello', v: PROTOCOL, id: 'late', name: 'Bob', color: 0, hat: 0 }, link); return said.find((m) => m.t === 'no'); };
+  h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); for (let k = 0; k < 7; k++) h.addBot('hard'); h.start(); run(9000); assert.match(knock().why, /full.*elf's place/); assert.equal(h.roster.length, 8); h.home(h.S.players.findIndex((p) => p.id === 'a'), 30000, 14000); run(60000); assert.equal(h.phase, 'over');
+  assert.equal(knock(), undefined); assert.equal(h.roster.length, 8); assert.ok(h.roster.some((r) => r.id === 'late')); assert.equal(h.S.players.length, 8); h.start(); assert.ok(h.S.players.some((p) => p.id === 'late'), 'and is in the next one');
+}));

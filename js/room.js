@@ -121,8 +121,8 @@ export class Room {
     } else {
       if (this.roster.length >= MAX_PLAYERS) {
         const spare = this.roster.findIndex((q) => q.bot);
-        if (this.phase !== 'lobby' || spare < 0) return link.send({ t: 'no', why: `This game is full (${MAX_PLAYERS} players).` });
-        this.roster.splice(spare, 1); // people take a bot's seat
+        if (!/^(lobby|over)$/.test(this.phase) || spare < 0) return link.send({ t: 'no', why: `This game is full (${MAX_PLAYERS} players).${spare < 0 ? '' : ' You can take an elf\'s place as soon as this match is over.'}` });
+        this.roster.splice(spare, 1); // people take a bot's seat, but not in the middle of a match
       }
       r = this.add({ id, name: m.name, color: m.color, hat: m.hat, assist: m.assist });
       if (this.phase !== 'lobby') this.late(r);
