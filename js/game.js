@@ -47,7 +47,7 @@ export class Game {
     if (fresh) this.mem = {};
     this.view.load(S, this.seats); this.view.orbit.zoom = 1;
     this.wide = false; this.show(null); this.chips(); this.wind(); this.status();
-    if (fresh && !this.demo) this.banner(sim.MAPS[S.cfg.map], S.cfg.mode === 'party' ? `${S.cfg.rounds} rounds. Most points wins.` : 'Last tank standing wins.');
+    if (fresh && !this.demo) this.banner(sim.MAPS[S.cfg.map], { party: `${S.cfg.rounds} rounds. Most points wins.`, last: 'Last tank standing wins.', royale: 'The ground breaks off every round. Last tank standing wins.' }[S.cfg.mode]);
     if (S.over) this.finish();
   }
 
@@ -113,7 +113,7 @@ export class Game {
     const a = c.yaw + (Math.atan2(jx, jy) * 180) / Math.PI, d = DRIVE * mag * dt, S = this.S, dx = sim.dsin(a), dz = -sim.dcos(a);
     let turn = a - c.hull; turn -= Math.round(turn / 360) * 360; c.hull += clamp(turn, -400 * dt, 400 * dt);
     const x = c.x + dx * d, z = c.z + dz * d, grade = (sim.heightAt(S.H, c.x + dx * 0.8, c.z + dz * 0.8) - sim.heightAt(S.H, c.x, c.z)) / 0.8;
-    if (grade > 1.25 || Math.hypot(x, z) > sim.ARENA_R) return;
+    if (grade > 1.25 || (Math.hypot(x, z) > sim.landLimit(S.land) && Math.hypot(x, z) > Math.hypot(c.x, c.z))) return;
     for (const p of S.players) if (p.alive && p.id !== c.id) { const o = this.pose(p), n = Math.hypot(o.x - x, o.z - z); if (n < 3.1 && n < Math.hypot(o.x - c.x, o.z - c.z)) return; }
     c.x = x; c.z = z; c.fuel = Math.max(0, c.fuel - d * (1 + Math.max(0, grade) * 0.7)); this.dirty = true;
   }
@@ -133,7 +133,7 @@ export class Game {
       const at = { x: c.x, z: c.z, y: sim.heightAt(this.S.H, c.x, c.z) }, W = WEAPONS[c.w], full = this.helper.has(c.id);
       if (this.stage === 'move' || W.kind === 'heal') this.view.setAim(null);
       else { const t = sim.tracePath(this.S, at, c, c.w, full ? 700 : 50, full ? 4 : 3); this.view.setAim(t.pts, full && t.landed ? t : null, W.r || 3); }
-      this.readout(); this.unsent = true;
+      this.readout(); if (this.stage === 'move') this.describe(); this.unsent = true;
     }
     const now = performance.now();
     if (this.unsent && now - (this.sentAt || 0) > 220) {
@@ -147,7 +147,7 @@ export class Game {
   startResolve(m) {
     if (this.phase === 'aim') { const c = this.cur; this.mem[c.id] = { ...this.mem[c.id], pitch: c.pitch, power: c.power, w: c.w }; this.cur = null; }
     $('pass').hidden = true;
-    this.round = m; this.phase = 'resolve'; this.acc = 0; this.follow = null; this.focus = null; this.trace = null; this.gain = {};
+    this.round = m; this.phase = 'resolve'; this.acc = 0; this.follow = null; this.focus = null; this.trace = null; this.wide = false; $('b-view').classList.remove('on');
     this.view.setAim(null); this.view.setGhost(null); this.view.setRange(0, 0, 0); this.show(null); this.stage = null;
     sim.startRound(this.S, m.cmds); this.live = {}; this.locked.clear(); this.chips(); this.status(); this.events();
     const mine = m.cmds.find((c) => this.seats.has(c.id));
@@ -166,16 +166,17 @@ export class Game {
     if (id && this.trace) (this.mem[id] = this.mem[id] || {}).ghost = this.trace.pts;
     sim.finishRound(S, this.round.joins);
     this.phase = 'wait';
+    this.events(); // the island may have lost its rim
     this.view.refresh(); this.chips(); this.wind();
     if (sim.hashState(S) !== this.round.hash) { console.warn('out of step with host, resyncing'); return this.on.sync(); }
     if (S.over) return this.finish();
     this.status();
     if (!this.demo && S.cfg.mode === 'party' && S.round === S.cfg.rounds && (!S.cfg.turns || S.turn === 0)) this.banner('Final round', 'Make it count.');
-    else if (!this.demo && S.cfg.mode === 'last' && S.round === 9 && !this.sd) { this.sd = true; this.banner('Sudden death', 'Every hit does more damage from here.'); }
+    else if (!this.demo && sim.knockout(S) && S.round === 9 && !this.sd) { this.sd = true; this.banner('Sudden death', 'Every hit does more damage from here.'); }
     if (this.pending) this.startStage();
   }
   events() {
-    const S = this.S, nm = (i) => S.players[i].name;
+    const S = this.S, nm = (i) => S.players[i].name, sunk = new Set();
     for (const ev of S.events) {
       this.view.event(ev);
       if (ev.e === 'boom') { this.focus = { x: ev.x, y: ev.y, z: ev.z, t: this.view.time, mine: ev.o === this.me }; sfx.boom(ev.r); if (ev.o === this.me) buzz(Math.min(120, ev.r * 14)); }
@@ -183,9 +184,12 @@ export class Game {
         this.view.floater(ev.i, ev.amt, ev.i === this.me ? 'ouch' : '');
         if (ev.glass > 0 && ev.o >= 0 && ev.o !== ev.i) this.toast(`${nm(ev.o)}: trick shot off the glass!`, S.players[ev.o].color);
         this.chips();
-      } else if (ev.e === 'ko') { this.toast(ev.o === ev.i ? `${nm(ev.i)} knocked themselves out` : `${nm(ev.o)} knocked out ${nm(ev.i)}`, S.players[ev.o].color); sfx.ko(); if (ev.i === this.me) buzz([80, 60, 160]); }
+      } else if (ev.e === 'ko') { this.toast(sunk.has(ev.i) ? `${nm(ev.i)} went down with the ice` : ev.o === ev.i ? `${nm(ev.i)} knocked themselves out` : `${nm(ev.o)} knocked out ${nm(ev.i)}`, S.players[ev.o].color); sfx.ko(); if (ev.i === this.me) buzz([80, 60, 160]); }
       else if (ev.e === 'crate') { this.toast(`${nm(ev.i)} opened a gift` + (this.seats.has(S.players[ev.i].id) ? ': ' + ev.got.map((g) => WEAPONS[g].name).join(' and ') : ''), S.players[ev.i].color); sfx.crate(); }
       else if (ev.e === 'heal') { this.view.floater(ev.i, ev.amt, 'heal'); sfx.heal(); this.chips(); }
+      else if (ev.e === 'fire') { if (ev.last) this.toast(`${nm(ev.i)} gets one last shot`, S.players[ev.i].color); this.follow = null; this.focus = null; this.shotW = ev.w; sfx.fire(); this.chips(); this.status(); }
+      else if (ev.e === 'shrink') { this.focus = null; sfx.crack(); if (this.seats.size) buzz([60, 40, 60, 40, 120]); }
+      else if (ev.e === 'plunge') { sunk.add(ev.i); this.toast(`${nm(ev.i)} fell off the edge`, S.players[ev.i].color); sfx.splash(); }
       else if (sfx[ev.e]) sfx[ev.e]();
     }
     S.events.length = 0;
@@ -218,18 +222,16 @@ export class Game {
     const S = this.S, c = this.cur;
     if (this.demo) return { mode: 'orbit', spin: 5, ty: this.view.w < this.view.h ? -12 : 4 };
     if (this.phase === 'aim' && !this.wide) return { mode: 'aim', x: c.x, z: c.z, yaw: c.yaw, pitch: c.pitch };
-    if (this.phase === 'resolve' && this.me >= 0) {
-      const b = this.trace && this.trace.live && S.proj.find((q) => q.id === this.trace.id);
-      if (b) return { mode: 'chase', ...b };
-      const kids = this.trace && S.proj.filter((q) => q.o === this.me && !(q.wait > 0));
-      if (kids && kids.length) { const k = kids[kids.length >> 1]; return { mode: 'spot', x: k.x, y: k.y, z: k.z }; }
-      if (this.focus && this.focus.mine && this.view.time - this.focus.t < 1.1) return { mode: 'spot', ...this.focus };
-      if (!this.trace && S.t < 60) { const p = S.players[this.me]; return { mode: 'aim', x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch }; }
-    }
-    if (this.phase === 'resolve' && S.cfg.turns) {
-      const b = S.proj.find((q) => !(q.wait > 0));
-      if (b) return b.st === 0 ? { mode: 'chase', ...b } : { mode: 'spot', x: b.x, y: b.y, z: b.z };
-      if (this.focus && this.view.time - this.focus.t < 1.4) return { mode: 'spot', ...this.focus };
+    if (this.phase === 'resolve' && !this.wide) {
+      // One shot at a time: watch the shooter, ride the shell, see it land.
+      const air = S.proj.filter((q) => !(q.wait > 0)), since = this.focus ? this.view.time - this.focus.t : 99;
+      let b = air.find((q) => q.id === this.follow);
+      if (!b && air.length) { b = air[air.length >> 1]; this.follow = b.id; }
+      if (b && b.st === 0 && WEAPONS[b.w].tier >= 0) return { mode: 'chase', ...b };
+      if (b) return { mode: 'spot', x: b.x, y: b.y, z: b.z };
+      if (this.focus && (S.proj.length || since < 0.8 || (!S.queue.length && since < 1.6))) return { mode: 'spot', ...this.focus };
+      const p = S.players[S.queue.length ? S.queue[0].i : S.shooter];
+      if (p && (S.queue.length || !this.focus)) return { mode: 'aim', x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch };
     }
     if (this.phase === 'wait' && this.hold && this.view.time < this.hold.until && !this.wide) return this.hold.cam;
     if (this.phase === 'wait' && S.cfg.turns && !this.wide) { const p = S.players[S.turn], o = this.pose(p); return { mode: 'aim', x: o.x, z: o.z, yaw: o.yaw, pitch: o.pitch }; }
@@ -239,20 +241,20 @@ export class Game {
   // ---------- HUD ----------
   show(what) { $('controls').hidden = what !== 'aim'; document.body.dataset.stage = this.stage || 'move'; $('emotes').hidden = true; document.body.classList.toggle('aiming', what === 'aim'); if (what !== 'aim') this.view.hideTags = false; }
   chips() {
-    const S = this.S, box = $('chips'), last = S.cfg.mode === 'last';
+    const S = this.S, box = $('chips'), last = sim.knockout(S), firing = this.phase === 'resolve' ? S.shooter : S.cfg.turns && !S.over ? S.turn : -1;
     box.replaceChildren(...S.players.map((p, i) => {
       const c = el('div', 'chip'); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', p.hp + '%');
       if (this.seats.has(p.id)) c.classList.add('me'); if (!p.alive) c.classList.add('dead');
-      if (S.cfg.turns && !S.over && i === S.turn) c.classList.add('turn'); if (this.locked.has(p.id)) c.classList.add('locked');
+      if (i === firing) c.classList.add('turn'); if (this.locked.has(p.id)) c.classList.add('locked');
       if (S.cfg.teams) c.classList.add(p.team ? 'elves' : 'santas');
-      c.append(el('b', '', p.name), el('span', '', last ? (p.alive ? p.hp + ' hp' : 'out') : String(p.score)));
+      c.append(el('b', '', p.name), el('span', '', last ? (p.alive ? '♥' + p.hp : 'out') : String(p.score)));
       return c;
     }));
     $('round').textContent = last ? `Round ${S.round}` : `Round ${Math.min(S.round, S.cfg.rounds)}/${S.cfg.rounds}`;
   }
   status() {
     const S = this.S; let t = '';
-    if (this.phase === 'wait' && !this.demo) {
+    if (this.phase === 'wait' && this.stage && !this.demo) {
       const left = sim.activeIds(S).filter((id) => !this.locked.has(id)).map((id) => S.players.find((p) => p.id === id).name);
       const me = S.players.find((p) => this.seats.has(p.id));
       const doing = this.stage === 'move' ? 'driving' : 'aiming';
@@ -261,6 +263,7 @@ export class Game {
       if (me && !me.alive) t = 'You are out. ' + t;
       if (this.seats.size === 1 && !me) t = 'You join next round';
     }
+    if (this.phase === 'resolve' && !this.demo && S.shooter >= 0) t = `${S.players[S.shooter].name} fires ${WEAPONS[this.shotW || 'snowball'].name}`;
     $('status').textContent = t; $('status').hidden = !t;
     $('stage').hidden = this.demo || !(this.phase === 'aim' || (this.phase === 'wait' && this.stage)); $('stage').dataset.at = this.stage || '';
   }
@@ -295,7 +298,9 @@ export class Game {
     const on = box.querySelector('.on'); if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + 35;
   }
   describe() {
-    if (this.stage === 'move') { $('w-name').textContent = 'Drive'; $('w-desc').textContent = 'Find cover or grab a gift. The ring shows your fuel.'; return; }
+    if (this.stage === 'move') { $('w-name').textContent = 'Drive'; const c = this.cur, out = Math.hypot(c.x, c.z) > sim.landLimit(sim.nextLand(this.S));
+      $('w-desc').textContent = out ? 'Get inside the red ring! The ground out here breaks off this round.' : 'Find cover or grab a gift. The green ring shows your fuel.'; $('about').classList.toggle('danger', out); return; }
+    $('about').classList.remove('danger');
     const W = WEAPONS[this.cur.w];
     $('w-name').textContent = W.name; $('w-desc').textContent = W.desc; $('fire-t').textContent = W.kind === 'heal' ? 'DRINK' : 'FIRE';
   }

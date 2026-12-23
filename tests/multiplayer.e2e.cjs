@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const URL_ = 'http://localhost:8123/?peer=localhost:9000';
 const st = (p) => p.evaluate(() => { const { game, ses } = window.__game, S = game.S; return { phase: game.phase, stage: game.stage, demo: game.demo, n: S && S.n, players: S && S.players.map((q) => [q.id, q.hp, q.score, q.x, q.z, q.hand.length]), names: S && S.players.map((q) => q.name), roster: ses && ses.last && ses.last.roster.map((r) => [r.name, r.on]) }; });
-const until = async (what, fn, ms = 25000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 150)); } };
+const until = async (what, fn, ms = 45000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 150)); } };
 const part = process.argv[2] || 'drop';
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
@@ -34,6 +34,7 @@ const part = process.argv[2] || 'drop';
   await until('Ann sees three', async () => ((await st(ann)).roster || []).length === 3);
   console.log('ok lobby', code);
 
+  if (part === 'reload') await host.locator('#settings button', { hasText: 'Battle royale' }).click();
   await host.click('#b-start');
   const all = [host, ann, bob];
   const start = (await st(host)).players;
@@ -44,9 +45,11 @@ const part = process.argv[2] || 'drop';
   await ann.evaluate(() => { const { game, ses } = window.__game, c = game.cur; game.joy = [0, 1]; for (const stage of ['move', 'aim']) for (const t of ['done', 'live']) ses.net.send({ t, n: game.S.n, stage, c: { x: c.x + 5, z: c.z }, a: { x: c.x + 5, z: c.z } }); });
   await ann.waitForTimeout(700);
   for (const p of all) assert.deepEqual((await st(p)).players, parked);
-  assert.equal(await host.evaluate((id) => { const g = window.__game.game; return g.pose(g.S.players.find((q) => q.id === id)).x; }, parked[1][0]), parked[1][3], 'Ann looks parked to others');
+  const annId = await ann.evaluate(() => [...window.__game.game.seats][0]);
+  for (const p of [host, bob]) assert.equal(await p.evaluate((id) => { const g = window.__game.game; return g.pose(g.S.players.find((q) => q.id === id)).x; }, annId), parked.find((q) => q[0] === annId)[3], 'Ann looks parked to ' + p.nick);
   console.log('ok driving ends before aiming starts');
   await Promise.all(all.map(fire)); await same(all, 1);
+  if (part === 'reload') for (const p of all) assert.equal(await p.evaluate(() => window.__game.game.S.land), 41, p.nick + ' sees the smaller island');
   console.log('ok volley 1 identical on three phones');
 
   if (part === 'drop') {

@@ -126,7 +126,7 @@ function toLobby() { if (!demo) startDemo(); screen('lobby'); }
 const seg = (label, opts, cur, pick, off) => { const w = el('div', 'opt'); w.append(el('label', '', label)); const s = el('div', 'seg'); for (const [v, t] of opts) { const b = el('button', v === cur ? 'on' : '', t); b.type = 'button'; b.disabled = off; b.onclick = () => { sfx.tap(); pick(v); }; s.append(b); } w.append(s); return w; };
 function settingsUI(box, set, change, off, local) {
   const list = [
-    seg('Goal', [['party', 'Most points'], ['last', 'Last one standing']], set.mode, (v) => change({ mode: v }), off),
+    seg('Goal', [['party', 'Most points'], ['last', 'Last one standing'], ['royale', 'Battle royale']], set.mode, (v) => change({ mode: v }), off),
   ];
   if (!local) list.push(seg('Firing', [[false, 'All at once'], [true, 'Take turns']], set.turns, (v) => change({ turns: v }), off));
   if (set.mode === 'party') list.push(seg('Rounds', [[5, '5'], [8, '8'], [12, '12']], set.rounds, (v) => change({ rounds: v }), off));
@@ -151,9 +151,9 @@ function lobby(m) {
     $('code').textContent = m.room;
     const q = qrcode(0, 'M'); q.addData(joinUrl(m.room)); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
   }
-  $('lobby-title').textContent = net ? (host ? 'Get everyone in' : 'You\'re in') : 'Who\'s playing?';
+  $('lobby-title').textContent = net ? (host ? 'Get everyone in' : 'You\'re in') : ses.solo ? 'You against the elves' : 'Who\'s playing?';
   $('roster').replaceChildren(...m.roster.map((r) => rosterRow(r, m.set, host)));
-  $('add-local').hidden = !ses.local; $('b-bot').hidden = !host || m.roster.length >= 8; $('tv-row').hidden = !(host && net);
+  $('add-local').hidden = !ses.local || !!ses.solo; $('b-bot').hidden = !host || m.roster.length >= 8; $('tv-row').hidden = !(host && net);
   if (host) $('tv').checked = !m.roster.some((r) => r.id === myId);
   settingsUI($('settings'), m.set, (c) => { host.change(c); const { mode, turns, rounds, secs, map, teams } = host.set; if (net) try { localStorage.setItem('mat-set', JSON.stringify({ mode, turns, rounds, secs, map, teams })); } catch { /* fine */ } }, !host, !!ses.local);
   $('b-start').hidden = !host; $('b-start').disabled = m.roster.length < 2; $('b-start').textContent = m.roster.length < 2 ? 'Need two tanks' : 'Start';
@@ -178,10 +178,9 @@ function addLocal() {
 function practice() {
   if (!needName()) return;
   const host = new Host({ deliver: onMsg, settings: { secs: 0 } });
-  ses = { role: 'local', host, local: [{ id: myId, name: me.name, assist: me.assist }] };
+  ses = { role: 'local', solo: true, host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   game.seats = new Set([myId]); for (let k = 0; k < 3; k++) host.addBot(k ? 'normal' : 'easy');
-  host.start();
 }
 
 // ---------- results ----------

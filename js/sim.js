@@ -18,6 +18,12 @@ export const DT = 1 / 60;
 export const FUEL = 14;
 export const MAX_HAND = 6;
 export const MAX_PLAYERS = 8;
+// Battle royale: the island loses SHRINK metres of radius per round, down to
+// MIN_LAND. SHRINK is well under FUEL, so one drive is enough to get to safety.
+export const SHRINK = 5;
+export const MIN_LAND = 16;
+const EDGE_GAP = 2.2; // tanks park this far from the cliff
+const PLUNGE = 35;
 const TANK_HIT = 1.7;
 const FLOOR = 0.4;
 const HMAX = 30;
@@ -157,16 +163,16 @@ function flatten(S, x, z) {
 // ---------- match setup ----------
 
 /**
- * cfg: { seed, map, mode: 'party'|'last', turns: bool, rounds, teams: bool,
+ * cfg: { seed, map, mode: 'party'|'last'|'royale', turns: bool, rounds, teams: bool,
  *        roster: [{ id, name, color, hat, team, bot, assist }] }
  */
 export function createMatch(cfg) {
   const S = {
     cfg: { seed: cfg.seed | 0, map: cfg.map, mode: cfg.mode, turns: !!cfg.turns, rounds: cfg.rounds, teams: !!cfg.teams },
-    n: 0, stage: 'move', round: 1, turn: 0, rng: cfg.seed | 0, over: false,
+    n: 0, stage: 'move', round: 1, turn: 0, rng: cfg.seed | 0, over: false, land: ARENA_R,
     H: makeTerrain(cfg.map, cfg.seed | 0),
     players: [], crates: [], wind: [0, 0], crateId: 0,
-    events: [], proj: [], queue: [], t: 0, still: 0,
+    events: [], proj: [], queue: [], t: 0, still: 0, since: 0, shooter: -1,
   };
   const roster = cfg.roster.slice(0, MAX_PLAYERS);
   // Teams start on opposite sides of the globe.
@@ -192,7 +198,7 @@ function newPlayer(r) {
   return {
     id: r.id, name: r.name, color: r.color, hat: r.hat, team: r.team | 0, bot: r.bot || null, assist: !!r.assist,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 45, hull: 0,
-    hp: 100, alive: true, score: 0, kos: 0, falls: 0, hand: [], by: -1,
+    hp: 100, alive: true, score: 0, kos: 0, out: 0, hand: [], by: -1,
     st: { self: 0, best: 0, glass: 0, far: 0, crates: 0 },
   };
 }
@@ -229,7 +235,7 @@ export function windInfo(S) {
 function openSpot(S, avoidMin) {
   let best = null, bestD = -1;
   for (let k = 0; k < 14; k++) {
-    const a = rnd(S) * 360, d = Math.sqrt(rnd(S)) * 38, x = d * dsin(a), z = d * dcos(a);
+    const a = rnd(S) * 360, d = Math.sqrt(rnd(S)) * Math.min(38, landLimit(S.land) - 2), x = d * dsin(a), z = d * dcos(a);
     let near = 1e9;
     for (const q of S.players) if (q.alive) near = Math.min(near, (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z));
     if (near > bestD) { bestD = near; best = [x, z]; }
@@ -240,6 +246,38 @@ function openSpot(S, avoidMin) {
 function dropCrate(S) {
   const [x, z] = openSpot(S, 8);
   S.crates.push({ id: ++S.crateId, x, z });
+}
+
+/** Modes where a knocked-out tank stays out. */
+export const knockout = (S) => S.cfg.mode !== 'party';
+export const nextLand = (S) => (S.cfg.mode === 'royale' ? Math.max(MIN_LAND, S.land - SHRINK) : S.land);
+/** How far from the middle a tank may stand on an island of this radius. */
+export const landLimit = (land) => (land >= ARENA_R ? ARENA_R : land - EDGE_GAP);
+
+/** Breaks the rim off the island. */
+function shrink(S) {
+  const from = S.land;
+  S.land = nextLand(S);
+  if (S.land < from) {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = i * CELL - HALF, z = j * CELL - HALF;
+      if (x * x + z * z > S.land * S.land) S.H[j * N + i] = FLOOR;
+    }
+    S.events.push({ e: 'shrink', from, to: S.land });
+  }
+}
+/** Anyone off the island, blasted or left behind, is hurt and hauled back on. */
+function rescue(S) {
+  const max = landLimit(S.land);
+  S.crates = S.crates.filter((c) => c.x * c.x + c.z * c.z < max * max);
+  S.players.forEach((p, i) => {
+    const r = Math.sqrt(p.x * p.x + p.z * p.z);
+    if (!p.alive || r <= max) return;
+    const k = (max - 1) / r;
+    p.x *= k; p.z *= k; p.y = heightAt(S.H, p.x, p.z);
+    S.events.push({ e: 'plunge', i, x: p.x / k, z: p.z / k });
+    hurt(S, i, PLUNGE, p.by >= 0 ? p.by : i);
+  });
 }
 
 /** Who has to give a command now. */
@@ -294,7 +332,8 @@ export function applyMoves(S, moves) {
     if (!m || !p.alive) continue;
     p.x = m.x; p.z = m.z; p.hull = m.hull;
     const r = Math.sqrt(p.x * p.x + p.z * p.z);
-    if (r > ARENA_R) { p.x *= ARENA_R / r; p.z *= ARENA_R / r; }
+    const max = landLimit(S.land);
+    if (r > max) { p.x *= max / r; p.z *= max / r; }
   }
   // Nudge apart tanks that parked on the same spot.
   for (let pass = 0; pass < 3; pass++) {
@@ -323,20 +362,21 @@ export function applyMoves(S, moves) {
 // ---------- resolving a volley ----------
 
 export function startRound(S, cmds) {
-  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.still = 0;
-  let k = 0;
-  S.players.forEach((p, i) => {
+  S.events = []; S.proj = []; S.queue = []; S.t = 0; S.still = 0; S.since = 0; S.shooter = -1;
+  const n = S.players.length;
+  for (let k = 0; k < n; k++) {
+    const i = (S.n + k) % n, p = S.players[i]; // a different tank fires first each round
     p.by = -1;
     const c = cmds.find((q) => q.id === p.id);
-    if (!c || !p.alive) return;
+    if (!c || !p.alive) continue;
     p.yaw = c.yaw; p.pitch = c.pitch;
     let w = c.w;
     if (w !== 'snowball') {
       const at = p.hand.indexOf(w);
       if (at < 0) w = 'snowball'; else p.hand.splice(at, 1);
     }
-    S.queue.push({ at: 25 + k++ * 14, i, w, power: c.power });
-  });
+    S.queue.push({ i, w, power: c.power });
+  }
 }
 
 function takeCrate(S, c, i) {
@@ -363,7 +403,8 @@ function addProj(S, w, o, x, y, z, vx, vy, vz, wait) {
 
 function launch(S, q) {
   const p = S.players[q.i], W = WEAPONS[q.w];
-  if (!p.alive) return;
+  // Knocked out while waiting to fire? You still get your shot.
+  if (!p.alive) { if (W.kind === 'heal') return; p.y = heightAt(S.H, p.x, p.z); }
   if (W.kind === 'heal') {
     const was = p.hp;
     p.hp = Math.min(100, p.hp + W.heal);
@@ -378,13 +419,13 @@ function launch(S, q) {
     addProj(S, q.w, q.i, x, y, z, dx * v, dy * v, dz * v);
   }
   const m = muzzle(p, p.yaw, p.pitch);
-  S.events.push({ e: 'fire', i: q.i, w: q.w, x: m[0], y: m[1], z: m[2] });
+  S.events.push({ e: 'fire', i: q.i, w: q.w, last: !p.alive, x: m[0], y: m[1], z: m[2] });
 }
 
 const enemies = (S, a, b) => a !== b && !(S.cfg.teams && S.players[a].team === S.players[b].team);
 
-/** Late rounds of "last tank standing" hit harder so matches always end. */
-export const suddenDeath = (S) => (S.cfg.mode === 'last' && S.round > 8 ? 1 + (S.round - 8) * 0.25 : 1);
+/** Late rounds of the knockout modes hit harder so matches always end. */
+export const suddenDeath = (S) => (knockout(S) && S.round > 8 ? 1 + (S.round - 8) * 0.25 : 1);
 
 function hurt(S, i, amount, o, glass = 0) {
   const p = S.players[i];
@@ -400,7 +441,7 @@ function hurt(S, i, amount, o, glass = 0) {
     else if (enemies(S, o, i)) { s.score += real; s.st.best = Math.max(s.st.best, real); }
   }
   if (p.hp <= 0) {
-    p.alive = false; p.falls++;
+    p.alive = false; p.out = S.n;
     if (o >= 0 && enemies(S, o, i)) { S.players[o].score += 50; S.players[o].kos++; }
     S.events.push({ e: 'ko', i, o, x: p.x, y: p.y, z: p.z });
   }
@@ -651,19 +692,30 @@ function wall(p) {
   if (vn > 0) { p.vx -= 1.5 * vn * nx; p.vz -= 1.5 * vn * nz; }
 }
 
-/** One 1/60 s tick. Returns false once everything has come to rest. */
+const LEAD = 35; // ticks before the first shot
+const GAP = 68; // calm ticks between one shot landing and the next firing
+const SHOT_MAX = 60 * 14; // no single shot may hold everyone up longer than this
+
+/** One 1/60 s tick. Shots play out strictly one after another: the next tank
+    fires once the last shell is spent and every tank has come to rest.
+    Returns false when all are done. */
 export function stepRound(S) {
-  S.t++;
-  while (S.queue.length && S.queue[0].at <= S.t) launch(S, S.queue.shift());
-  const now = S.proj;
+  S.t++; S.since++;
+  const now = S.proj, keep = [];
   S.proj = [];
-  const keep = [];
   for (const b of now) if (stepProj(S, b)) keep.push(b);
   S.proj = keep.concat(S.proj);
-  const moving = stepTanks(S);
-  if (S.t > 60 * 30) { S.proj = []; S.queue = []; return false; }
-  if (S.queue.length || S.proj.length || (moving && S.t < 60 * 25)) { S.still = 0; return true; }
-  return ++S.still < 35;
+  let busy = stepTanks(S) || S.proj.length > 0;
+  if (busy && S.since > SHOT_MAX) { S.proj = []; busy = false; }
+  if (busy) { S.still = 0; return true; }
+  S.still++;
+  if (!S.queue.length) return S.still < 35;
+  if (S.still >= (S.shooter < 0 ? LEAD : GAP)) {
+    const q = S.queue.shift();
+    S.shooter = q.i; S.still = 0; S.since = 0;
+    launch(S, q);
+  }
+  return true;
 }
 
 /** Bookkeeping between volleys: respawns, cards, wind, whose turn, winner. */
@@ -682,8 +734,14 @@ export function finishRound(S, joins = []) {
     }
   }
   if (wrapped) S.round++;
+  if (S.cfg.mode === 'royale') {
+    if (wrapped) shrink(S);
+    rescue(S);
+    // In turn order, the next player may just have been knocked out.
+    if (S.cfg.turns) for (let s = 0; s < S.players.length && !S.players[S.turn].alive; s++) S.turn = (S.turn + 1) % S.players.length;
+  }
 
-  if (S.cfg.mode === 'last') {
+  if (knockout(S)) {
     const alive = S.players.filter((p) => p.alive);
     const sides = new Set(alive.map((p) => (S.cfg.teams ? 't' + p.team : p.id)));
     if (sides.size <= 1) S.over = true;
@@ -719,20 +777,24 @@ export function runRound(S, cmds, joins) {
   while (stepRound(S)) S.events.length = 0;
   S.events.length = 0;
   finishRound(S, joins);
+  S.events.length = 0;
   return S.t;
 }
 
+/** In knockout modes, outlasting someone always beats outscoring them. */
+const survival = (S, p) => (knockout(S) ? (p.alive ? 1e12 : p.out * 1e6) : 0);
+
 /** Final placings: [{ i, score, place }] or teams [{ team, score }]. */
 export function standings(S) {
-  const last = S.cfg.mode === 'last';
   return S.players
-    .map((p, i) => ({ i, p, key: (last && p.alive ? 1e6 : 0) + p.score }))
+    .map((p, i) => ({ i, p, key: survival(S, p) + p.score }))
     .sort((a, b) => b.key - a.key || a.i - b.i);
 }
 export function winner(S) {
   if (S.cfg.teams) {
-    const sum = [0, 0];
-    for (const p of S.players) sum[p.team] += (S.cfg.mode === 'last' && p.alive ? 1e6 : 0) + p.score;
+    const sum = [0, 0], top = [0, 0];
+    for (const p of S.players) { sum[p.team] += p.score; top[p.team] = Math.max(top[p.team], survival(S, p)); }
+    sum[0] += top[0]; sum[1] += top[1];
     return sum[0] === sum[1] ? { draw: true } : { team: sum[0] > sum[1] ? 0 : 1 };
   }
   const s = standings(S);
@@ -779,7 +841,7 @@ export function hashState(S) {
   const f = new Float64Array(1), u = new Uint32Array(f.buffer);
   let h = 2166136261;
   const add = (v) => { f[0] = v + 0; h = Math.imul(h ^ u[0], 16777619); h = Math.imul(h ^ u[1], 16777619); };
-  add(S.rng); add(S.round);
+  add(S.rng); add(S.round); add(S.land);
   for (const p of S.players) { add(p.x); add(p.y); add(p.z); add(p.hp); add(p.score); add(p.hand.length); }
   for (let k = 0; k < S.H.length; k += 3) add(S.H[k]);
   return h >>> 0;

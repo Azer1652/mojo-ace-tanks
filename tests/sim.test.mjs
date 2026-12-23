@@ -21,7 +21,7 @@ test('simulation avoids maths that differs between browsers', () => {
 });
 
 test('full bot matches finish, on every map and mode, and replay identically', () => {
-  for (const map of Object.keys(sim.MAPS)) for (const mode of ['party', 'last']) for (const turns of [false, true]) for (const teams of [false, true]) {
+  for (const map of Object.keys(sim.MAPS)) for (const mode of ['party', 'last', 'royale']) for (const turns of [false, true]) for (const teams of [false, true]) {
     const cfg = { seed: 99, map, mode, turns, teams, rounds: 5, roster: roster(teams ? 6 : 5) };
     const A = sim.createMatch(cfg), B = sim.createMatch(cfg);
     let C = sim.loadState(sim.saveState(A)), guard = 0;
@@ -32,7 +32,7 @@ test('full bot matches finish, on every map and mode, and replay identically', (
       C = sim.loadState(sim.saveState(C)); // someone rejoins between driving and aiming
       const cmds = sim.activeIds(A).map((id) => botCommand(A, id, 'normal'));
       const ticks = sim.runRound(A, cmds);
-      assert.ok(ticks < 60 * 30, 'round timed out');
+      assert.ok(ticks < 60 * 60, 'round took ' + ticks / 60);
       sim.runRound(B, JSON.parse(JSON.stringify(cmds)));
       sim.runRound(C, cmds);
       C = sim.loadState(sim.saveState(C));
@@ -40,7 +40,7 @@ test('full bot matches finish, on every map and mode, and replay identically', (
       assert.equal(sim.hashState(A), sim.hashState(C));
       for (const p of A.players) {
         assert.ok([p.x, p.y, p.z, p.hp].every(Number.isFinite));
-        assert.ok(Math.hypot(p.x, p.z) <= sim.ARENA_R + 0.01);
+        assert.ok(Math.hypot(p.x, p.z) <= (p.alive ? sim.landLimit(A.land) : sim.ARENA_R) + 0.01);
         assert.ok(p.hp >= 0 && p.hp <= 100);
       }
     }
@@ -123,6 +123,92 @@ test('commands from other phones are sanitised', () => {
   const c = sim.cleanCommand(S, { ...shot(S, 0, {}), power: 9e9, w: 'cracker' }, 'p0');
   assert.ok(c.power === 100 && c.w === 'snowball');
   assert.ok(Math.abs(sim.cleanMove(S, { x: p.x + 500, z: p.z }, 'p0').x - p.x) <= sim.FUEL + 0.01);
+});
+
+test('battle royale: the island shrinks each round to a minimum', () => {
+  for (const turns of [false, true]) {
+    const S = match({ mode: 'royale', turns, roster: roster(3) }), sizes = [S.land];
+    for (let k = 0; k < 10 * (turns ? 3 : 1); k++) {
+      S.players.forEach((p) => { p.hp = 100; });
+      const round = S.round;
+      sim.applyMoves(S, sim.activeIds(S).map((id) => botMove(S, id)));
+      sim.runRound(S, []);
+      if (S.round === round) assert.equal(S.land, sizes.at(-1), 'only shrinks once everyone has had a turn'); else sizes.push(S.land);
+    }
+    assert.deepEqual(sizes, [46, 41, 36, 31, 26, 21, 16, 16, 16, 16, 16]);
+    // Outside is open water; the middle is untouched ground.
+    assert.ok(sim.heightAt(S.H, 20, 0) < 0.5 && sim.heightAt(S.H, 0, 0) > 1);
+    assert.ok(S.crates.every((c) => Math.hypot(c.x, c.z) < 16));
+  }
+});
+
+test('battle royale: being caught outside hurts but puts you back on land', () => {
+  const S = match({ mode: 'royale', roster: roster(3) }), [a, b, c] = S.players;
+  Object.assign(a, { x: 44, z: 0 }); Object.assign(b, { x: 38, z: 0 }); Object.assign(c, { x: 0, z: 45, hp: 30 });
+  sim.applyMoves(S, []); sim.runRound(S, []);
+  assert.equal(a.hp, 65); assert.ok(Math.hypot(a.x, a.z) <= sim.landLimit(S.land));
+  assert.equal(b.hp, 100); assert.equal(b.x, 38);
+  assert.equal(c.alive, false);
+});
+
+test('battle royale: one drive is always enough, and bots manage it', () => {
+  assert.ok(sim.SHRINK + 2.2 < sim.FUEL * 0.6);
+  let caught = 0, turns = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const S = match({ seed, mode: 'royale', map: Object.keys(sim.MAPS)[seed % 4], roster: roster(6) });
+    for (let k = 0; k < 7; k++) {
+      sim.applyMoves(S, sim.activeIds(S).map((id) => botMove(S, id)));
+      for (const p of S.players) { turns++; if (Math.hypot(p.x, p.z) > sim.landLimit(sim.nextLand(S))) caught++; p.hp = 100; }
+      sim.runRound(S, []); S.players.forEach((p) => { p.alive = true; });
+    }
+  }
+  assert.ok(caught / turns < 0.05, `${caught} of ${turns} caught outside`);
+});
+
+test('shots play one at a time, and the order rotates', () => {
+  const S = match({ roster: roster(5) }), firsts = [];
+  for (let r = 0; r < 3; r++) {
+    sim.applyMoves(S, []);
+    sim.startRound(S, sim.activeIds(S).map((id) => botCommand(S, id, 'normal')));
+    const order = []; let more = true;
+    while (more) {
+      const flying = new Set(S.proj.map((b) => b.o));
+      more = sim.stepRound(S);
+      for (const e of S.events) if (e.e === 'fire' || e.e === 'heal') { assert.equal(flying.size, 0, 'fired while another shell was in the air'); order.push(e.i); }
+      assert.ok(new Set(S.proj.map((b) => b.o)).size <= 1);
+      S.events.length = 0;
+    }
+    assert.deepEqual(order, [0, 1, 2, 3, 4].map((k) => (k + r) % 5)); firsts.push(order[0]);
+    sim.finishRound(S);
+  }
+  assert.deepEqual(firsts, [0, 1, 2]);
+});
+
+test('a tank knocked out before its turn still fires', () => {
+  const S = match({ roster: roster(2) }), [a, b] = S.players;
+  sim.applyMoves(S, []);
+  b.x = a.x + 9; b.z = a.z; b.y = sim.heightAt(S.H, b.x, b.z); b.hp = 1; a.hand = ['cracker'];
+  const aim = { ...botCommand(S, 'p0', 'hard'), w: 'cracker' };
+  sim.startRound(S, [aim, shot(S, 1, {})]);
+  const seen = []; while (sim.stepRound(S)) { S.events.forEach((e) => seen.push(e)); S.events.length = 0; }
+  const ko = seen.findIndex((e) => e.e === 'ko' && e.i === 1), late = seen.findIndex((e) => e.e === 'fire' && e.i === 1);
+  assert.ok(ko >= 0 && late > ko && seen[late].last === true);
+});
+
+test('knockout modes: the last to fall wins, not the highest scorer', () => {
+  const S = match({ mode: 'last', roster: roster(3) }), [a, b, c] = S.players;
+  Object.assign(a, { alive: false, out: 1, score: 400 }); Object.assign(b, { alive: false, out: 6, score: 40 }); Object.assign(c, { alive: false, out: 6, score: 90 });
+  assert.equal(sim.winner(S).i, 2);
+  assert.deepEqual(sim.standings(S).map((s) => s.i), [2, 1, 0]);
+  S.cfg.teams = true; assert.equal(sim.winner(S).team, 0); // p0 and p2, thanks to p2
+  b.alive = true; assert.equal(sim.winner(S).team, 1); assert.equal(sim.standings(S)[0].i, 1);
+});
+
+test('battle royale: blasted off the edge mid-round, you are pulled out at once', () => {
+  const S = match({ mode: 'royale', turns: true, roster: roster(4) });
+  S.land = 26; const p = S.players[2]; Object.assign(p, { x: 30, z: 0 });
+  sim.applyMoves(S, []); Object.assign(p, { x: 30, z: 0 }); sim.runRound(S, []);
+  assert.equal(S.round, 1); assert.equal(p.hp, 65); assert.ok(Math.hypot(p.x, p.z) < 24);
 });
 
 test('late joiners get a tank in party mode', () => {

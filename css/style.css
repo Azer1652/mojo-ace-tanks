@@ -85,7 +85,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
 #stage[data-at=move] span:first-child, #stage[data-at=aim] span:last-child { opacity: 1; background: var(--gold); color: var(--ink); }
 #toasts { position: absolute; left: 50%; top: calc(172px + var(--st)); transform: translateX(-50%); display: grid; gap: 5px; justify-items: center; width: 92%; }
 .toast { background: var(--glass); border-left: 6px solid var(--c); border-radius: 9px; padding: 6px 13px; font-weight: 800; animation: pop .25s; text-align: center; } @keyframes pop { from { transform: scale(.7); opacity: 0; } }
-#status { position: absolute; left: 50%; bottom: calc(22px + var(--sb)); transform: translateX(-50%); background: var(--glass); padding: 11px 20px; border-radius: 99px; font-weight: 800; text-align: center; max-width: 74vw; }
+#status { position: absolute; left: 50%; bottom: calc(22px + var(--sb)); transform: translateX(-50%); background: var(--glass); padding: 11px 20px; border-radius: 99px; font-weight: 800; text-align: center; width: max-content; max-width: 70vw; }
 #banner { position: absolute; inset: 30% 0 auto; text-align: center; display: grid; gap: 6px; text-shadow: 0 2px 12px #000; } #banner b { font: 400 clamp(42px, 12vw, 82px)/1 Lilita, sans-serif; color: var(--gold); } #banner span { font-weight: 800; font-size: 19px; } #banner.go { animation: ban 2.6s both; } @keyframes ban { 0% { opacity: 0; transform: scale(.8); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #side { position: absolute; left: calc(8px + var(--sl)); bottom: calc(16px + var(--sb)); display: flex; flex-direction: column; gap: 9px; }
 .aiming #side { bottom: calc(312px + var(--sb)); } .aiming[data-stage=move] #side { bottom: calc(150px + var(--sb)); }
@@ -103,6 +103,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round
 #fuel { position: absolute; inset: 0; transform: rotate(-90deg); pointer-events: none; } #fuel circle { stroke: rgba(255, 244, 224, .18); stroke-width: 6; } #fuel .f { stroke: #57d7a0; stroke-dasharray: calc(var(--f, 1) * 100) 100; }
 #nub { width: 48px; height: 48px; border-radius: 50%; background: var(--cream); box-shadow: 0 3px 0 #cfae84; pointer-events: none; }
 #about { grid-area: a; text-align: center; line-height: 1.2; text-shadow: 0 1px 5px #000, 0 0 12px #000; } #about b { display: block; font: 400 19px/1.1 Lilita, sans-serif; color: var(--gold); } #about span { font-size: 13px; }
+#about.danger b, #about.danger span { color: #ff8a7c; font-weight: 900; }
 #fire { grid-area: f; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #ff7a66, var(--red) 55%); box-shadow: 0 6px 0 var(--red-d), 0 0 0 5px rgba(255, 244, 224, .8); font: 400 28px/1 Lilita, sans-serif; color: #fff; justify-self: end; } #fire:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--red-d), 0 0 0 5px rgba(255, 244, 224, .8); }
 
 /* Driving shows the stick; aiming swaps it for power, angles and cards. */

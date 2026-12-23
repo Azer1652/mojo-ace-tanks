@@ -1,12 +1,14 @@
 # Mojo Ace Tanks
 
-Toy tanks battle inside a snow globe. Aim, set your power, and bounce shells off the glass. It is a 3D artillery game for 2–8 players that runs in a phone browser with nothing to install.
+Toy tanks battle inside a snow globe. Drive, aim, set your power, and bounce shells off the glass. It is a 3D artillery game for 2–8 players that runs in a phone browser with nothing to install.
 
 ## Play
 
 1. One person opens the game and taps **Host a game**.
 2. Everyone else scans the QR code, or opens the link and enters the four-letter code.
-3. Tap **Start**. Each round has two stages: everyone drives and parks, then everyone aims and all the shots fire together. Nobody can move once aiming starts.
+3. Tap **Start**. Each round has two stages: everyone drives and parks, then everyone aims. Nobody can move once aiming starts. The shots then play out one by one, with a different tank firing first each round.
+
+Pick a goal in the lobby: **Most points** (knocked-out tanks return), **Last one standing**, or **Battle royale**, where the outer ground breaks off after every round until only a small island is left.
 
 Other ways to play:
 

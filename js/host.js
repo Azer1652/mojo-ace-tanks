@@ -107,7 +107,8 @@ export class Host {
       if (c) { this.done.set(id, c); this.send({ t: 'locked', n: this.S.n, ids: [...this.done.keys()] }); }
     } else if (m.t === 'live' && m.a) {
       this.live.set(id, m.a);
-      const { w, power, ...pub } = m.a; // weapon and power stay secret
+      // Pass on only what belongs to this stage. Weapon and power stay secret.
+      const { x, z, hull, yaw, pitch } = m.a, pub = this.phase === 'move' ? { x, z, hull, yaw } : { yaw, pitch };
       const out = { t: 'live', n: m.n, stage: m.stage, id, a: pub };
       if (link) this.deliver(out);
       if (this.net) this.net.broadcast(out, link);

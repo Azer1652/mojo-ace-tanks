@@ -1,7 +1,7 @@
 // Computer players. Runs only on the host, whose result is sent as an ordinary
 // command, so it is free to use Math.random and trigonometry.
 import { WEAPONS } from './weapons.js';
-import { tracePath, gradAt, makeCommand, makeMove, ARENA_R, FUEL } from './sim.js';
+import { tracePath, gradAt, makeCommand, makeMove, landLimit, nextLand, FUEL } from './sim.js';
 
 export const BOT_LEVELS = { easy: 'Sleepy', normal: 'Jolly', hard: 'Sharp' };
 const ERR = { easy: [9, 14], normal: [3.5, 6], hard: [1, 1.5] };
@@ -57,13 +57,27 @@ export function botCommand(S, id, level = 'normal') {
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function wander(S, me) {
-  const crate = S.crates.find((c) => dist(c, me) < FUEL * 0.9);
-  const a = crate ? Math.atan2(crate.x - me.x, crate.z - me.z) : Math.random() * Math.PI * 2;
-  const want = crate ? dist(crate, me) : rand(0, 7);
+  // Stay clear of ground that is about to break off.
+  const safe = landLimit(nextLand(S)) - 1, r = Math.hypot(me.x, me.z);
+  if (r > safe) {
+    const home = Math.atan2(-me.x, -me.z);
+    let best = null;
+    for (const off of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) {
+      const p = roll(S, me, home + off, Math.min(FUEL, r - safe + 2), 99);
+      if (!best || Math.hypot(p[0], p[1]) < Math.hypot(best[0], best[1]) - 0.5) best = p;
+    }
+    return best;
+  }
+  const crate = S.crates.find((c) => dist(c, me) < FUEL * 0.9 && Math.hypot(c.x, c.z) < safe);
+  return crate ? roll(S, me, Math.atan2(crate.x - me.x, crate.z - me.z), dist(crate, me), safe) : roll(S, me, Math.random() * Math.PI * 2, rand(0, 7), safe);
+}
+
+/** Drives up to `want` metres one way, stopping at slopes and the edge. */
+function roll(S, me, a, want, edge) {
   let x = me.x, z = me.z;
   for (let d = 0.5; d <= want; d += 0.5) {
     const nx = me.x + Math.sin(a) * d, nz = me.z + Math.cos(a) * d, [gx, gz] = gradAt(S.H, nx, nz);
-    if (Math.hypot(nx, nz) > ARENA_R - 1 || Math.hypot(gx, gz) > 1.1) break;
+    if (Math.hypot(nx, nz) > edge || gx * Math.sin(a) + gz * Math.cos(a) > 1.2) break; // only climbs are blocked
     x = nx; z = nz;
   }
   return [x, z, (Math.atan2(x - me.x, -(z - me.z)) * 180) / Math.PI];

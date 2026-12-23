@@ -47,6 +47,8 @@ export const sfx = {
   hop: () => ready() && tone(220, 1400, 0.35, 0.22, 'sine'),
   vortex: () => ready() && (tone(90, 340, 1.3, 0.25, 'sawtooth'), hiss(1.3, 0.3, 300, 3000)),
   dig: () => ready() && hiss(0.09, 0.25, 500, 150),
+  crack: () => ready() && (hiss(1.6, 0.8, 900, 60), tone(70, 26, 1.5, 0.6), [0, 0.12, 0.3, 0.55].forEach((d) => hiss(0.07, 0.6, 7000, 1500, d))),
+  splash: () => ready() && (hiss(0.6, 0.5, 5000, 400), tone(300, 90, 0.3, 0.2)),
   ko: () => ready() && [784, 622, 523, 392].forEach((f, k) => tone(f, f * 0.97, 0.25, 0.22, 'square', 0.1 + k * 0.12)),
   tap: () => ready() && tone(700, 900, 0.05, 0.12, 'triangle'),
   lock: () => ready() && [659, 988].forEach((f, k) => tone(f, f, 0.12, 0.2, 'triangle', k * 0.07)),

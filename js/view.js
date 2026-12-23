@@ -1,7 +1,7 @@
 // Everything you see: the globe, terrain, tanks, effects and camera.
 // Reads the simulation state, never changes it.
 import * as T from '../vendor/three.min.js';
-import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos } from './sim.js';
+import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand } from './sim.js';
 import { WEAPONS } from './weapons.js';
 import { COLORS, css, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
 
@@ -85,7 +85,8 @@ export class View {
   touch(x = 0, z = 0, r = 200) {
     const H = this.S.H, P = this.tg.attributes.position.array, Q = this.tg.attributes.normal.array, L = this.tg.attributes.color.array, th = this.theme;
     const lo = (v) => Math.max(0, Math.floor((v - r + HALF) / CELL) - 1), hi = (v) => Math.min(N - 1, Math.ceil((v + r + HALF) / CELL) + 1);
-    const c = this.tmpC || (this.tmpC = C(0)), snow = C(th.snow), low = C(th.low), cake = C(0x9a5a2c), dark = C(0x5a2e16), ice = C(0x9fdcf5), rock = C(0x8d86a8);
+    const c = this.tmpC || (this.tmpC = C(0)), snow = C(th.snow), low = C(th.low), cake = C(0x9a5a2c), dark = C(0x5a2e16), ice = C(0x9fdcf5), rock = C(0x8d86a8), sea = C(0x2b6f9e), red = C(0xff5a4a);
+    const royale = this.S.cfg.mode === 'royale', land = this.S.land, doomed = royale && nextLand(this.S) < land ? landLimit(nextLand(this.S)) : 999;
     for (let j = lo(z); j <= hi(z); j++) for (let i = lo(x); i <= hi(x); i++) {
       const k = j * N + i, vx = this.vx[k], vz = this.vz[k], h = heightAt(H, vx, vz), [gx, gz] = gradAt(H, vx, vz), l = Math.hypot(gx, 1, gz);
       P[k * 3] = vx; P[k * 3 + 1] = h; P[k * 3 + 2] = vz;
@@ -94,6 +95,7 @@ export class View {
       c.copy(low).lerp(snow, Math.min(1, h / 9 + 0.35)).lerp(rock, Math.max(0, Math.min(0.5, (steep - 0.3) * 1.6)));
       if (dug > 0.12) c.lerp(cake, Math.min(1, dug * 1.6)).lerp(dark, Math.min(0.75, dug / 11 + grain * 0.18));
       if (h < 0.62 || (th === THEMES.lake && this.H0[k] < 1.95 && dug < 0.12 && dug > -0.12)) c.copy(ice).lerp(snow, grain * 0.22);
+      if (royale) { const r = Math.hypot(vx, vz); if (h < 0.62 && r > land - 1) c.copy(sea).lerp(ice, grain * 0.3); else if (r > doomed) c.lerp(red, 0.3); }
       L[k * 3] = c.r; L[k * 3 + 1] = c.g; L[k * 3 + 2] = c.b;
     }
     for (const a of ['position', 'normal', 'color']) this.tg.attributes[a].needsUpdate = true;
@@ -105,6 +107,8 @@ export class View {
       }
       this.sg.attributes.position.needsUpdate = true;
     }
+    const next = landLimit(nextLand(this.S));
+    this.circle(this.brink, 0, 0, royale && nextLand(this.S) < land ? next : 0, 0.5);
     this.settleProps();
   }
 
@@ -217,6 +221,8 @@ export class View {
     this.range.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(73 * 6), 3));
     const ri = []; for (let k = 0; k < 72; k++) { const a = k * 2; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     this.range.geometry.setIndex(ri); this.range.frustumCulled = false; this.range.visible = false; this.scene.add(this.range);
+    this.brink = new T.Mesh(this.range.geometry.clone(), new T.MeshBasicMaterial({ color: 0xff2f22, transparent: true, depthWrite: false, side: T.DoubleSide }));
+    this.brink.frustumCulled = false; this.brink.visible = false; this.scene.add(this.brink);
     this.shotPool = []; this.shots = new Map(); this.crates = new Map();
     this.shadeGeo = new T.CircleGeometry(1, 20); this.shadeGeo.rotateX(-Math.PI / 2);
   }
@@ -232,12 +238,13 @@ export class View {
   }
   setGhost(pts) { this.setDots(this.ghost, pts); }
   /** Circle on the ground showing how far this tank may drive. */
-  setRange(x, z, r) {
-    this.range.visible = r > 0;
+  setRange(x, z, r) { this.circle(this.range, x, z, r, 0.22); }
+  circle(mesh, x, z, r, w) {
+    mesh.visible = r > 0;
     if (!(r > 0)) return;
-    const a = this.range.geometry.attributes.position;
+    const a = mesh.geometry.attributes.position;
     for (let k = 0; k <= 72; k++) for (let s = 0; s < 2; s++) {
-      const t = (k / 72) * Math.PI * 2, q = r - s * 0.22, px = x + Math.sin(t) * q, pz = z + Math.cos(t) * q;
+      const t = (k / 72) * Math.PI * 2, q = r - s * w, px = x + Math.sin(t) * q, pz = z + Math.cos(t) * q;
       a.array.set([px, heightAt(this.S.H, px, pz) + (Math.hypot(px, pz) > EDGE ? -50 : 0.18), pz], (k * 2 + s) * 3);
     }
     a.needsUpdate = true;
@@ -255,7 +262,7 @@ export class View {
     for (const k of this.tanks) { this.world.remove(k.root); k.tag.remove(); k.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     for (const [, m] of this.crates) this.world.remove(m);
     for (const [, s] of this.shots) this.freeShot(s);
-    this.shots.clear(); this.crates.clear(); this.tanks = []; this.parts = [];
+    this.fall = null; this.shots.clear(); this.crates.clear(); this.tanks = []; this.parts = [];
     this.floaters.forEach((f) => f.el.remove()); this.floaters = [];
     this.setAim(null); this.setGhost(null); this.setRange(0, 0, 0);
     this.scatter(S);
@@ -281,6 +288,32 @@ export class View {
     for (const c of S.crates) if (!this.crates.has(c.id)) { const m = makeCrate(); m.position.set(c.x, heightAt(S.H, c.x, c.z) + 40, c.z); this.world.add(m); this.crates.set(c.id, m); }
   }
   refresh() { this.touch(); this.syncPlayers(); }
+  /** The rim breaks away: remember where it was so it can sink into place. */
+  breakRim(to) {
+    const P = this.tg.attributes.position.array, from = new Float32Array(N * N);
+    for (let k = 0; k < from.length; k++) from[k] = P[k * 3 + 1];
+    this.fall = { from, to, t: 0 };
+    let puffs = 0;
+    for (const p of this.props) {
+      if (!p.alive || Math.hypot(p.x, p.z) < to - 0.5) continue;
+      p.alive = false;
+      if (puffs++ < 16) this.burst(p.x, heightAt(this.S.H, p.x, p.z) + 3, p.z, 8, 7, [0x257a51, 0xf2f8ff], { g: 16, life: 1.3, size: 0.6 });
+    }
+    for (let k = 0; k < 60; k++) { const a = (k / 60) * 6.283, x = Math.sin(a) * (to + 0.5), z = Math.cos(a) * (to + 0.5); this.burst(x, 4, z, 5, 6, [0xffffff, 0x9a5a2c, 0xdff4ff], { g: 14, life: 1.5, size: 0.8, up: 5 }); }
+    this.shake = 1.3;
+  }
+  sink(dt) {
+    const f = this.fall, P = this.tg.attributes.position.array;
+    f.t += dt / 1.5;
+    for (let k = 0; k < N * N; k++) {
+      if (Math.hypot(this.vx[k], this.vz[k]) < f.to - 0.6) continue;
+      // Chunks let go at slightly different moments.
+      const lag = (((k % N) >> 3) * 5 + (((k / N) | 0) >> 3) * 11) % 7 / 16, t = Math.max(0, Math.min(1, (f.t - lag) / 0.6)), end = heightAt(this.S.H, this.vx[k], this.vz[k]);
+      P[k * 3 + 1] = f.from[k] + (end - f.from[k]) * t * t;
+    }
+    this.tg.attributes.position.needsUpdate = true;
+    if (f.t >= 1.05) this.fall = null;
+  }
 
   backdrop(t) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
@@ -365,7 +398,7 @@ export class View {
     const { x, y, z } = ev, W = ev.w ? WEAPONS[ev.w] : null;
     switch (ev.e) {
       case 'fire': {
-        this.tanks[ev.i].kick = 1; this.burst(x, y, z, 9, 5, [0xffe2a8, 0xffffff, 0xd9d9e8], { life: 0.5, size: 0.7, grow: 1.5 }); this.fireball(x, y, z, 1.5, 0xffc060, 0.18); this.addShake(x, y, z, 0.25); break;
+        this.tanks[ev.i].kick = 1; if (ev.last) this.burst(x, y, z, 26, 9, [0x5a5566, 0xffb347, 0xffffff], { g: 10, life: 1.2, size: 0.8, up: 4 }); this.burst(x, y, z, 9, 5, [0xffe2a8, 0xffffff, 0xd9d9e8], { life: 0.5, size: 0.7, grow: 1.5 }); this.fireball(x, y, z, 1.5, 0xffc060, 0.18); this.addShake(x, y, z, 0.25); break;
       }
       case 'boom': {
         this.fireball(x, y, z, ev.r * 1.05, W.color === 0xffffff ? 0xffd9a0 : W.color);
@@ -385,6 +418,8 @@ export class View {
       case 'hop': for (const [a, b, c] of [[x, y, z], [ev.x2, ev.y2, ev.z2]]) this.burst(a, b + 1, c, 26, 6, [0x44405c, 0xb98cff, 0xffffff], { life: 0.9, size: 0.9, grow: 1 }); this.tanks[ev.i].warp = true; break;
       case 'crate': this.burst(x, heightAt(this.S.H, x, z) + 1, z, 34, 10, [0xffd23f, 0xe0342f, 0xffffff, 0x35cfc0], { g: 14, life: 1.4, size: 0.45, up: 6 }); { const m = this.crates.get(ev.id); if (m) this.world.remove(m); this.crates.delete(ev.id); } break;
       case 'ko': this.fireball(x, y + 1, z, 5, 0xffd23f, 0.6); this.burst(x, y + 1, z, 60, 15, [0xe0342f, 0xffd23f, 0x35cfc0, 0xffffff, 0x9a5be0], { g: 14, life: 2, size: 0.5, up: 7 }); this.addShake(x, y, z, 1.6); break;
+      case 'shrink': this.breakRim(ev.to); break;
+      case 'plunge': this.burst(x, 1, z, 40, 9, [0x9fdcf5, 0xffffff, 0x2b6f9e], { g: 16, life: 1.2, size: 0.6, up: 9 }); this.tanks[ev.i].warp = true; break;
       case 'heal': { const t = this.tanks[ev.i]; this.burst(t.x, t.y + 1.5, t.z, 24, 3, [0xff8a9a, 0xffd9a0], { glow: true, life: 1.3, size: 0.6, up: 4 }); break; }
     }
   }
@@ -441,8 +476,8 @@ export class View {
       const up = new T.Vector3(0, 1, 0), q = this.qa || (this.qa = new T.Quaternion()), nrm = this.na || (this.na = new T.Vector3());
       this.tanks.forEach((k, i) => {
         const p = S.players[i], o = poses[i];
-        k.root.visible = p.alive;
-        if (!p.alive) { k.wasDead = true; return; }
+        k.root.visible = p.alive || S.queue.some((q) => q.i === i); // wrecks stay for their last shot
+        if (!k.root.visible) { k.wasDead = true; return; }
         const x = o ? o.x : p.x, z = o ? o.z : p.z, y = o ? heightAt(S.H, x, z) : p.y;
         const f = k.warp || k.wasDead ? 1 : fast ? 0.6 : o && o.mine ? 1 : 1 - Math.exp(-9 * dt), fa = o && o.mine ? 1 : 1 - Math.exp(-12 * dt);
         k.warp = k.wasDead = false;
@@ -463,6 +498,8 @@ export class View {
       this.syncShots();
       this.drift.x += S.wind[0] * 3.2 * dt; this.drift.z += S.wind[1] * 3.2 * dt; this.drift.y -= 5 * dt;
     }
+    if (this.fall) this.sink(dt);
+    this.brink.material.opacity = 0.65 + Math.sin(this.time * 4) * 0.3;
     this.stepParticles(dt);
     this.moveCamera(dt);
     this.clearSight();
@@ -507,7 +544,7 @@ export class View {
       P.set(c.x + Math.sin(a) * d, c.y + 14, c.z + Math.cos(a) * d); L.set(c.x, c.y, c.z);
       P.y = Math.max(P.y, heightAt(this.S.H, P.x, P.z) + 3); k = 3.5;
     } else {
-      const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom, a = o.yaw * RAD, e = o.pitch * RAD;
+      const o = this.orbit, d = (this.w < this.h ? 118 : 100) * fit * o.zoom * (this.S ? 0.62 + 0.38 * (this.S.land / 46) : 1), a = o.yaw * RAD, e = o.pitch * RAD;
       if (c.spin) o.yaw += dt * c.spin;
       const tx = c.tx || 0, tz = c.tz || 0, ty = c.ty === undefined ? 6 : c.ty;
       P.set(tx + Math.sin(a) * Math.cos(e) * d, ty + Math.sin(e) * d, tz + Math.cos(a) * Math.cos(e) * d); L.set(tx, ty, tz);
