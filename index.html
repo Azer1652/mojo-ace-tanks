@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Mojo Ace Tanks</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="Toy tanks battle inside a snow globe. Multiplayer in your browser, no install.">
+<meta name="description" content="Toy tanks battle inside a snow globe, and other Christmas games. Multiplayer in your browser, no install.">
 <meta name="theme-color" content="#150b12">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preload" href="vendor/lilita.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/race.css">
 <script>
 // Runs even in browsers that are too old for everything else, so nobody is left staring at an empty screen.
 (function () {
@@ -43,6 +44,7 @@
   <div id="chips"></div>
   <div id="stage" hidden><span>1 Drive</span><i></i><span>2 Aim and fire</span></div>
   <div id="guide" hidden><div id="g-card"><span id="g-dots" aria-hidden="true"></span><span id="g-text" role="status"></span><button id="g-skip">Skip</button></div><div id="g-spot" aria-hidden="true"><svg id="g-hand" width="52" height="64" viewBox="0 0 52 64"></svg></div></div>
+  <div id="race" hidden><canvas id="r-map" aria-hidden="true"></canvas><div id="r-pos" hidden><b>1</b><small>st</small></div><div id="r-left" class="r-pad" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div id="r-right" class="r-pad" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div></div>
   <div id="toasts" role="status"></div>
   <div id="status" hidden></div>
   <div id="banner" hidden></div>
@@ -75,7 +77,7 @@
 <main id="nope" class="screen" hidden><div class="sheet"><h2>Oh, crumbs</h2><p id="nope-t"></p><button class="big" onclick="location.reload()">Try again</button></div></main>
 
 <main id="home" class="screen" hidden>
-  <h1><span>Mojo Ace</span> Tanks</h1>
+  <h1><span>Mojo Ace</span> Tanks<small id="home-games"></small></h1>
   <div class="sheet">
     <div class="profile" id="home-me"></div>
     <button id="b-resume" class="big gold" hidden></button>

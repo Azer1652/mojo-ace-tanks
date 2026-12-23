@@ -521,6 +521,7 @@ export class Game extends Play {
     let two = null, camera = false, undo = null; // two: last two-finger pose; camera: this gesture moves the camera only
     const pose = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI }; };
     const down = (e) => {
+      if (!this.active) return;
       cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); $('emotes').hidden = true; this.guide.busy(true);
       if (pts.size === 1) { camera = e.button === 2 || e.shiftKey; undo = this.cur && { yaw: this.cur.yaw, pitch: this.cur.pitch, eye: this.eye.yaw, t: performance.now() }; }
       if (pts.size === 2) {
@@ -584,7 +585,7 @@ export class Game extends Play {
     $('fire').addEventListener('click', () => this.fire());
     $('b-eye').addEventListener('click', () => this.recentre());
     $('b-view').addEventListener('click', () => { this.wide = !this.wide; this.touched = true; if (this.wide) { this.view.orbit.yaw = 180 - (this.cur ? this.cur.yaw : this.view.heading()); this.view.orbit.pitch = this.cur && this.stage === 'aim' ? 60 : 30; } this.eyeButton(); $('b-view').classList.toggle('on', this.wide); this.guide.away(this.wide); });
-    $('round').addEventListener('click', () => this.S && this.recall());
+    $('round').addEventListener('click', () => this.active && this.S && this.recall());
     $('cracker').addEventListener('click', () => { if (this.closeCracker()) this.on.skip(); });
 
     const typing = (e) => /INPUT|SELECT/.test(e.target.tagName);

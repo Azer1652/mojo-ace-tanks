@@ -76,6 +76,7 @@ function profile(box) {
 }
 const needName = () => { if (me.name) return true; const i = document.querySelector('.screen:not([hidden]) .profile input'); if (i) { i.focus(); i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake'); } return false; };
 
+$('home-games').textContent = Object.values(GAMES).map((g) => `${g.icon} ${g.name}`).join('   ');
 function home() {
   leaveSession(); if (!demo) startDemo();
   profile($('home-me')); screen('home');
@@ -306,7 +307,7 @@ $('join-go').onclick = () => joinGame($('join-code').value); $('join-code').onke
 for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => { history.replaceState(null, '', params.get('peer') ? `?peer=${params.get('peer')}` : location.pathname); home(); };
 $('b-start').onclick = () => { sfx.lock(); ses.host.start(); }; $('b-bot').onclick = () => { sfx.tap(); ses.host.addBot(); };
 $('tv').onchange = (e) => { const h = ses.host; if (e.target.checked) h.remove(myId); else { h.add({ id: myId, name: me.name || 'Host', color: me.color, hat: me.hat, local: true }); h.lobby(); } };
-$('b-share').onclick = async () => { const url = joinUrl(ses.room); try { if (navigator.share) await navigator.share({ title: 'Mojo Ace Tanks', text: `Join my tank battle! Room ${ses.room}`, url }); else { await navigator.clipboard.writeText(url); $('b-share').textContent = 'Link copied'; setTimeout(() => { $('b-share').textContent = 'Share link'; }, 1800); } } catch { /* cancelled */ } };
+$('b-share').onclick = async () => { const url = joinUrl(ses.room); try { if (navigator.share) await navigator.share({ title: 'Mojo Ace Tanks', text: `Come and play! Room ${ses.room}`, url }); else { await navigator.clipboard.writeText(url); $('b-share').textContent = 'Link copied'; setTimeout(() => { $('b-share').textContent = 'Share link'; }, 1800); } } catch { /* cancelled */ } };
 $('local-add').onclick = addLocal; $('local-name').onkeydown = (e) => { if (e.key === 'Enter') addLocal(); };
 $('b-again').onclick = () => ses.host.start(); $('b-lobby').onclick = () => ses.host.toLobby();
 $('notice-ok').onclick = () => { $('notice').hidden = true; };

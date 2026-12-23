@@ -11,6 +11,10 @@ import { Host } from './host.js';
 import { Game } from './game.js';
 import { View } from './view.js';
 import { MAPS } from './sim.js';
+import { Race } from './race/host.js';
+import { Drive } from './race/play.js';
+import { View as RaceView } from './race/view.js';
+import { TRACKS } from './race/track.js';
 
 export const GAMES = {
   tanks: {
@@ -30,5 +34,22 @@ export const GAMES = {
       ['crackers', 'Christmas crackers (a joke and a surprise rule)', [[true, 'Every few rounds'], [false, 'Off']]],
       ['map', 'Globe', [['random', 'Surprise'], ...Object.entries(MAPS)]],
     ],
+  },
+  race: {
+    name: 'Race', icon: '🏁', blurb: 'Toy cars on snowy roads. Hold left or right to steer.',
+    Referee: Race, Play: Drive, View: RaceView, need: 'Need a driver',
+    boost: 'a faster car', help: ['Help me steer (for beginners)', 'Help them steer'],
+    options: () => [
+      ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]],
+      ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]],
+    ],
+    tips: ['The car drives by itself. You steer. First over the line after the last lap wins.',
+      ['Hold the left or right side', 'of the screen to turn, or use the arrow keys. Let go and the car straightens itself.'],
+      ['Hold both sides', 'to brake, and then to back up.'],
+      ['Hold a turn long enough', 'and sparks fly from your wheels. Let go for a burst of speed. Golden sparks give a longer one.'],
+      ['Orange strips', 'throw you forward. Deep snow slows you down, and ice makes you slide.'],
+      ['Stay right behind someone', 'and their car keeps the wind off you.'],
+      ['Cars pass through each other,', 'so nobody can push you off the road.'],
+      ['Sharing one phone?', 'Everyone drives in turn, against recordings of those before them.']],
   },
 };

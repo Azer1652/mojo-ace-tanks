@@ -1,12 +1,23 @@
 // Whole evenings of virtual family chaos: a three-match Family Cup during which
 // phones reload, lock, lose their Wi-Fi and run slowly, the host's included.
-// Usage: node --experimental-vm-modules --no-warnings tests/chaos.mjs <first seed> <how many> [calm|rough|storm]
+// Usage: node --experimental-vm-modules --no-warnings tests/chaos.mjs <first seed> <how many> [calm|rough|storm] [game]
 import { World, Phone, dice } from './lab.mjs';
+import { autopilot } from '../js/race/car.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
 
+/** What the evening needs to know about each game: which match this is, whether anything moves, what to set in the lobby, and how someone plays. The tanks are written out below. */
+const cars = {
+  name: 'Race', id: (S) => S.id, step: (h) => h.S.id + ':' + h.heat + (h.phase === 'race' ? ':' + Math.floor(Math.max(...h.cars.map((k) => k.c.dist)) / 50) : ''),
+  set: (set, pick) => { set('Track', pick(['Gingerbread Ring', 'Frozen Lake', 'Surprise'])); set('Laps', '2'); },
+  /** Two thumbs, and not very precise ones. */
+  play: (g, R) => { const k = g.S && g.cars[g.S.me]; if (!k) return; const a = autopilot(k.c, g.t).steer + (R() - 0.5) * 0.3; g.touches.clear(); if (Math.abs(a) > 0.35) g.touches.set(1, { s: Math.sign(a), t: 0 }); },
+};
+const OTHERS = { race: cars };
+
 export async function evening(seed, mood = 'rough', o = {}) {
+  const K = OTHERS[o.game];
   const W = new World(seed), R = dice(seed * 7919 + 1), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p, level = LEVEL[mood];
   const count = o.people || 2 + Math.floor(R() * (chance(0.3) ? 7 : 4)), one = o.one ?? chance(0.15), tv = !one && (o.tv ?? chance(0.2)), people = [], stats = { faults: {}, taps: 0 };
   const finished = new Set(); let code = '', stop = false, calm = false, trouble = '', matches = 0, over = false;
@@ -15,7 +26,7 @@ export async function evening(seed, mood = 'rough', o = {}) {
 
   /** One person with a phone (or, now and then, everyone around one phone). They only do what a real one can: look at the screen and touch it. */
   class Person {
-    constructor(name, host) { this.name = name; this.host = host; this.phone = new Phone(W, name, { fps: pick([10, 14, 20, chance(0.3) ? 4 : 12]) }); this.busy = false; this.since = 0; people.push(this); this.pace = 300 + R() * 1200; }
+    constructor(name, host) { this.name = name; this.host = host; this.phone = new Phone(W, name, { fps: pick([10, 14, 20, chance(0.3) ? 4 : 12]) }); this.busy = false; this.since = 0; people.push(this); if (K) { const drive = () => { if (stop) return; W.after(120, drive); const p = this.phone; if (p.win && !p.frozen && p.game && !p.game.demo && p.game.touches) K.play(p.game, R); }; drive(); } this.pace = 300 + R() * 1200; }
     async arrive() { await this.phone.open(this.host || !code || chance(0.4) ? '' : '?room=' + code); W.after(500, () => this.live()); }
     live() { if (stop) return; W.after(this.pace * (0.6 + R()), () => this.live()); const p = this.phone; if (!p.win || p.frozen) return; if (level && !calm && this.settled && chance(0.0035 * level)) return this.mishap(); this.act(p); }
     act(p) {
@@ -35,7 +46,7 @@ export async function evening(seed, mood = 'rough', o = {}) {
       if (see('pass')) return tap('pass-go');
       if (see('ghost') && chance(0.4)) { const b = pick(p.$('ghost').querySelectorAll('button')); if (b) b.click(); }
       if (chance(0.03)) { tap('b-emote'); const b = pick(p.$('emotes').children); if (b && b.shown) b.click(); }
-      if (g.phase !== 'aim') return;
+      if (K || g.phase !== 'aim') return;
       const c = g.cur;
       if (g.stage === 'move') { // drive about, often towards a gift
         if (g.joy[0] || g.joy[1]) { if (chance(0.5)) g.joy = [0, 0]; else return; } else if (c.fuel > 3 && chance(0.6)) { const k = pick(g.S.crates.concat({ x: 0, z: 0 })); g.aimBy(((Math.atan2(k.x - c.x, -(k.z - c.z)) * 180) / Math.PI - c.yaw + 720) % 360, 0); g.joy = [0, 1]; return; }
@@ -48,9 +59,10 @@ export async function evening(seed, mood = 'rough', o = {}) {
       code = p.$('code').textContent; const h = p.ses.host, set = (label, text) => { for (const w of p.$('settings').children) if (w.textContent.startsWith(label)) for (const b of w.querySelectorAll('button')) if (b.textContent === text) b.click(); };
       if (h.cup && h.cup.done) { over = true; return; }
       if (one && h.roster.filter((r) => !r.bot).length < count) { p.$('local-name').value = NAMES[h.roster.length]; return tap('local-add'); }
+      if (K && h.set.game !== o.game) { for (const b of p.$('games-row').children) if (b.textContent.endsWith(K.name)) b.click(); return; }
       if (!this.ready) {
         if (h.roster.filter((r) => !r.bot).length < count - (this.tvOn ? 1 : 0)) return;
-        this.ready = true; const mode = pick(['Most points', 'Most points', 'Last one standing', 'Battle royale']); set('Goal', mode); set('Rounds', '5'); set('Family Cup', '3 matches'); set('Firing', chance(0.25) ? 'Take turns' : 'All at once'); set('Time', pick(['20s', '30s', '30s', '45s'])); if (chance(0.25)) set('Teams', 'Santas v Elves');
+        this.ready = true; if (K) K.set(set, pick); const mode = pick(['Most points', 'Most points', 'Last one standing', 'Battle royale']); set('Goal', mode); set('Rounds', '5'); set('Family Cup', '3 matches'); set('Firing', chance(0.25) ? 'Take turns' : 'All at once'); set('Time', pick(['20s', '30s', '30s', '45s'])); if (chance(0.25)) set('Teams', 'Santas v Elves');
         for (let k = Math.floor(R() * 3); k--;) tap('b-bot');
         W.note('settings', JSON.stringify(h.set)); return;
       }
@@ -81,16 +93,16 @@ export async function evening(seed, mood = 'rough', o = {}) {
   let key = '', moved = W.now; const LIMIT = 150e3;
   const watch = () => {
     if (stop) return; W.after(1000, watch);
-    const h = host.phone.win && host.phone.ses && host.phone.ses.host, k = h ? h.phase + (h.S ? h.S.n + h.S.cfg.seed : '') + (h.cup ? h.cup.played : '') + (h.phase === 'over' ? host.phone.$('results').hidden : '') : 'gone';
+    const h = host.phone.win && host.phone.ses && host.phone.ses.host, k = h ? h.phase + (!h.S ? '' : K ? K.step(h) : h.S.n + h.S.cfg.seed) + (h.cup ? h.cup.played : '') + (h.phase === 'over' ? host.phone.$('results').hidden : '') : 'gone';
     if (k !== key || host.phone.frozen) { key = k; moved = W.now; } else if (W.now - moved > LIMIT) fail(`stuck for ${LIMIT / 1000}s at "${key}"`);
     // Whoever's turn it is must have the controls in their hands.
-    for (const q of people) {
+    if (!K) for (const q of people) {
       const p = q.phone, g = p.win && !p.frozen && p.ses && p.game, id = g && !one && (q.host ? !tv || !q.tvOn : true) && h && h.S && (h.roster.find((r) => r.name === q.name) || {}).id;
       const idle = id && !g.demo && g.S && g.S.cfg.seed === h.S.cfg.seed && g.S.n === h.S.n && h.staged() && g.stage === h.phase && g.phase === 'wait' && !h.done.has(id) && (h.S.cfg.turns ? h.S.players[h.S.turn].id === id : h.S.players.some((x) => x.id === id && x.alive));
 const cut = host.phone.frozen || !p.win || !p.$('link').hidden || W.now < Math.max(p.offline, host.phone.offline) + 5000; // they can see that the connection is gone
       q.idle = idle && !cut ? (q.idle || 0) + 1 : 0; if (q.idle > (g && g.locked.has(id) ? 25 : 5)) fail(`it is ${q.name}'s turn, but there are no controls`);
     }
-    if (h && h.S && h.S.over && h.phase !== 'lobby') finished.add(h.S.cfg.seed);
+    if (h && h.S && (K ? h.phase === 'over' : h.S.over && h.phase !== 'lobby')) finished.add(K ? K.id(h.S) : h.S.cfg.seed);
     if (h) { const ids = h.roster.map((r) => r.id), names = h.roster.filter((r) => !r.bot).map((r) => r.name); if (new Set(ids).size !== ids.length || new Set(names).size !== names.length) fail('someone is in the game twice: ' + names); if (h.roster.length > 8) fail('too many tanks'); }
   };
   watch();
@@ -108,7 +120,7 @@ const cut = host.phone.frozen || !p.win || !p.$('link').hidden || W.now < Math.m
     for (const q of people) {
       const p = q.phone; if (!p.win || !p.ses) { fail(`${q.name} is not in the game at the end (${p.win ? p.doc.querySelectorAll('.screen').filter((e) => !e.hidden).map((e) => e.id) : 'closed'})`); continue; }
       const c = p.ses.last && p.ses.last.cup; if (!c || JSON.stringify(c.table.map((e) => [e.id, e.pts])) !== want) fail(`${q.name} has another cup table`);
-      if (h.S && p.game.S && !p.game.film && JSON.stringify(p.game.S.players.map((x) => [x.id, x.score])) !== JSON.stringify(h.S.players.map((x) => [x.id, x.score]))) fail(`${q.name} has other scores`);
+      if (K) { const list = (x) => x.$('res-list').textContent; if (!list(p) || list(p) !== list(host.phone)) fail(`${q.name} sees another result: ${list(p)} instead of ${list(host.phone)}`); } else if (h.S && p.game.S && !p.game.film && JSON.stringify(p.game.S.players.map((x) => [x.id, x.score])) !== JSON.stringify(h.S.players.map((x) => [x.id, x.score]))) fail(`${q.name} has other scores`);
       if (!h.S) fail('the host is not at the results'); else if (p.$('results').hidden) fail(`${q.name} does not see the results`); else if (!/the cup!/.test(p.$('f-title').textContent)) fail(`${q.name} never saw who won the cup`);
     }
     const humans = one ? count : people.filter((q) => !(q.host && tv)).length; if (cup.table.length !== humans) fail(`${cup.table.length} people in the cup, expected ${humans}`);
@@ -118,12 +130,12 @@ const cut = host.phone.frozen || !p.win || !p.$('link').hidden || W.now < Math.m
 }
 
 if (process.argv[1] && process.argv[1].endsWith('chaos.mjs')) {
-  const [from = 1, n = 10, mood = 'rough'] = process.argv.slice(2), all = {}; let bad = 0, taps = 0, faults = 0, mins = 0; const t = performance.now();
+  const [from = 1, n = 10, mood = 'rough', game = 'tanks'] = process.argv.slice(2), all = {}; let bad = 0, taps = 0, faults = 0, mins = 0; const t = performance.now();
   for (let s = +from; s < +from + +n; s++) {
-    let r; try { r = await evening(s, mood); } catch (e) { r = { bad: 'lab broke: ' + e.stack.split('\n').slice(0, 3).join(' | '), log: [] }; }
+    let r; try { r = await evening(s, mood, { game }); } catch (e) { r = { bad: 'lab broke: ' + e.stack.split('\n').slice(0, 3).join(' | '), log: [] }; }
     if (r.bad) { bad++; console.log(`BAD seed ${s} ${mood}: ${r.bad}\n   ${JSON.stringify({ count: r.count, tv: r.tv, one: r.one, matches: r.matches })}\n   ${r.log.slice(-(process.env.LOG || 6)).join('\n   ')}`); }
     for (const k in r.faults || {}) { all[k] = (all[k] || 0) + r.faults[k]; faults += r.faults[k]; } taps += r.taps || 0; mins += r.minutes || 0;
   }
-  console.log(`${bad ? 'FAILED' : 'ok'} ${n - bad}/${n} ${mood} evenings (${(mins / 60).toFixed(1)} h of play, ${taps} taps, ${faults} mishaps ${JSON.stringify(all)}) in ${((performance.now() - t) / 1000).toFixed(0)}s`);
+  console.log(`${bad ? 'FAILED' : 'ok'} ${n - bad}/${n} ${mood} ${game === 'tanks' ? '' : game + ' '}evenings (${(mins / 60).toFixed(1)} h of play, ${taps} taps, ${faults} mishaps ${JSON.stringify(all)}) in ${((performance.now() - t) / 1000).toFixed(0)}s`);
   process.exitCode = bad ? 1 : 0;
 }

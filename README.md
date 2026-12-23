@@ -1,16 +1,22 @@
 # Mojo Ace Tanks
 
-Toy tanks battle inside a snow globe. Drive, aim, set your power, and bounce shells off the glass. It is a 3D artillery game for 2–8 players that runs in a phone browser with nothing to install.
+Toy tanks battle inside a snow globe. Drive, aim, set your power, and bounce shells off the glass. It is a set of 3D Christmas games for up to 8 players that runs in a phone browser with nothing to install. The tanks came first; pick another game at the top of the lobby.
 
 ## Play
 
 1. One person opens the game and taps **Host a game**.
 2. Everyone else scans the QR code, or opens the link and enters the four-letter code.
-3. Tap **Start**. Each round has two stages: everyone drives and parks, then everyone aims. Nobody can move once aiming starts. The shots then play out one by one, with a different tank firing first each round.
+3. Pick a game and tap **Start**.
+
+Everyone stays in the room when you switch games, and a Family Cup counts points across all of them.
+
+### Tanks
+
+Each round has two stages: everyone drives and parks, then everyone aims. Nobody can move once aiming starts. The shots then play out one by one, with a different tank firing first each round.
 
 Pick a goal in the lobby: **Most points** (knocked-out tanks return), **Last one standing**, or **Battle royale**, where the outer ground breaks off after every round until only a small island is left.
 
-Other ways to play:
+Other ways to play, in every game:
 
 - **On the TV:** host from a laptop plugged into the TV and tick *This is the TV*. Phones become the controllers.
 - **Share one phone:** pass it around. This needs no connection once the page has loaded.
@@ -37,6 +43,14 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 **Talking tanks** comment on hits, misses and their own demise. Turn them off in the in-game menu, or write your own lines in `js/talk.js`.
 
 **Playing with children or beginners?** Tap 💪 next to their name in the lobby to give them 30, 60 or 100% more health and damage.
+
+### Race
+
+Toy cars on snowy roads, for 1–8 drivers. The car drives by itself: hold the left or right side of the screen to steer, both to brake and then back up (arrow keys work too). Hold a turn until sparks fly and let go for a burst of speed. Orange strips give one as well, deep snow slows you down, ice makes you slide, and driving close behind someone keeps the wind off you. Cars pass through each other.
+
+There are three tracks and 2, 3 or 5 laps. Each phone times its own driver, so a slow connection costs nobody a place. Once the first person is home, the others have 40 seconds. If someone drops out, the computer drives on for them until they are back. On a shared phone everyone drives in turn, against recordings of those before them.
+
+💪 makes a car faster, and *Help me steer* in the in-game menu fills in what a beginner leaves out. In the Family Cup the fastest lap earns 2 extra points.
 
 ### Tips for hosts
 
@@ -84,6 +98,16 @@ The tanks:
 | `check.html`, `js/check.js` | The **Check this phone** page. |
 | `js/trial.js` | Plays random matches to compare devices; used by the Check page and the tests. |
 
+The race, in `js/race/`:
+
+| File | Job |
+| --- | --- |
+| `track.js` | The tracks as lists of points, and where a car is on them. |
+| `car.js` | How a car drives, how the elves drive it, and how it travels between phones. |
+| `host.js` | The referee: start, laps, times, dropped-out drivers, turns on a shared phone. |
+| `play.js` | Steering, your own car and the HUD. |
+| `view.js`, `models.js`, `sounds.js` | The landscape, the cars, the cameras and the engine. |
+
 Run locally with `npm start`, then open http://localhost:8080.
 
 ## Tests
@@ -92,8 +116,9 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
+| `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/live.e2e.cjs` | A match over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |

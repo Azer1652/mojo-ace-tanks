@@ -1,0 +1,90 @@
+// Races in a real browser. Usage: serve this folder on port 8123, then
+//   node tests/race.e2e.cjs solo [w] [h] [folder for screenshots]     steering by touch, laps, results, a reload
+//   node tests/race.e2e.cjs shared                                    one phone, several people
+//   node tests/race.e2e.cjs net       two phones and a TV (needs a PeerServer on port 9000, see multiplayer.e2e.cjs)
+//   node tests/race.e2e.cjs drop      the same, with a phone that drops out and someone who comes in halfway
+const { chromium } = require('playwright'), assert = require('assert');
+const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), BASE = process.env.BASE || 'http://localhost:8123/', KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
+const errs = [];
+async function phone(b, o = {}) {
+  const p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: true, isMobile: true, ...o })).newPage(); p.on('pageerror', (e) => errs.push(e.stack));
+  p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); return p;
+}
+const snap = (p, n) => shots && p.screenshot({ path: `${shots}/${part}-${w}-${n}.png` });
+const until = (p, f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms });
+const clock = (p, t) => until(p, (t) => { const g = window.__game.game; return g.S && !g.S.wait && g.clock() > t; }, t);
+const pick = async (p, laps = '2', track = 'Gingerbread Ring') => { await p.locator('#games-row button', { has: p.locator('b', { hasText: new RegExp(`^${NAME}$`) }) }).click(); await p.getByRole('button', { name: track, exact: true }).click(); await p.locator('.opt', { hasText: 'Laps' }).getByRole('button', { name: laps, exact: true }).click(); };
+/** Someone who can drive: two thumbs, no more. */
+const driver = (p) => p.evaluate(async (kind) => { const g = window.__game.game, C = await import(new URL('js/race/car.js', location.href)); g.hands = () => { if (!g.S || !g.cars[g.S.me]) return { steer: 0, brake: false }; const a = C.autopilot(g.cars[g.S.me].c, g.t); return { steer: Math.abs(a.steer) > 0.35 ? Math.sign(a.steer) : 0, brake: false }; }; }, KIND);
+/** Puts car and lap counter just before the finish, on this phone and at the referee's. */
+const nearly = (p) => p.evaluate(() => { const g = window.__game.game, S = g.S, c = g.cars[S.me].c; c.dist += (S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; });
+const inside = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }), sel);
+
+/** Computers without a graphics chip draw slowly. With several devices at once, draw one frame in six; everything else keeps its pace. */
+const light = (p) => p.evaluate(() => { const v = window.__game.view, draw = v.draw.bind(v); let n = 0; if (!v.light) { v.light = true; v.draw = () => { if (n++ % 6 === 0) draw(); }; } });
+/** A TV that hosts, two people with phones, and an elf. */
+async function evening(b) {
+  const U = BASE + '?peer=127.0.0.1:9000'; const tv = await phone(b, { viewport: { width: 1100, height: 620 }, hasTouch: false, isMobile: false });
+  await tv.goto(U); await light(tv); await tv.fill('#home-me input', 'Screen'); await tv.click('#b-host'); await tv.waitForSelector('#code:not(:empty)', { timeout: 20000 }); const code = await tv.textContent('#code'); await tv.click('#tv');
+  const ps = []; for (const n of ['Gran', 'Tom']) { const p = await phone(b); await p.goto(`${U}&room=${code}`); await light(p); await p.fill('#join-me input', n); await p.click('#join-go'); await p.waitForSelector('#lobby:not([hidden])', { timeout: 20000 }); ps.push(p); }
+  const [gran, tom] = ps; await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars/i); await tv.click('#b-start');
+  for (const p of ps) { await until(p, () => window.__game.game.S && document.body.dataset.game !== 'tanks'); await light(p); await driver(p); }
+  await light(tv);
+  return { U, code, tv, gran, tom };
+}
+
+const parts = {
+  async solo(b) {
+    const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await pick(p); await snap(p, 'lobby'); await p.click('#b-start');
+    await clock(p, -3000); await snap(p, 'grid'); assert.equal(await p.evaluate(() => window.__game.game.cars[window.__game.game.S.me].c.vx), 0, 'nobody leaves before GO');
+    for (const s of ['#round', '#clock', '.chip', '#r-map', '.r-pad', '#side button']) assert.ok(await inside(p, s), s + ' fits on the screen');
+    await clock(p, 300); const cdp = await p.context().newCDPSession(p), touch = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x: x * w, y: h * 0.6, id })) }), car = () => p.evaluate(() => { const { h, vx, vz, steer } = window.__game.game.cars[window.__game.game.S.me].c; return { h, v: vx * Math.sin(h) - vz * Math.cos(h), steer }; });
+    await p.waitForTimeout(900); const a = await car(); assert.ok(a.v > 3, 'the car drives by itself');
+    await touch('touchStart', 0.8); await p.waitForTimeout(350); assert.ok((await car()).steer > 0.5, 'right'); await touch('touchEnd'); await touch('touchStart', 0.2); await p.waitForTimeout(500); assert.ok((await car()).steer < -0.5, 'left');
+    await touch('touchMove', 0.75); await p.waitForTimeout(500); assert.ok((await car()).steer > 0.5, 'a thumb that slides across steers the other way'); await touch('touchEnd');
+    await p.waitForTimeout(400); const c = await car(); await touch('touchStart', 0.2, 0.8); await p.waitForTimeout(900); assert.ok(c.v > 3 && (await car()).v < 1, 'both sides brake'); await touch('touchEnd');
+    await driver(p); await clock(p, 9000); await snap(p, 'drive'); assert.ok(await p.evaluate(() => window.__game.game.cars.every((k) => k.c.dist > 40)), 'everyone is on their way');
+    // The page reloads halfway: the race is still there, and so are we.
+    const before = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); await p.reload(); await p.click('#b-resume'); await until(p, () => window.__game.game.S && window.__game.game.S.me >= 0);
+    const after = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); assert.equal(after.id, before.id); assert.ok(after.d > before.d - 60, `still about there: ${before.d} ${after.d}`); await driver(p);
+    await p.waitForTimeout(1500); await nearly(p); await until(p, () => window.__game.game.S.fin, null, 60000); await p.waitForTimeout(500); await snap(p, 'home');
+    await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); await p.waitForTimeout(400); await snap(p, 'results'); assert.equal(await p.locator('#res-list li').count(), 4); assert.match(await p.textContent('#res-list'), /\d:\d\d\.\d\d/);
+    await p.click('#b-again'); await clock(p, -4000); assert.equal(await p.evaluate(() => window.__game.game.S.fin), undefined, 'a fresh race');
+    await p.click('#b-menu'); assert.match(await p.textContent('#m-help-t'), /steer/i); await p.click('#m-leave'); await until(p, () => window.__game.game.demo && document.body.dataset.game === 'tanks'); // back to the tanks behind the menu
+    await p.waitForTimeout(800); assert.ok(await p.locator('#race').isHidden());
+  },
+  async shared(b) {
+    const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Tom'); await p.click('#b-pass'); await p.fill('#local-name', 'Gran'); await p.click('#local-help'); await p.click('#local-add'); await p.click('#b-bot'); await pick(p); await p.locator('.opt', { hasText: 'Family Cup' }).getByRole('button', { name: '3 matches' }).click(); await p.click('#b-start');
+    for (const who of ['Tom', 'Gran']) {
+      await p.waitForSelector('#pass:not([hidden])', { timeout: 60000 }); assert.equal(await p.textContent('#pass-name'), who); await p.waitForTimeout(300); await snap(p, 'pass-' + who); await p.click('#pass-go'); await clock(p, 100); await driver(p); await clock(p, 5000); await snap(p, 'heat-' + who);
+      const s = await p.evaluate(() => { const g = window.__game.game, h = window.__game.ses.host; return { me: g.S.players[g.S.me].name, on: g.cars.map((k) => k.on), tapes: Object.keys(h.tapes).length, help: g.helper.has(g.S.players[g.S.me].id) }; }); assert.equal(s.me, who); assert.equal(s.help, who === 'Gran'); assert.equal(s.on.filter(Boolean).length, who === 'Tom' ? 2 : 3, 'the first drives against the elf, the second also against a recording of the first');
+      if (who === 'Gran') { const a = await p.evaluate(() => { const g = window.__game.game; return g.cars.map((k) => k.c.dist); }); await p.waitForTimeout(700); const c = await p.evaluate(() => window.__game.game.cars.map((k) => k.c.dist)); assert.ok(c.every((d, i) => d > a[i] + 2), 'recordings move'); }
+      await nearly(p);
+    }
+    await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); await p.waitForTimeout(400); await snap(p, 'results'); assert.equal(await p.locator('#res-list li').count(), 3); assert.equal((await p.textContent('#res-list')).match(/\d:\d\d\.\d\d/g).length >= 3, true, 'everyone has a time'); assert.match(await p.textContent('#res-cup'), /Match 1 of 3|2 (matches )?to go|1 of 3/i);
+  },
+  async net(b) {
+    const { tv, gran, tom } = await evening(b); await clock(tv, 6000); await snap(tv, 'tv'); await snap(gran, 'gran'); assert.equal(await tv.evaluate(() => window.__game.game.S.me), -1);
+    // Everyone sees everyone in about the same place. Each phone notes down where it draws the cars at given moments of the race.
+    const watch = (p) => p.evaluate(() => new Promise((ok) => { const g = window.__game.game, out = []; const go = () => { out.push([g.clock(), ...g.cars.map((k) => k.c.dist)]); if (out.at(-1)[0] - out[0][0] < 4000) requestAnimationFrame(go); else ok(out); }; requestAnimationFrame(go); })), logs = await Promise.all([tv, gran, tom].map(watch));
+    const at2 = (l, t) => { const k = l.findIndex((r) => r[0] >= t); if (k < 1) return null; const [a, b] = [l[k - 1], l[k]], u = (t - a[0]) / (b[0] - a[0]); return a.map((v, i) => v + (b[i] - v) * u); }, gaps = []; for (let t = Math.max(...logs.map((l) => l[0][0])) + 300; ; t += 100) { const [x, y, z] = logs.map((l) => at2(l, t)); if (!x || !y || !z) break; for (let i = 1; i <= 3; i++) gaps.push(Math.max(x[i], y[i], z[i]) - Math.min(x[i], y[i], z[i])); }
+    gaps.sort((a, b) => a - b); console.log(`the same car on three screens: ${gaps[gaps.length >> 1].toFixed(2)} m apart in the middle, ${gaps.at(-1).toFixed(2)} m at worst (${gaps.length} looks)`); assert.ok(gaps.length > 20 && gaps[gaps.length >> 1] < 4 && gaps[Math.floor(gaps.length * 0.95)] < 9, 'too far apart');
+    await gran.click('#b-emote'); await gran.locator('#emotes button').first().click(); await until(tom, () => [...document.querySelectorAll('.tag em')].some((e) => e.textContent === '😂'));
+    await nearly(gran); await until(gran, () => window.__game.game.S.fin); await until(tom, () => /seconds left/.test(document.getElementById('status').textContent), null, 8000); await snap(tom, 'last'); await nearly(tom);
+    for (const p of [tv, gran, tom]) await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); const list = await Promise.all([tv, gran, tom].map((p) => p.textContent('#res-list'))); assert.ok(list.every((t) => t === list[0]), 'the same result everywhere'); assert.match(list[0], /Gran/); await snap(tv, 'results');
+  },
+  async drop(b) {
+    const { U, code, tv, tom } = await evening(b); await clock(tv, 4000);
+    // Tom's phone reloads. Meanwhile the car drives on, and he gets it back.
+    const at = await tv.evaluate(() => { const h = window.__game.ses.host; return h.cars[h.S.players.findIndex((p) => p.name === 'Tom')].c.dist; }); await tom.goto('about:blank'); await tv.waitForTimeout(6000);
+    const on = await tv.evaluate(() => { const h = window.__game.ses.host, k = h.cars[h.S.players.findIndex((p) => p.name === 'Tom')]; return { d: k.c.dist, here: k.here }; }); assert.ok(on.here && on.d > at + 30, 'the computer drives for Tom');
+    await tom.goto(`${U}&room=${code}`); await light(tom); if (await tom.locator('#join-go').isVisible()) await tom.click('#join-go'); await until(tom, () => window.__game.game.S && window.__game.game.S.me >= 0); await driver(tom); await tom.waitForTimeout(1500);
+    assert.ok(await tv.evaluate((d) => { const h = window.__game.ses.host, k = h.cars[h.S.players.findIndex((p) => p.name === 'Tom')]; return !k.here && k.c.dist > d; }, on.d - 5), 'Tom drives again, from where his car was');
+    // Someone who comes in halfway watches this one.
+    const late = await phone(b); await late.goto(`${U}&room=${code}`); await light(late); await late.fill('#join-me input', 'Late'); await late.click('#join-go'); await until(late, () => window.__game.game.S && window.__game.game.S.players); await late.waitForTimeout(500); assert.match(await late.textContent('#status'), /next race/); await snap(late, 'late');
+    await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over, null, 20000); // now Late is in
+  },
+};
+(async () => {
+  const b = await chromium.launch(); try { await parts[part](b); assert.deepEqual(errs, []); console.log(`ALL OK ${KIND} ${part} ${w} ${h}`); } catch (e) { console.log('FAIL', e.stack.slice(0, 900), errs.slice(0, 2).join('\n')); process.exitCode = 1; } await b.close();
+})();

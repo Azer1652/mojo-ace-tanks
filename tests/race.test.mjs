@@ -1,0 +1,75 @@
+// The rules of the race: tracks, cars, elves and the referee. Run with npm test.
+import test from 'node:test';
+import assert from 'node:assert';
+import { TRACKS, getTrack, locate, spot, VERGE, wrap } from '../js/race/track.js';
+import * as C from '../js/race/car.js';
+import { Race } from '../js/race/host.js';
+
+const drive = (t, inp, o = {}, slot = 0) => { const c = C.newCar(t, slot), n = { wall: 0, turbo: 0, off: 0, ticks: 0 }; while (c.dist < (o.laps || 2) * t.len && n.ticks < 60 * 200) { for (const e of C.stepCar(c, inp(c, n.ticks), t, o)) n[e] = (n[e] || 0) + 1; if (c.off) n.off++; n.ticks++; assert.ok(Number.isFinite(c.x + c.z + c.h) && Math.abs(c.d) <= t.wide + VERGE, 'on the road, or beside it'); } return { c, ...n }; };
+
+for (const key of Object.keys(TRACKS)) test(`${TRACKS[key].name} is a proper track`, () => {
+  const t = getTrack(key), need = 2 * (t.wide + VERGE) + 5;
+  for (let i = 0; i < t.n; i++) for (let j = i + 1; j < t.n; j++) if (Math.min(j - i, t.n - j + i) * t.step > 60) assert.ok(Math.hypot(t.x[i] - t.x[j], t.z[i] - t.z[j]) > need, `the road runs into itself at ${(i / t.n).toFixed(2)} and ${(j / t.n).toFixed(2)}`);
+  assert.ok(1 / Math.max(...t.k.map(Math.abs)) > t.wide + 1, 'no bend is tighter than the road is wide');
+  for (let i = 0; i < 300; i++) { const s = (i / 300) * t.len, d = ((i * 7) % 11) - 5, p = spot(t, s, d), q = locate(t, p.x, p.z); assert.ok(Math.abs(q.d - d) < 0.5 && Math.abs(q.s - s) < 1.5, 'there and back again'); }
+  assert.ok(t.pads.every((p) => Math.abs(p.d) + 2.3 < t.wide));
+  // Every elf gets round, the sharp ones faster, and all without touching the walls.
+  const [easy, normal, hard] = ['easy', 'normal', 'hard'].map((l) => { const sk = C.skill(l), r = drive(t, (c, k) => C.autopilot(c, t, sk, 1.3, k / 60), { top: sk.top }); assert.ok(r.wall < 2 && r.off < 60, `${l} drives badly: ${r.wall} ${r.off}`); return r.ticks; });
+  assert.ok(hard < normal && normal < easy && easy < hard * 1.35, `${hard} ${normal} ${easy}`);
+});
+test('steering, brakes and letting go', () => {
+  const t = getTrack('ring'), c = C.newCar(t, 0); for (let k = 0; k < 120; k++) C.stepCar(c, { steer: 0 }, t); const v = C.speed(c); assert.ok(v > 15 && v <= C.TOP + 0.1);
+  const h = c.h; for (let k = 0; k < 20; k++) C.stepCar(c, { steer: 1 }, t); assert.ok(wrap(c.h - h) > 0.1, 'right is clockwise');
+  for (let k = 0; k < 70; k++) C.stepCar(c, { steer: 0, brake: true }, t); assert.ok(C.speed(c) < 1);
+  // Someone who never steers still gets round, by way of the snow; with help, almost as fast as anyone.
+  const nobody = drive(t, () => ({ steer: 0 })), help = drive(t, (c) => C.helped(0, c, t)); assert.ok(nobody.c.dist > 2 * t.len); assert.ok(help.ticks < nobody.ticks * 0.9 && help.wall === 0);
+  // And someone who holds the wrong side all the time goes slowly, but goes nowhere strange.
+  drive(t, (c, k) => ({ steer: k % 400 < 300 ? -1 : 1 }));
+});
+test('sparks, turbo, boost and slipstream', () => {
+  const t = getTrack('ring'), c = C.newCar(t, 0), field = { ...t, wide: 60, pads: [] }; for (let k = 0; k < 150; k++) C.stepCar(c, C.autopilot(c, t), field); c.hold = 0; const seen = []; let k = 0;
+  while (k++ < 55) seen.push(...C.stepCar(c, { steer: 1 }, field)); assert.ok(seen.includes('spark')); seen.length = 0; for (k = 0; k < 20; k++) seen.push(...C.stepCar(c, { steer: 0 }, field)); assert.ok(seen.includes('turbo') && c.turbo > 0);
+  const run = (o) => drive(t, (c) => C.autopilot(c, t), o).ticks; assert.ok(run({ top: C.faster(100) }) < run({ top: C.faster(0) }), '💪 is faster');
+  const a = C.newCar(t, 0), b = { x: a.x + Math.sin(a.h) * 6, z: a.z - Math.cos(a.h) * 6 }; a.vx = Math.sin(a.h) * 20; a.vz = -Math.cos(a.h) * 20; let f = 1; for (k = 0; k < 90; k++) f = C.slipstream(a, [b]); assert.ok(f > 1.05); for (k = 0; k < 90; k++) f = C.slipstream(a, []); assert.equal(f, 1);
+});
+test('a car survives the trip to another phone', () => {
+  const t = getTrack('pass'), c = C.newCar(t, 0); for (let k = 0; k < 400; k++) C.stepCar(c, C.autopilot(c, t), t); const p = JSON.parse(JSON.stringify(C.pack(c, 6666, 3))); assert.ok(C.sane(p)); const d = C.unpack(C.newCar(t, 5), p, t); assert.ok(Math.hypot(c.x - d.x, c.z - d.z) < 0.02 && Math.abs(d.dist - c.dist) < 0.1);
+  for (let k = 0; k < 12; k++) C.stepCar(c, C.autopilot(c, t), t); const g = C.ahead(p, 6666 + 200); assert.ok(Math.hypot(g.x - c.x, g.z - c.z) < 0.7, 'and is where one would expect it a moment later');
+  for (const bad of [null, [], [1, 2], Array(9).fill('x'), [1, NaN, 1, 1, 1, 1, 1, 1, 1], [1, 1e9, 1, 1, 1, 1, 1, 1, 1]]) assert.ok(!C.sane(bad));
+});
+
+// ---------- the referee, on a clock of our own ----------
+let now = 1.7e12; const timers = new Set(), real = { now: Date.now, set: globalThis.setInterval, clear: globalThis.clearInterval };
+function fake(fn) { Date.now = () => now; globalThis.setInterval = (f, ms) => { const h = { f, ms, at: now + ms }; timers.add(h); return h; }; globalThis.clearInterval = (h) => timers.delete(h); try { fn(); } finally { Date.now = real.now; globalThis.setInterval = real.set; globalThis.clearInterval = real.clear; timers.clear(); } }
+const run = (ms, each) => { const end = now + ms; while (now < end) { now += 10; for (const h of [...timers]) if (now >= h.at) { h.at += h.ms; h.f(); } if (each) each(); } };
+const net = { send() {}, broadcast() {}, close() {} };
+const make = (o = {}) => { const out = [], h = new Race({ net, room: 'TEST', token: 't', deliver: (m) => out.push(m), settings: { track: 'ring', laps: 2 }, ...o }); h.out = out; h.of = (t) => out.filter((m) => m.t === t); return h; };
+/** Somebody with a phone, as the referee knows them. */
+const person = (h, id, o = {}) => ({ id, go(at = h.clock()) { const S = h.S, i = S.players.findIndex((p) => p.id === id), t = getTrack(S.track); if (this.S !== S.id) { this.S = S.id; this.c = C.newCar(t, i); this.ran = 0; this.fin = false; } while (this.ran < Math.floor(at * 0.06)) { this.ran++; C.stepCar(this.c, C.autopilot(this.c, t), t, o); } if (at > 0) h.fromPlayer(id, { t: 'pos', n: S.id, c: C.pack(this.c, at) }); if (!this.fin && this.c.dist > S.laps * t.len) { this.fin = true; h.fromPlayer(id, { t: 'fin', n: S.id, time: at, best: 20000 }); } } });
+
+test('a whole race with people and elves', () => fake(() => {
+  const h = make(), a = person(h, 'a'), b = person(h, 'b', { top: 0.9 }); h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.add({ id: 'b', name: 'Bob', color: 1, hat: 1 }); h.addBot('easy'); h.addBot('hard'); h.change({ cup: 3 }); h.start();
+  let k = 0; run(80000, () => { if (h.phase === 'race' && k++ % 5 === 0) { a.go(); b.go(); } }); assert.equal(h.phase, 'over'); const v = h.of('over')[0], S = h.S; assert.equal(v.rows.length, 4); assert.ok(v.rows.every((r) => r.time > 40000 && r.time < 80000), JSON.stringify(v.rows)); assert.ok(v.rows.every((r, i) => !i || r.time >= v.rows[i - 1].time));
+  const at = (id) => v.rows.findIndex((r) => S.players[r.i].id === id); assert.ok(at('a') < at('b')); assert.equal(h.cup.played, 1); assert.deepEqual(h.cup.table.map((e) => e.id).sort(), ['a', 'b'].sort(), 'elves are not in the cup'); assert.equal(h.of('home').length, 4); assert.equal(h.of('last').length, 1);
+}));
+test('someone drops out: the computer drives on and brings them home', () => fake(() => {
+  const h = make(), a = person(h, 'a'), b = person(h, 'b'); h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.add({ id: 'b', name: 'Bob', color: 1, hat: 1 }); h.start(); let k = 0; run(20000, () => { if (h.phase === 'race' && k++ % 5 === 0) { a.go(); if (h.clock() < 6000) b.go(); } });
+  const i = h.S.players.findIndex((p) => p.id === 'b'), car = h.cars[i]; assert.ok(car.here); const d = car.c.dist; assert.ok(d > b.c.dist + 50);
+  // Back again with an old position: the referee tells the phone where the car is by now.
+  const n = h.out.length; h.fromPlayer('b', { t: 'pos', n: h.S.id, c: C.pack(b.c, h.clock()) }); assert.ok(car.here && h.out.slice(n).some((m) => m.t === 'snap')); b.c = JSON.parse(JSON.stringify(car.c)); b.ran = Math.floor(h.clock() * 0.06); b.go(); assert.ok(!car.here); assert.ok(car.c.dist > d - 5);
+  run(60000, () => { if (h.phase === 'race' && k++ % 5 === 0) a.go(); }); assert.equal(h.phase, 'over'); assert.ok(h.verdict().rows.every((r) => r.time));
+}));
+test('slow people are not waited for forever, and nobody can claim a silly time', () => fake(() => {
+  const h = make(), a = person(h, 'a'), b = person(h, 'b', { top: 0.3 }); h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.add({ id: 'b', name: 'Bob', color: 1, hat: 1 }); h.start(); let k = 0; run(8000); h.fromPlayer('b', { t: 'fin', n: h.S.id, time: 1 }); h.cars.forEach((q) => { if (q.done) assert.ok(q.done.time > 1000); q.done = null; }); h.closeAt = 0;
+  run(110000, () => { if (h.phase === 'race' && k++ % 5 === 0) { a.go(); b.go(); } }); assert.equal(h.phase, 'over'); const r = h.of('over')[0].rows; assert.ok(r[0].time && !r[1].time && r[1].short > 100);
+}));
+test('one phone: everyone drives in turn, and recordings keep them company', () => fake(() => {
+  const h = make({ net: null, local: () => [] }); for (const id of ['a', 'b', 'c']) h.add({ id, name: id, color: 0, hat: 0, local: true }); h.addBot('easy'); h.start(); assert.equal(h.phase, 'pass');
+  for (const [n, id] of ['a', 'b', 'c'].entries()) { assert.equal(h.S.heats[h.heat], id); run(3000); assert.equal(h.phase, 'pass', 'it waits for the phone to change hands'); h.fromPlayer(id, { t: 'ready', n: h.S.id }); const p = person(h, id, { top: 1 - n * 0.05 }); let k = 0; for (let s = 0; s < 90 && h.phase !== 'over' && h.S.heats[h.heat] === id; s++) run(1000, () => { if (h.phase === 'race' && h.S.heats[h.heat] === id && k++ % 5 === 0) p.go(); }); assert.equal(h.cars.filter((q) => q.tape).length, h.phase === 'over' ? 3 : n + 2); }
+  assert.equal(h.phase, 'over'); const r = h.of('over')[0].rows; assert.ok(r.every((q) => q.time), JSON.stringify(r)); assert.deepEqual(r.map((q) => h.S.players[q.i].id).filter((id) => id.length === 1), ['a', 'b', 'c']);
+}));
+test('the host reloads in the middle of a race', () => fake(() => {
+  const store = {}; globalThis.localStorage = { setItem: (k, v) => { store[k] = v; }, getItem: (k) => store[k] ?? null, removeItem: (k) => { delete store[k]; } };
+  const h = make(), a = person(h, 'a'), b = person(h, 'b'); h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.add({ id: 'b', name: 'Bob', color: 1, hat: 1 }); h.addBot('normal'); h.start(); let k = 0; run(22000, () => { if (h.phase === 'race' && k++ % 5 === 0) { a.go(); b.go(); } }); h.save(); h.close(); const id = h.S.id, d = h.cars.map((q) => q.c.dist);
+  now += 5000; const g = make({ saved: JSON.parse(store['mat-host']) }); assert.equal(g.S.id, id); assert.equal(g.phase, 'race'); const bob = Object.assign(person(g, 'b'), { S: id, c: b.c, ran: b.ran, fin: false }); run(1500, () => { if (k++ % 5 === 0) bob.go(); }); assert.ok(g.cars.every((q, i) => q.c.dist > d[i] + 60), 'everyone has driven on'); run(60000, () => { if (g.phase === 'race' && k++ % 5 === 0) bob.go(); }); assert.equal(g.phase, 'over'); assert.ok(g.verdict().rows.every((r) => r.time)); delete globalThis.localStorage;
+}));
