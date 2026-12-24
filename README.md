@@ -100,18 +100,26 @@ To add a boxer, model the parts in `art/box.py` and describe them in `js/box/men
 
 ### Yule Nukem
 
-A shooter as in the nineties, big pixels and all. The toys in Santa's workshop have gone mad. Fight your way in together, find the golden bauble that opens the gate, and crack the Nutcracker King. There is no blood: toys burst into wrapping paper, and people only get gift-wrapped.
+A shooter as in the nineties, big pixels and all. Santa's toys have gone mad. Fight your way through nine levels together: find the baubles that open the gates, press the buttons, look for the secrets, and beat the three bosses. There is no blood: toys burst into wrapping paper, and people only get gift-wrapped.
+
+1. **The Village, the Post Office, Santa's Workshop.** At the end waits the Nutcracker King.
+2. **The Toy Store, the Night Train, the Circus.** Big Ted has the last word there.
+3. **The Ice Caves, the Cocoa Mine, the Robot Factory.** Where Santabot 3000 is made.
+
+After a level the host taps *Next level*, and everybody keeps their weapons. *Start at* begins with any level you like.
+
 
 - **Left thumb walks, right thumb slides to turn.** The red button shoots, and you can go on turning with the thumb that holds it. Aiming up and down goes by itself.
-- **Three weapons:** a snowball gun that never runs out, a candy cane shotgun for close by, and a pudding launcher for a whole group at once. You find the last two on the way.
-- **Three kinds of toys:** wind-up soldiers lift their gun before they shoot, so step aside. Jack-in-the-boxes crouch before they jump. Rubber ducks run at you and burst, also next to other toys.
-- **Together, up to eight.** The more people, the tougher the toys. Someone who is gift-wrapped is free again when a friend stands next to them for a moment. Alone you start again at the last checkpoint. Whatever lies on the floor is there for everybody, so nobody has to race for it.
+- **Five weapons:** a snowball gun that never runs out, a candy cane shotgun for close by, a fairy light gun that jumps from toy to toy, a pudding launcher for a whole group at once, and the Big Festive Bauble, which clears a whole hall. You find them on the way.
+- **Eight kinds of toys:** wind-up soldiers lift their gun before they shoot, so step aside. Jack-in-the-boxes crouch before they jump. Rubber ducks run at you and burst, also next to other toys. And later on: gingerbread men, snowmen, teddies, toy helicopters, and tin knights, whose shield stops nearly everything that comes from the front.
+- **How hard?** From *A bit cross*, for children, by way of *Mad* and *Raving mad* to *Silent Nightmare*. When everybody is gift-wrapped at once, you go back to the last checkpoint, and so do the toys. Only not on *A bit cross*, or when everybody has *Aim and shoot for me*. After a number of attempts what you popped stays popped, so nobody gets stuck.
+- **Together, up to eight.** The more people, the tougher the toys, and the more of them. Someone who is gift-wrapped is free again when a friend stands next to them for a moment. Whatever lies on the floor is there for everybody, so nobody has to race for it.
 - **Some walls are not what they seem.**
 - **One phone:** everybody plays in turn, and carries on where the last one stopped.
 - **For beginners:** *Aim and shoot for me* does just that, and an arrow shows the way. 💪 gives someone harder hits and a thicker coat.
-- **With a keyboard:** W A S D walks, the mouse turns and shoots, or use the arrow keys and space. 1, 2 and 3 choose a weapon.
+- **With a keyboard:** W A S D walks, the mouse turns and shoots, or use the arrow keys and space. 1 to 5 choose a weapon.
 
-The workshop is drawn in letters at the top of `js/yule/level.js`; `npm test` checks that everybody can get everywhere. The toys and weapons are modelled in `art/yule.py`, and the phone turns the toys into pixels by itself.
+The levels are drawn in letters in `js/yule/levels.js`, and `js/yule/level.js` says what each letter means. A new level is one more drawing: it gets its place in the list, in *Start at* and in the tests by itself. `npm test` checks that everybody can get everywhere, and lets elves play each level to the end. The toys and weapons are modelled in `art/yule.py`, and the phone turns the toys into pixels by itself.
 
 ### Tips for hosts
 
@@ -210,13 +218,14 @@ Yule Nukem:
 
 | File | Job |
 | --- | --- |
-| `js/yule/level.js`, `js/yule/world.js` | The workshop, drawn in letters, and what is where: walls, steps, doors, belts, the way to somewhere. |
+| `js/yule/levels.js`, `js/yule/level.js` | The nine levels, drawn in letters, and what the letters mean. |
+| `js/yule/world.js`, `js/yule/way.js` | What is where: walls, steps, doors, belts, the way to somewhere. And where to go next. |
 | `js/yule/hero.js`, `js/yule/arms.js` | Walking, and the weapons. Each phone does this for its own player, so that it answers at once. |
-| `js/yule/foes.js` | What the toys and the King do. Only the host works that out. |
+| `js/yule/foes.js` | What the toys and the three bosses do, and how fierce they are. Only the host works that out. |
 | `js/yule/host.js`, `js/yule/bot.js` | The referee: who popped what, doors, checkpoints, whose turn it is. And the elves. |
 | `js/yule/play.js`, `js/yule/pads.js`, `js/yule/bar.js`, `css/yule.css` | The picture on your own phone, the thumbs, and the bar with your face in it. |
-| `js/yule/view.js`, `js/yule/build.js`, `js/yule/paint.js`, `js/yule/bake.js` | The camera, the building, its wallpaper dot by dot, and how models become pixels. |
-| `js/yule/sounds.js` | Bangs, corks, quacks and the King's temper. |
+| `js/yule/view.js`, `js/yule/build.js`, `js/yule/paint.js`, `js/yule/paint2.js`, `js/yule/bake.js` | The camera, the building, its wallpaper dot by dot, and how models become pixels. |
+| `js/yule/sounds.js` | Bangs, corks, quacks and the tempers of the bosses. |
 
 ### Models
 
@@ -252,7 +261,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/game.e2e.cjs` | The usual tests for any game: alone, on a shared phone, and on several devices. See below. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
-| `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, and three friends who help each other up. |
+| `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.

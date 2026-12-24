@@ -37,7 +37,7 @@ add('browser', 'golf', [
   'golf bowl,leap,loop', 'golf waves,bridge,volcano', 'golf crack,halfpipe,cheese', 'golf stairs,baubles,avalanche', 'golf bumps,wind,coaster',
 ]);
 add('browser', 'box', ['box fingers', 'box table', 'box crowd', 'mishap box']);
-add('browser', 'yule', ['yule thumbs', 'yule tour', 'yule friends', 'mishap yule']);
+add('browser', 'yule', ['yule thumbs', 'yule tour', 'yule levels', 'yule friends', 'mishap yule']);
 add('browser', EVERY, ['sound games']);
 add('browser', EVERY + ' check', ['safety check', 'scroll 360,640', 'scroll 740,360']);
 add('browser', 'check', ['safety old']);

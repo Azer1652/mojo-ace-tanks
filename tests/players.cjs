@@ -46,18 +46,21 @@ const PLAYERS = {
   },
 };
 PLAYERS.yule = {
-  set: { 'The toys are': 'A bit cross', Start: 'Straight to the King' },
+  set: { 'The toys are': 'A bit cross', 'Start at': '1. The Village' },
   /** Walks, turns and shoots like a clever elf, with the same two thumbs as anybody. */
-  play: () => Promise.all(['js/yule/bot.js', 'js/yule/level.js', 'js/yule/world.js'].map((f) => import(new URL(f, location.href)))).then(([B, { LEVEL: L }, { paths, cellAt }]) => {
-    const g = window.__game.game, mind = B.newMind('hard'); g.pads.read = (dt) => {
-      const S = g.S, h = g.h; if (!S || !h || h.down || !g.live()) return { ahead: 0, side: 0, turn: 0, fire: false, looks: false }; const open = [...g.open], may = new Set([...L.doors.filter((d) => d.kind === 'door' || (d.kind === 'gold' && S.gold)).map((d) => d.id), ...open]), a = h.a; let way; const reach = (t) => (way ||= paths(L, [h], may))[cellAt(L, t.x, t.y)] < 40;
-      const d = B.think({ L, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away, bot: true })), gold: S.gold, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
+  play: () => Promise.all(['js/yule/bot.js', 'js/yule/levels.js', 'js/yule/world.js', 'js/yule/way.js'].map((f) => import(new URL(f, location.href)))).then(([B, { level }, { paths, cellAt }, { through }]) => {
+    const g = window.__game.game; let mind, of; g.pads.read = (dt) => {
+      const S = g.S, h = g.h; if (!S || !h || h.down || !g.live()) return { ahead: 0, side: 0, turn: 0, fire: false, looks: false }; if (of !== S.id) { of = S.id; mind = B.newMind('hard'); } const L = level(S.level), open = [...g.open], may = through(L, open, S.keys), a = h.a; let way; const reach = (t) => (way ||= paths(L, [h], may))[cellAt(L, t.x, t.y)] < 40;
+      const d = B.think({ L, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away, bot: true })), keys: S.keys, done: S.done, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
     };
   }),
   going: () => { const g = window.__game.game, S = g.S; return S.phase === 'won' || S.phase === 'over' || (S.phase === 'play' && !S.hold && g.clock() > S.base * 50 + 2500); },
   who: () => { const g = window.__game.game, S = g.S; return g.live && g.live() && S.players[S.me].name; },
-  /** The King is tired. On a shared phone, first the next one gets a turn. */
-  hurry: () => { const h = window.__game.ses.host; if (!h || !h.W) return; if (h.S.heats && !h.turn) { h.turnEnds = h.W.k * 50 + 1500; return; } for (const f of h.W.foes) if (f.kind === 'B') f.hp = Math.min(f.hp, 80); },
+  /** Straight to the way out, or to a boss who is tired. On a shared phone, first the next one gets a turn. */
+  hurry: () => import(new URL('js/yule/levels.js', location.href)).then(({ level }) => {
+    const { game: g, ses } = window.__game, h = ses.host, out = () => { const S = g.S, q = level(S.level).exit[0]; if (h && h.W) for (const f of h.W.foes) if ('BUM'.includes(f.kind)) f.hp = Math.min(f.hp, 80); if (q && g.h && !g.h.down) Object.assign(g.h, { x: q.x, y: q.y + 0.5, z: 0, vx: 0, vy: 0 }); };
+    if (!h || !h.S.heats) return out(); h.turnEnds = h.W.k * 50 + 1500; const t = setInterval(() => { if (h.phase === 'over') clearInterval(t); else if (h.turn && g.live()) { clearInterval(t); setTimeout(out, 2500); } }, 200);
+  }),
 };
 PLAYERS.kart = PLAYERS.race;
 

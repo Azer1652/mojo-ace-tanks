@@ -7,7 +7,9 @@ import { think } from '../js/golf/bot.js';
 import { cupOf, speedOf } from '../js/golf/sim.js';
 import { think as punch, newMind } from '../js/box/bot.js';
 import { think as march, newMind as elf } from '../js/yule/bot.js';
-import { LEVEL as MAP } from '../js/yule/level.js';
+import { level } from '../js/yule/levels.js';
+import { through } from '../js/yule/way.js';
+import { KINDS } from '../js/yule/foes.js';
 import { paths, cellAt } from '../js/yule/world.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
@@ -43,13 +45,13 @@ const box = {
   },
 };
 const yule = {
-  name: 'Yule Nukem', id: (S) => S.id, step: (h) => `${h.S.id}:${h.phase}:${h.turn}:${h.check}:${h.W.open}:${h.W.foes.filter((f) => f.act === 'gone').length}:${h.W.foes.map((f) => (f.kind === 'B' ? Math.floor(f.hp / 40) : ''))}:${h.men.map((k) => k.taken.size + '-' + k.falls)}`,
-  set: (set, pick) => { set('The toys are', pick(['A bit cross', 'Mad', 'Raving mad'])); set('Start', pick(['At the front door', 'Straight to the King', 'Straight to the King'])); },
+  name: 'Yule Nukem', id: (S) => S.id, step: (h) => `${h.S.id}:${h.phase}:${h.turn}:${h.check}:${h.tries}:${h.sprung}:${h.keys}:${h.W.open}:${h.W.foes.filter((f) => f.act === 'gone').length}:${h.W.foes.map((f) => (KINDS[f.kind].boss ? Math.floor(f.hp / 40) : ''))}:${h.men.map((k) => k.taken.size + '-' + k.falls)}`,
+  set: (set, pick) => { set('The toys are', pick(['A bit cross', 'Mad', 'Raving mad'])); set('Start at', pick(['1. The Village', '2. The Post Office', '3. Santa’s Workshop', '5. The Night Train', '8. The Cocoa Mine'])); },
   /** Plays about as well as an elf: from here on the thumbs do what an elf would. */
   play: (g, R) => {
-    if (!g.pads || g.pads.tame) return; g.pads.tame = true; const mind = elf('normal'); g.pads.read = (dt) => {
-      const S = g.S, h = g.h; if (!S || !h || h.down || !g.live()) return { ahead: 0, side: 0, turn: 0, fire: false, looks: false }; const open = [...g.open], may = new Set([...MAP.doors.filter((d) => d.kind === 'door' || (d.kind === 'gold' && S.gold)).map((d) => d.id), ...open]), a = h.a; let way; const reach = (t) => (way ||= paths(MAP, [h], may))[cellAt(MAP, t.x, t.y)] < 40; /* not what is behind a secret wall */
-      const d = march({ L: MAP, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away, bot: true })), gold: S.gold, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt, R), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
+    if (!g.pads || g.pads.tame) return; g.pads.tame = true; let mind, of; g.pads.read = (dt) => {
+      const S = g.S, h = g.h; if (!S || !h || h.down || !g.live()) return { ahead: 0, side: 0, turn: 0, fire: false, looks: false }; if (of !== S.id) { of = S.id; mind = elf('normal'); } const MAP = level(S.level), open = [...g.open], may = through(MAP, open, S.keys), a = h.a; let way; const reach = (t) => (way ||= paths(MAP, [h], may))[cellAt(MAP, t.x, t.y)] < 40; /* not what is behind a secret wall */
+      const d = march({ L: MAP, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away, bot: true })), keys: S.keys, done: S.done, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt, R), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
     };
   },
 };
