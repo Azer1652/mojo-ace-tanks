@@ -1,0 +1,47 @@
+name: Trace the iPhone
+
+# Temporary: finds out why the simulated iPhone often cannot join.
+on:
+  push:
+    branches: [claude/fervent-mccarthy-pb2gme]
+    paths: ['.github/workflows/iphone-trace.yml', 'tests/join.trace.cjs']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-trace
+  cancel-in-progress: true
+
+jobs:
+  trace:
+    name: ${{ matrix.os }}, ${{ matrix.guest }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, guest: iphone }
+          - { os: macos-26, guest: iphone }
+          - { os: macos-latest, guest: safari }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Get the browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install chromium
+          sudo safaridriver --enable
+      - name: Start the iPhone
+        if: matrix.guest == 'iphone'
+        run: |
+          ID=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $ID; xcrun simctl bootstatus $ID | tail -1
+      - name: Join again and again
+        run: |
+          git fetch -q --depth 1 origin main; mkdir "$RUNNER_TEMP/live"; git archive FETCH_HEAD | tar x -C "$RUNNER_TEMP/live"
+          python3 -m http.server 8123 >/dev/null 2>&1 & (cd "$RUNNER_TEMP/live" && python3 -m http.server 8127 >/dev/null 2>&1) &
+          sleep 2; sysctl -n machdep.cpu.brand_string hw.ncpu; uptime
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/join.trace.cjs ${{ matrix.guest }} 3 live=http://localhost:8127/ new=http://localhost:8123/ new=http://localhost:8123/,nodraw
+          uptime
