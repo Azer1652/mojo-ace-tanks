@@ -61,6 +61,7 @@ export class HostNet {
         this.links.add(link);
       });
     });
+    this.watch(peer);
     // Losing the introduction server does not affect phones already connected.
     peer.on('disconnected', () => setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch { /* retried on next event */ } }, 2000));
     peer.on('error', (e) => {
@@ -70,6 +71,21 @@ export class HostNet {
       peer.destroy();
       setTimeout(() => this.start(), this.tries > 8 ? 5000 : 2500);
     });
+  }
+  /** Nobody can join unless the introduction server can find us, and a line can die without a word: another Wi-Fi, a phone
+      that slept. So when it has been quiet for a while, we send ourselves a message by way of the server. If it does not
+      arrive, or a new line does not come about, we hang up and dial again. Phones already connected notice nothing. */
+  watch(peer) {
+    let quiet = 13, down = 0, echo = false, doubt = 1; // in seconds that we were awake
+    peer.socket.on('message', (m) => { quiet = 0; if (m && m.type === 'LEAVE' && m.src === peer.id) echo = true; });
+    const wake = () => { if (document.visibilityState === 'visible') quiet = Math.max(quiet, 13); }, timer = setInterval(() => {
+      if (this.closed || peer.destroyed || this.peer !== peer) { clearInterval(timer); document.removeEventListener('visibilitychange', wake); return; }
+      if (peer.disconnected) { down = 0; return; } // dialling again already
+      const s = peer.socket._socket, up = s && s.readyState === 1; if (up) { down = 0; quiet++; } else down++;
+      // A server that never sends anything back gets the benefit of the doubt.
+      if (down > 10 || (quiet > 24 && (echo || doubt-- > 0))) { down = quiet = 0; peer.disconnect(); } else if (up && quiet >= 14 && quiet % 3 === 2) peer.socket.send({ type: 'LEAVE', src: peer.id, dst: peer.id });
+    }, 1000);
+    document.addEventListener('visibilitychange', wake);
   }
   broadcast(m, except, quick) { for (const l of this.links) if (l !== except) l.send(m, quick); }
   close() { this.closed = true; for (const l of [...this.links]) l.close(); this.peer.destroy(); }
@@ -91,7 +107,7 @@ export class ClientNet {
     const peer = (this.peer = new window.Peer(peerOptions())); let conn = null;
     // How long to wait for each step: the introduction server, an answer from the host, the line itself, the first word on it.
     // Starting afresh too soon keeps a busy host from ever finishing, so every next attempt gets more time, and more still once there is an answer.
-    const first = [12, 20, 30][Math.min(this.tried++, 2)]; let step = 0, secs = 0;
+    const first = [12, 12, 20, 30][Math.min(this.tried++, 3)]; let step = 0, secs = 0;
     const judge = () => {
       if (this.closed || this.peer !== peer) return;
       const pc = conn && conn.peerConnection, at = !peer.open ? 0 : !(pc && pc.remoteDescription) ? 1 : !conn.open ? 2 : 3;

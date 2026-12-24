@@ -89,12 +89,13 @@ export async function evening(seed, mood = 'rough', o = {}) {
       matches++; W.note('again', matches); tap('b-again');
     }
     mishap() {
-      const p = this.phone, kind = pick(one ? ['reload', 'crash', 'pocket'] : this.host ? ['reload', 'crash', 'pocket', 'wifi', 'blip'] : ['reload', 'crash', 'pocket', 'pocket', 'wifi', 'blip', 'blip', 'server']);
+      const p = this.phone, kind = pick(one ? ['reload', 'crash', 'pocket'] : this.host ? ['reload', 'crash', 'pocket', 'wifi', 'blip', 'line'] : ['reload', 'crash', 'pocket', 'pocket', 'wifi', 'blip', 'blip', 'server']);
       stats.faults[kind] = (stats.faults[kind] || 0) + 1; this.settled = false; W.note(this.name, '***', kind); if (this.host) this.woe = W.now;
       if (kind === 'reload' || kind === 'crash') { p.kill(kind === 'crash'); W.after(1500 + R() * (kind === 'crash' ? 12000 : 2500), () => p.open(this.host ? '' : p.search)); } // same tab, same address
       else if (kind === 'pocket') { p.freeze(); W.after(2000 + R() * (chance(0.4) ? 60000 : 8000), () => { if (p.frozen) { W.note(this.name, 'is back'); p.wake(); } }); }
       else if (kind === 'wifi') p.lose(12000 + R() * 25000);
       else if (kind === 'blip') p.lose(500 + R() * 5000);
+      else if (kind === 'line') { for (const q of p.peers) { const e = W.ids.get(q.id); if (e && e.peer === q) e.dead = true; } } // nobody can find the host any more, and nobody says so
       else { W.serverUp = false; W.after(5000 + R() * 30000, () => { W.serverUp = true; }); }
     }
   }

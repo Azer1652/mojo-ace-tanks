@@ -7,7 +7,7 @@ function shim() {
   class Emitter { constructor() { this.h = {}; } on(k, f) { (this.h[k] = this.h[k] || []).push(f); } emit(k, v) { for (const f of this.h[k] || []) f(v); } }
   window.Peer = class extends Emitter {
     constructor(id) {
-      super(); this.id = typeof id === 'string' ? id : 'p' + Math.random().toString(36).slice(2); this.conns = new Map(); this.out = []; this.open = false; this.socket = { _socket: { readyState: 1 } };
+      super(); this.id = typeof id === 'string' ? id : 'p' + Math.random().toString(36).slice(2); this.conns = new Map(); this.out = []; this.open = false; this.socket = { _socket: { readyState: 1 }, on() {}, send() {} };
       const es = (this.es = new EventSource('/relay?id=' + this.id));
       es.onmessage = (e) => {
         if (this.destroyed) return; const m = JSON.parse(e.data), c = this.conns.get(m.c);
@@ -21,6 +21,7 @@ function shim() {
     // One request at a time, so that everything arrives in order.
     async post(m) { this.out.push({ ...m, from: this.id }); if (this.busy) return; this.busy = true; while (this.out.length) { const l = this.out.splice(0); await fetch('/relay', { method: 'POST', body: JSON.stringify(l) }).catch(() => {}); } this.busy = false; }
     destroy() { if (this.destroyed) return; for (const c of [...this.conns.values()]) c.close(); this.destroyed = true; this.open = false; this.es.close(); }
+    disconnect() {}
     reconnect() {}
   };
 }

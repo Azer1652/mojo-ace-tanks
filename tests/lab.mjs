@@ -94,20 +94,24 @@ function peerClass(W, phone) {
     close() { this.drop(true); }
   }
   return class Peer extends Emitter {
-    constructor(a, b) { super(); this.want = typeof a === 'string' ? a : ''; this.token = (b || (typeof a === 'object' ? a : null) || {}).token || W.rnd(); this.conns = new Set(); this.destroyed = this.disconnected = this.open = false; this.id = null; phone.peers.add(this); this.start(); }
+    constructor(a, b) { super(); this.want = typeof a === 'string' ? a : ''; this.token = (b || (typeof a === 'object' ? a : null) || {}).token || W.rnd(); this.conns = new Set(); this.destroyed = this.disconnected = this.open = false; this.id = null; this.turn = 0; phone.peers.add(this);
+      // Whatever you send yourself comes back by way of the server, unless the line is dead.
+      const line = (this.socket = new Emitter()); line._socket = null; line.send = (m) => { const e = W.ids.get(this.id); W.after(W.between(30, 200), () => { if (line._socket && e && e.peer === this && !e.dead && W.serverUp && phone.offline <= W.now && W.ids.get(m.dst) === e) line.emit('message', m); }, phone); };
+      this.start(); }
     start() {
+      const turn = ++this.turn;
       W.after(W.between(80, 400), () => {
-        if (this.destroyed) return;
-        if (!W.serverUp || phone.offline > W.now) return W.after(W.between(500, 4000), () => this.abort(this.id ? 'network' : 'server-error'), phone);
+        if (this.destroyed || turn !== this.turn) return;
+        if (!W.serverUp || phone.offline > W.now) return W.after(W.between(500, 4000), () => turn === this.turn && this.abort(this.id ? 'network' : 'server-error'), phone);
         const id = this.id || this.want || 'x' + W.rnd(), had = W.ids.get(id);
         if (had && had.token !== this.token && (had.until === undefined || had.until > W.now)) return this.abort('unavailable-id');
-        W.ids.set(id, { peer: this, token: this.token, phone }); this.id = id; this.socket = { _socket: { readyState: 1 } };
+        W.ids.set(id, { peer: this, token: this.token, phone }); this.id = id; this.socket._socket = { readyState: 1 };
         if (!had || (had.until !== undefined && had.until <= W.now)) this._handleMessage({ type: 'OPEN' }); // a takeover goes unannounced, as in the real server
       }, phone);
     }
     _handleMessage(m) { if (m.type === 'OPEN') { this.known = this.open = true; this.emit('open', this.id); } }
-    abort(type) { if (this.destroyed) return; const had = this.known; this.socket = null; this.emit('error', Object.assign(new Error(type), { type })); if (!had) this.destroy(); else this.disconnect(); }
-    leaveServer(rude) { const e = W.ids.get(this.id); if (e && e.token === this.token) { if (rude) e.until = W.now + 90000; else W.ids.delete(this.id); } this.open = false; this.socket = null; }
+    abort(type) { if (this.destroyed) return; const had = this.known; this.socket._socket = null; this.emit('error', Object.assign(new Error(type), { type })); if (!had) this.destroy(); else this.disconnect(); }
+    leaveServer(rude) { const e = W.ids.get(this.id); if (e && e.token === this.token) { if (rude) e.until = W.now + 90000; else W.ids.delete(this.id); } this.open = false; this.socket._socket = null; this.turn++; }
     disconnect() { if (this.disconnected) return; this.leaveServer(); this.disconnected = true; this.later(0, 'disconnected', this.id); }
     reconnect() { if (this.disconnected && !this.destroyed) { this.disconnected = false; this.start(); } else throw new Error('cannot reconnect'); }
     destroy() { if (this.destroyed) return; this.leaveServer(); const was = this.disconnected; this.disconnected = this.destroyed = true; phone.peers.delete(this); if (!was) this.later(0, 'disconnected', this.id); for (const c of [...this.conns]) c.drop(true); this.later(0, 'close'); }
@@ -117,6 +121,7 @@ function peerClass(W, phone) {
         if (this.destroyed) return;
         const e = W.ids.get(id);
         if (!W.serverUp || phone.offline > W.now) return; // the offer goes nowhere
+        if (e && e.dead) return; // swallowed by a line that died without a word
         if (!e || e.until !== undefined || e.peer.destroyed) return this.emit('error', Object.assign(new Error('nobody there'), { type: 'peer-unavailable' }));
         if (W.rnd() < W.blocked) return; // no route between these two networks
         W.after(W.between(50, 300), () => { // the offer reaches the other phone
