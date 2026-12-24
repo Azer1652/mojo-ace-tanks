@@ -34,7 +34,7 @@ const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').
     const hp = await p.evaluate((n) => window.__game.game.S.players.find((q) => q.name === n).hp, names[1]);
     await p.evaluate(() => { window.paused = false; });
     // The referee waits again as soon as it is thrown, or the next volley may be there before we have looked.
-    await p.waitForFunction(() => window.heard.some((t) => /threw a snowball/.test(t)) && (window.paused = true), null, { timeout: 20000 }); await p.waitForTimeout(500); await snap('haunt');
+    await p.waitForFunction(() => window.heard.some((t) => /threw a snowball/.test(t)) && (window.paused = true), null, { timeout: 20000 }); await p.waitForFunction(([n, hp]) => window.__game.game.S.players.find((q) => q.name === n).hp !== hp, [names[1], hp], { timeout: 20000 }); await snap('haunt'); // it has to land first, and a slow computer takes its time
     assert.equal(await p.evaluate((n) => window.__game.game.S.players.find((q) => q.name === n).hp, names[1]), hp - 5); await p.evaluate(() => { window.paused = false; });
     await p.waitForFunction(() => window.heard.filter((t) => t.startsWith('bubble')).length >= 3, null, { timeout: 50000 });
     const out = await p.evaluate(() => [...document.querySelectorAll('.bubble span')].filter((e) => e.offsetParent).some((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; })); assert.ok(!out, 'bubbles stay on screen'); await snap('talk');
