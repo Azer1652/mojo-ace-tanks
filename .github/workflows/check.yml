@@ -47,7 +47,7 @@ jobs:
   live:
     name: Real server, ${{ matrix.browsers }}
     runs-on: ${{ matrix.browsers == 'chromium chromium firefox' && 'ubuntu-latest' || 'macos-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +70,9 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           sudo safaridriver --enable
-          case "${{ matrix.browsers }}" in *iphone*) ID=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $ID; xcrun simctl bootstatus $ID | tail -1;; esac
+          case "${{ matrix.browsers }}" in *iphone*) ID=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $ID; xcrun simctl bootstatus $ID | tail -1
+            # A new iPhone tidies up for minutes, and its Mac can do nothing else meanwhile.
+            for k in $(seq 1 48); do L=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); [ "$L" -lt 25 ] && break; sleep 10; done; uptime;; esac
       - name: Play
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then python3 -m http.server 8123 >/dev/null 2>&1 & BASE=http://localhost:8123/; else BASE=https://azer1652.github.io/mojo-ace-tanks/; fi
