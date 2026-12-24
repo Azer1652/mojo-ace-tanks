@@ -14,7 +14,48 @@ function graphics(canvas) {
   const r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-  return (gfx = { r, ratio: Math.min(window.devicePixelRatio || 1, 2), shadows: true });
+  return (gfx = { r, ratio: Math.min(window.devicePixelRatio || 1, 2), shadows: true, mirrors: new Map() });
+}
+/** What shiny things reflect: the sky and ground of this mood, a tall window and strings of lights. */
+function mirror(t) {
+  const key = [t.sky, t.ground, t.sun, t.glow].join(); if (gfx.mirrors.has(key)) return gfx.mirrors.get(key);
+  let env = null;
+  try {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), hex = (h, k) => '#' + C(h).multiplyScalar(k).getHexString(), gr = g.createLinearGradient(0, 0, 0, 256);
+    for (const [at, col] of [[0, hex(t.sky, 0.5)], [0.4, hex(t.sky, 0.34)], [0.5, hex(t.sky, 0.55)], [0.53, hex(t.ground, 0.5)], [1, hex(t.ground, 0.22)]]) gr.addColorStop(at, col); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    g.filter = 'none'; const glow = (x, y, w, h, col, a) => { for (const o of [-512, 0, 512]) { const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, col); q.addColorStop(0.55, col); q.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.globalAlpha = a; g.translate(x + o, y); g.scale(w, h); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); } };
+    g.globalCompositeOperation = 'lighter'; const a = (Math.atan2(t.dir[2], t.dir[0]) / 6.2832 + 0.5) * 512;
+    glow(a, 62, 34, 40, '#fff6e4', 1); glow(a + 230, 70, 60, 22, hex(t.sky, 0.9), 0.8); glow(a + 120, 40, 40, 14, '#ffffff', 0.35);
+    for (let k = 0; k < 34; k++) glow((k * 512) / 34, 100 + Math.sin(k * 1.3) * 9, 3.4, 3.4, hex(t.glow[k % t.glow.length], 1), 0.95);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.mapping = T.EquirectangularReflectionMapping;
+    const p = new T.PMREMGenerator(gfx.r); env = p.fromEquirectangular(tex).texture; p.dispose(); tex.dispose();
+  } catch (e) { console.warn('no reflections', e.message); } // it all works without, only less shiny
+  gfx.mirrors.set(key, env); return env;
+}
+
+// Ripples (red, green), glitter (blue) and patches (alpha), tiled over all snow.
+let grain = null;
+function grains() {
+  if (grain) return grain;
+  const n = 128, a = new Uint8Array(n * n * 4), h = new Float32Array(n * n); let s = 9; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const [step, high] of [[32, 1], [16, 0.6], [8, 0.4], [4, 0.24]]) { const k = n / step, q = Array.from({ length: k * k }, rnd), e = (t) => t * t * (3 - 2 * t); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = Math.floor(x / step), j = Math.floor(y / step), u = e(x / step - i), v = e(y / step - j), g = (i, j) => q[(j % k) * k + (i % k)]; h[y * n + x] += high * lerp(lerp(g(i, j), g(i + 1, j), u), lerp(g(i, j + 1), g(i + 1, j + 1), u), v); } }
+  const at = (x, y) => h[((y + n) % n) * n + ((x + n) % n)], b = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a.set([b(128 + (at(x - 1, y) - at(x + 1, y)) * 620), b(128 + (at(x, y - 1) - at(x, y + 1)) * 620), b(rnd() * 255), b((at(x, y) / 2.24) * 255)], (y * n + x) * 4);
+  grain = new T.DataTexture(a, n, n); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.magFilter = T.LinearFilter; grain.minFilter = T.LinearMipmapLinearFilter; grain.generateMipmaps = true; grain.anisotropy = 4; grain.needsUpdate = true; return grain;
+}
+/** Snow and other rough ground: ripples, and glitter wherever it is white. Cheaper to draw than a shiny material. size: how large the ripples are. */
+export function snowy(o = {}, size = 9, glitter = 1) {
+  const m = new T.MeshLambertMaterial({ vertexColors: true, ...o });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.grain = { value: grains() };
+    s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = 'varying vec3 vWorld;uniform sampler2D grain;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>\nvec4 grA=texture2D(grain,vWorld.xz/${(size * 1).toFixed(2)}),grB=texture2D(grain,vWorld.zx/${(size * 0.27).toFixed(2)});diffuseColor.rgb*=.93+.14*grA.a;`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4((grA.r-.5)*.5+(grB.r-.5)*.34,0.,(grA.g-.5)*.5+(grB.g-.5)*.34,0.)).xyz);')
+      .replace('#include <opaque_fragment>', `vec3 toEye=cameraPosition-vWorld;float farOff=length(toEye);vec4 gl=texture2D(grain,vWorld.xz*.43);float white=smoothstep(.45,.75,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));
+        outgoingLight+=white*smoothstep(.9,1.,fract(gl.b*5.+dot(toEye/farOff,vec3(2.3,3.7,2.9))))*step(.86,gl.b)*smoothstep(70.,8.,farOff)*${(glitter * 0.9).toFixed(2)};\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => `snow${size},${glitter}`; return m;
 }
 
 export class Scene3D {
@@ -67,6 +108,7 @@ export class Scene3D {
   mood(t) {
     this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.sun.position.set(...t.dir).multiplyScalar(1.4);
     this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
+    this.scene.environment = mirror({ glow: t.lamp || [], ...t }); this.scene.environmentIntensity = t.shine || 0.85; if (this.scene.environment) this.hemi.intensity *= 0.62;
     this.backdrop(t);
   }
   backdrop(t) {

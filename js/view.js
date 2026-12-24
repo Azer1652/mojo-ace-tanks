@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
 import { WEAPONS } from './weapons.js';
-import { Scene3D, C, lerp, angLerp } from './scene.js';
+import { Scene3D, C, lerp, angLerp, snowy } from './scene.js';
 import { COLORS, css, shotModels, makeCrown, makeGhost, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
 
 const EDGE = 50.5, RAD = Math.PI / 180;
@@ -63,7 +63,7 @@ export class View extends Scene3D {
     const g = (this.tg = new T.BufferGeometry());
     for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(N * N * 3), 3).setUsage(T.DynamicDrawUsage));
     g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(0, 8, 0), 80);
-    this.ground = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+    this.ground = new T.Mesh(g, snowy());
     this.ground.receiveShadow = true; this.ground.castShadow = true;
     const K = 160, sg = (this.sg = new T.BufferGeometry()), si = [];
     sg.setAttribute('position', new T.BufferAttribute(new Float32Array((K + 1) * 6), 3));

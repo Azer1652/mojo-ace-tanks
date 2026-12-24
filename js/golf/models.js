@@ -2,6 +2,7 @@
 // Shapes that do not move are baked together, so a hole takes only a few draws.
 import * as T from '../../vendor/three.min.js';
 import { COLORS, bake, box, cyl, cone, ball, dome, tor, shared, toyMaterial, hatOn, props } from '../models.js';
+import { snowy } from '../scene.js';
 import { R, CUP, height, grad, inside } from './sim.js';
 
 const H = Math.PI / 2;
@@ -207,7 +208,7 @@ export function drift(C, x, z, d = away(C, x, z)) {
 export function makeSnow(C, look) {
   const { x0, x1, z0, z1 } = C.box, m = 46, w = x1 - x0 + 2 * m, h = z1 - z0 + 2 * m, nx = Math.round(w / 1.3), nz = Math.round(h / 1.3), g = new T.PlaneGeometry(w, h, nx, nz).rotateX(-H).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) P.setY(i, drift(C, P.getX(i), P.getZ(i)));
-  g.computeVertexNormals(); const o = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.95, emissive: 0xdfeaff, emissiveIntensity: look.snow })); o.receiveShadow = true; return o;
+  g.computeVertexNormals(); const o = new T.Mesh(g, snowy({ vertexColors: false, color: 0xf4f9ff, emissive: 0xdfeaff, emissiveIntensity: look.snow }, 7)); o.receiveShadow = true; return o;
 }
 /** Trees, houses and other toys around the course: never where they would block the view from the tee. */
 export function makeScenery(C) {

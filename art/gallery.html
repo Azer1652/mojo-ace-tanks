@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>The toy shelf</title>
+<!-- Shows the toys in the game's own light. ?t=tree,house picks some, &c=0xe0342f paints, &a=30 turns, &z=1 comes closer. -->
+<style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#t div{position:absolute;font:12px sans-serif;color:#234;background:#fffa;padding:1px 4px;border-radius:4px}</style><canvas id="c"></canvas><div id="t"></div>
+<script type="module">
+import * as T from '../vendor/three.min.js'; import { Scene3D } from '../js/scene.js'; import { toy, toyNames } from '../js/toys.js'; import { shared } from '../js/models.js';
+const q = new URLSearchParams(location.search); for (const f of (q.get('f') || 'common').split(',')) await import(`../js/toys/${f}.js`);
+const names = q.get('t') ? q.get('t').split(',') : toyNames(), v = new Scene3D(document.getElementById('c'), document.getElementById('t'), { reach: 40 }), turn = ((+q.get('a') || 25) * Math.PI) / 180, paints = [0xe0342f, 0x2fa35a, 0xf5b52a, 0x3f9ff0, 0x9a5be0, 0xff7d2b, 0x35cfc0, 0xff74b1];
+v.mood({ snow: 0xfff7ee, sun: 0xffe2b8, sunI: 2.9, sky: 0xcdd8ff, ground: 0x937a6c, hemi: 1.6, dir: [22, 50, -34], bg: ['#5a7fb8', '#27406e'], glow: ['#ffb04a', '#ff6b3d', '#ffd98a'], ...(q.get('m') ? JSON.parse(q.get('m')) : {}) });
+const floor = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: 0xdfe8f8 })); floor.receiveShadow = true; v.scene.add(floor);
+const cols = +q.get('n') || Math.ceil(Math.sqrt(names.length * 1.7)), cell = 4; let k = 0;
+for (const n of names) {
+  const g = toy(n, q.get('c') ? +q.get('c') : paints[k % 8]); g.computeBoundingBox(); const b = g.boundingBox, s = 3.1 / Math.max(b.max.x - b.min.x, (b.max.y - b.min.y) * 0.95, b.max.z - b.min.z), m = new T.Mesh(g, shared); m.castShadow = m.receiveShadow = true;
+  const o = new T.Group(), x = ((k % cols) - (cols - 1) / 2) * cell, z = Math.floor(k / cols) * cell * 1.15; m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); o.add(m); o.scale.setScalar(s); o.rotation.y = turn; o.position.set(x, 0.02, z); v.scene.add(o);
+  const l = document.createElement('div'); l.textContent = `${n} ${g.index.count / 3}`; document.getElementById('t').append(l); o.userData.l = l; o.userData.at = [x, 0, z - cell * 0.42]; k++;
+}
+const rows = Math.ceil(names.length / cols), w = cols * cell, h = rows * cell * 1.15, asp = innerWidth / innerHeight, zoom = +q.get('z') || 1, d = Math.max(w / asp * 1.1, h * 0.95 + 1.5) / zoom;
+v.camera.fov = 40; v.camera.updateProjectionMatrix(); const mid = (rows - 1) * cell * 0.575; v.camera.position.set(0, d * 0.75 + 1, mid - d * 1.15); v.camera.lookAt(0, 1.1, mid); v.sun.shadow.camera.far = 300; v.sun.position.multiplyScalar(1);
+v.draw(); for (const o of v.scene.children) if (o.userData.l) v.place(o.userData.l, ...o.userData.at); document.title = 'ready';
+</script>

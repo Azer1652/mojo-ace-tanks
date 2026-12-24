@@ -1,7 +1,7 @@
 // The picture of the race: a snowy landscape with a road through it, the cars,
 // and a camera that chases yours.
 import * as T from '../../vendor/three.min.js';
-import { Scene3D, C, lerp } from '../scene.js';
+import { Scene3D, C, lerp, snowy } from '../scene.js';
 import { COLORS, css, shared } from '../models.js';
 import { getTrack, spot, wrap, onIce, VERGE } from './track.js';
 import { BITS } from './car.js';
@@ -93,7 +93,7 @@ export class View extends Scene3D {
     // The start line, in squares.
     for (let a = 0; a < 12; a++) for (let b = 0; b < 2; b++) { const w = W - 0.6, u = (s, k) => { const p = spot(t, s, -w + (k * w) / 6); return [p.x, p.y + 0.06, p.z]; }, s = (b * t.step) / 2; quad(u(s, a), u(s, a + 1), u(s + t.step / 2, a), u(s + t.step / 2, a + 1), c.set((a + b) % 2 ? 0x23232e : 0xffffff)); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide })); m.receiveShadow = true; m.frustumCulled = false; this.world.add(m);
+    const m = new T.Mesh(g, snowy({ side: T.DoubleSide }, 7, 0.6)); m.receiveShadow = true; m.frustumCulled = false; this.world.add(m);
     this.pad = makePad(); for (const q of t.pads) { const p = spot(t, q.s, q.d), n = new T.Mesh(this.pad.geo, this.pad.mat); n.position.set(p.x, p.y + 0.1, p.z); n.rotation.y = -p.h; this.world.add(n); }
   }
   hills(t, look, rnd) {
@@ -101,7 +101,7 @@ export class View extends Scene3D {
     const g = new T.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     const P = g.attributes.position, col = new Float32Array(P.count * 3), c = C(0); for (let k = 0; k < P.count; k++) { const l = this.land(P.getX(k), P.getZ(k)); P.setY(k, l.y); c.set(look.snow).lerp(C(look.shade), 0.25 + rnd() * 0.3 + Math.max(0, Math.sin(P.getX(k) * 0.045)) * 0.2); col.set([c.r, c.g, c.b], k * 3); }
     g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); m.receiveShadow = true; this.world.add(m);
+    const m = new T.Mesh(g, snowy({}, 14)); m.receiveShadow = true; this.world.add(m);
   }
   dress(t, look, rnd) {
     const edge = t.wide + VERGE, taken = [], M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
