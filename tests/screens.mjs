@@ -8,7 +8,7 @@ const GROUPS = {
   tanks: ['multiplayer drop', 'multiplayer reload', 'multiplayer crash', 'multiplayer host', 'ghost solo', 'ghost shared'],
   evening: ['multiplayer lobby', 'multiplayer shared', 'multiplayer ghost', 'multiplayer cup', 'multiplayer podium', 'film replay 740,360', 'film cup'],
   touch: ['scroll', 'touch 360,740', 'touch 740,360', 'guide', 'cracker 360,740', 'cracker 740,360', 'sound files', 'sound games', 'sound iphone', 'sound missing'],
-  race: ['race solo', 'race solo 740 360', 'race shared', 'race net', 'race drop'],
+  race: ['race solo', 'race solo 740 360', 'race strip', 'race shared', 'race net', 'race drop'],
   kart: ['kart solo', 'kart solo 740 360', 'kart items', 'kart net', 'kart drop'],
   golf: ['golf solo', 'golf solo 740,360', 'golf shared', 'golf net', 'golf tv'],
   trouble: ['patience freeze', 'patience away', 'patience wrong', 'patience cut', 'line half', 'line hang', 'line deaf', 'net', 'mishap tanks', 'mishap race', 'mishap kart', 'mishap golf', 'mishap spoilt', 'safety check', 'safety heal', 'safety gpu', 'safety back', 'safety old'],

@@ -20,7 +20,7 @@ test('bumping pushes both apart, and a star wins', () => {
   assert.ok(hard > 5); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2.1, 'no longer inside each other'); assert.ok(C.speed(b) > 15 && Number.isFinite(a.x)); assert.equal(I.bump(on(t, 60), on(t, 61), true), -1); const s = on(t, 60); s.star = 3; assert.ok(I.bump(s, on(t, 61), true) >= 0); assert.equal(I.bump(on(t, 60), on(t, 70)), 0);
 });
 test('hits, baubles and stars', () => {
-  const t = getTrack('ring'), c = on(t, 60); assert.equal(I.strike(c), 'spin'); assert.ok(c.spin > 0); assert.equal(I.strike(c), null, 'not twice in a row'); for (let k = 0; k < 60 * 4; k++) { I.wearOff(c); C.stepCar(c, { steer: 0 }, t); } assert.ok(c.spin <= 0 && c.safe === 0 && C.speed(c) > 15, 'and on we go');
+  const t = getTrack('ring'), c = on(t, 60); assert.equal(I.strike(c), 'spin'); assert.ok(c.spin > 0); assert.equal(I.strike(c), null, 'not twice in a row'); for (let k = 0; k < 60 * 4; k++) { I.wearOff(c); C.stepCar(c, C.autopilot(c, t), t); } assert.ok(c.spin <= 0 && c.safe === 0 && C.speed(c) > 15, 'and on we go');
   I.enjoy(c, 'shield'); assert.equal(I.strike(c), 'saved'); assert.equal(c.shield, 0); c.safe = 0; I.enjoy(c, 'star'); assert.equal(I.strike(c), null); assert.ok(I.pace(c) > 1 && !I.snowIn(c)); c.star = 0; assert.ok(I.snowIn(c) && I.pace(c) < 1); assert.ok(C.bitsOf(c) & C.BITS.storm);
 });
 test('a snowball reaches the car in front, a reindeer any car, a pudding waits', () => {

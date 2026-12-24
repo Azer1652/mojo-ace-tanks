@@ -108,7 +108,7 @@ export function makePad() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#b8301c'; g.fillRect(0, 0, 128, 128); for (const [w, col] of [[34, '#ff7a1e'], [18, '#ffd34a'], [7, '#fffbe0']]) { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'round'; for (const y of [-64, 0, 64, 128]) { g.beginPath(); g.moveTo(6, y + 54); g.lineTo(64, y + 14); g.lineTo(122, y + 54); g.stroke(); } }
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 1.5); tex.anisotropy = 4;
-  const p = new T.PlaneGeometry(4.6, 4.8); p.rotateX(-H); return { geo: p, mat: new T.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), tex };
+  const p = new T.PlaneGeometry(4.6, 4.8); p.rotateX(-H); return { geo: p, mat: new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), tex };
 }
 /** A soft round light. */
 export function glowSprite() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [at, a] of [[0, 1], [0.12, 0.75], [0.35, 0.26], [0.7, 0.06], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }

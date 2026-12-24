@@ -22,7 +22,9 @@ test('steering, brakes and letting go', () => {
   const t = getTrack('ring'), c = C.newCar(t, 0); for (let k = 0; k < 120; k++) C.stepCar(c, { steer: 0 }, t); const v = C.speed(c); assert.ok(v > 15 && v <= C.TOP + 0.1);
   const h = c.h; for (let k = 0; k < 20; k++) C.stepCar(c, { steer: 1 }, t); assert.ok(wrap(c.h - h) > 0.1, 'right is clockwise');
   for (let k = 0; k < 70; k++) C.stepCar(c, { steer: 0, brake: true }, t); assert.ok(C.speed(c) < 1);
-  // Someone who never steers still gets round, by way of the snow; with help, almost as fast as anyone.
+  // Hands off the wheel, and the nose stays exactly where it was: the car has no wishes of its own.
+  for (const key of Object.keys(TRACKS)) { const t = getTrack(key); for (let s = 0; s < t.len; s += 9) for (const d of [-6, -3, 0, 3, 6]) for (const a of [-0.9, -0.3, 0, 0.3, 0.9]) { const p = spot(t, s, d), h = wrap(p.h + a), c = Object.assign(C.newCar(t, 0), { x: p.x, z: p.z, h, i: locate(t, p.x, p.z).i, s, d, road: p.h, vx: Math.sin(h) * 20, vz: -Math.cos(h) * 20 }); for (let k = 0; k < 40 && !C.stepCar(c, { steer: 0 }, t).includes('wall') && Math.abs(c.d) < t.wide + VERGE - 2; k++) assert.ok(Math.abs(wrap(c.h - h)) < 1e-9, `${key} steers by itself at ${s}`); } }
+  // Someone who never steers still gets round, by way of the snow walls; with help, almost as fast as anyone.
   const nobody = drive(t, () => ({ steer: 0 })), help = drive(t, (c) => C.helped(0, c, t)); assert.ok(nobody.c.dist > 2 * t.len); assert.ok(help.ticks < nobody.ticks * 0.9 && help.wall === 0);
   // And someone who holds the wrong side all the time goes slowly, but goes nowhere strange.
   drive(t, (c, k) => ({ steer: k % 400 < 300 ? -1 : 1 }));

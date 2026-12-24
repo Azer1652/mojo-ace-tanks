@@ -3,6 +3,7 @@
 //   node tests/race.e2e.cjs shared                                    one phone, several people
 //   node tests/race.e2e.cjs net       two phones and a TV (needs a PeerServer on port 9000, see multiplayer.e2e.cjs)
 //   node tests/race.e2e.cjs drop      the same, with a phone that drops out and someone who comes in halfway
+//   node tests/race.e2e.cjs strip     the turbo strip on the ice can be seen, also when a graphics chip gets depth wrong
 //   KIND=kart node tests/race.e2e.cjs solo (or any of the above)      the same with gift boxes
 //   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
 const { chromium } = require('playwright'), assert = require('assert');
@@ -35,6 +36,18 @@ async function evening(b) {
 }
 
 const parts = {
+  async strip(b) {
+    const p = await phone(b); await p.goto(BASE); await until(p, () => window.__game && window.__game.view);
+    const seen = await p.evaluate(async (kind) => {
+      const at = (f) => import(new URL(f, location.href)), { GAMES } = await at('js/games.js'), T = await at('js/race/track.js'), G = await at('vendor/three.min.js'); window.__game.game.frame = () => {};
+      const v = new GAMES[kind].View(document.getElementById('view'), document.getElementById('tags')), t = T.getTrack('lake'), q = t.pads.find((q) => T.onIce(t, q.s)); v.adapt = () => {}; v.build({ track: 'lake', players: [{ id: 'a', name: 'A', color: 0, hat: 0, team: 0 }] });
+      const c = T.spot(t, q.s - 16, q.d + 4), W = 200, H = 360, out = []; for (let i = 0; i < 3; i++) { v.snap = true; v.put(0, { x: c.x, y: c.y, z: c.z, h: c.h, s: T.lapped(t, q.s - 16), v: 14, steer: 0, up: 0, bits: 0 }, 0.02); v.update(0.02, 0, 'chase', 1); }
+      const ice = []; v.scene.traverse((o) => { if (o.material && o.material.transparent && o.material.polygonOffset && o.material.isMeshStandardMaterial) ice.push(o.material); }); if (!ice.length) throw new Error('no ice');
+      // The brightest orange in the picture is the strip. How much of it is there, without it, as it is, and with ice that pushes itself to the front?
+      for (const [strip, push] of [[false, 1], [true, 1], [true, 400]]) { for (const m of ice) { m.polygonOffsetFactor = push > 1 ? -9 : -1; m.polygonOffsetUnits = -push; } v.pad.mat.visible = strip; const rt = new G.WebGLRenderTarget(W, H, { colorSpace: G.SRGBColorSpace }), px = new Uint8Array(W * H * 4); v.r.setRenderTarget(rt); v.r.render(v.scene, v.camera); v.r.readRenderTargetPixels(rt, 0, 0, W, H, px); v.r.setRenderTarget(null); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] > 90 && px[i + 1] < 235 && px[i + 2] < 110) n++; out.push(n); }
+      return out;
+    }, KIND); console.log('orange dots: without the strip, with it, with ice in front', seen.join(' ')); assert.ok(seen[1] > seen[0] + 40, 'the strip can be seen'); assert.ok(seen[2] > seen[0] + (seen[1] - seen[0]) * 0.8, 'also when the ice pushes itself to the front');
+  },
   async solo(b) {
     const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await pick(p); await snap(p, 'lobby'); await p.click('#b-start');
     await clock(p, -3000); assert.equal(await p.evaluate(() => window.__game.game.cars[window.__game.game.S.me].c.vx), 0, 'nobody leaves before GO'); await snap(p, 'grid');

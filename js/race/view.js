@@ -114,12 +114,12 @@ export class View extends Scene3D {
     // Ice on top of it, thinning out at its ends.
     if (t.ice.length) {
       const map = iceTexture(), mat = new T.MeshStandardMaterial({ map, vertexColors: true, transparent: true, roughness: 0.1, metalness: 0.15, envMapIntensity: 1.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
-      add(join(t.ice.map(([a, b]) => { const from = Math.floor(a / t.step) - 1, to = Math.ceil(b / t.step) + 1; return ribbon([-W + 0.7, -W * 0.72, -W * 0.3, W * 0.3, W * 0.72, W - 0.7].map((d) => [d, 0.062]), (i, [d]) => [1, 1, 1, Math.min(1, Math.min(i - from, to - i) / 2.5) * (Math.abs(d) > W * 0.8 ? 0.55 : 0.94)], { from, to, tile: 13 }); })), mat);
+      add(join(t.ice.map(([a, b]) => { const from = Math.floor(a / t.step) - 1, to = Math.ceil(b / t.step) + 1; return ribbon([-W + 0.7, -W * 0.72, -W * 0.3, W * 0.3, W * 0.72, W - 0.7].map((d) => [d, 0.062]), (i, [d]) => [1, 1, 1, Math.min(1, Math.min(i - from, to - i) / 2.5) * (Math.abs(d) > W * 0.8 ? 0.55 : 0.94)], { from, to, tile: 13 }); })), mat).renderOrder = -2;
     }
-    // Turbo strips: moving arrows between two rails.
+    // Turbo strips: moving arrows between two rails. Always drawn after the ice, so that no graphics chip gets to decide which of the two is on top.
     this.pad = makePad(); const rails = [], mats = []; for (const q of t.pads) { const p = spot(t, q.s, q.d), up = Math.atan((spot(t, q.s + 2).y - spot(t, q.s - 2).y) / 4), m = new T.Matrix4().compose(new T.Vector3(p.x, p.y + 0.1, p.z), new T.Quaternion().setFromEuler(new T.Euler(up, -p.h, 0, 'YXZ')), new T.Vector3(1, 1, 1)); mats.push(this.pad.geo.clone().applyMatrix4(m)); rails.push(toy('strip').clone().translate(0, -0.03, 0).applyMatrix4(m)); // a copy: toys share their corners
      }
-    if (mats.length) add(join(mats), this.pad.mat); add(bake([[kg, null], ...rails.map((g) => [g, null])]), shared);
+    if (mats.length) add(join(mats), this.pad.mat).renderOrder = -1; add(bake([[kg, null], ...rails.map((g) => [g, null])]), shared);
   }
   hills(t, look, rnd) {
     const x0 = Math.min(...t.x) - 110, x1 = Math.max(...t.x) + 110, z0 = Math.min(...t.z) - 110, z1 = Math.max(...t.z) + 110, cell = 5, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell);

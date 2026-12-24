@@ -43,11 +43,7 @@ export function stepCar(c, inp, t, o = {}) {
   const grip = c.ice ? 1.5 : Math.abs(c.hold) > 0.35 ? 3.4 : 8; side *= Math.exp(-grip * dt);
   const quick = Math.min(1, Math.abs(v) / 9) * (c.ice ? 0.88 : 1) * (Math.abs(c.hold) > 0.35 ? 0.92 : 1);
   const nx = c.h + (c.slew = c.steer * TURN * quick * (v < -0.5 ? -1 : 1)) * dt; c.h = wrap(nx);
-  // Hands off the wheel, and the car straightens itself along the road and drifts back towards it.
-  if (!inp.steer && c.spin <= 0 && v > 4) {
-    const aim = c.road + Math.max(-0.3, Math.min(0.3, (Math.max(0, Math.abs(c.d) - t.wide * 0.6) * -Math.sign(c.d)) * 0.09)), e = wrap(aim - c.h);
-    if (Math.abs(e) < 1.1) { const turn = Math.max(-1.1, Math.min(1.1, e * 3.6)) * dt * (c.ice ? 0.6 : 1); c.h = wrap(c.h + turn); }
-  }
+  // Hands off the wheel, and the car keeps going where it points: nobody steers but the driver.
   // Turning leaves some of the speed going the old way, which is what sliding is.
   c.vx = fx * v - fz * side; c.vz = fz * v + fx * side;
   c.x += c.vx * dt; c.z += c.vz * dt;

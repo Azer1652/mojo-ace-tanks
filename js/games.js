@@ -50,7 +50,7 @@ export const GAMES = {
     boost: 'a faster car', help: ['Help me steer (for beginners)', 'Help them steer'],
     options: () => [tracks, laps],
     tips: ['The car drives by itself. You steer. First over the line after the last lap wins.',
-      ['Hold the left or right side', 'of the screen to turn, or use the arrow keys. Let go and the car straightens itself.'],
+      ['Hold the left or right side', 'of the screen to turn, or use the arrow keys. Let go and it drives straight on.'],
       ['Hold both sides', 'to brake, and then to back up.'],
       ['Hold a turn long enough', 'and sparks fly from your wheels. Let go for a burst of speed. Golden sparks give a longer one.'],
       ['Orange strips', 'throw you forward. Deep snow slows you down, and ice makes you slide.'],
