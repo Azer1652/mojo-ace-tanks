@@ -50,7 +50,7 @@ export const toyNames = () => [...box.keys()].filter((k) => !k.endsWith('~')), h
 export function surfaced(m) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute vec4 surf;varying vec3 vSurf;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvSurf=surf.xyz;');
-    s.fragmentShader = 'varying vec3 vSurf;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vSurf.x>0.)roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=max(metalnessFactor,vSurf.y);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vSurf.z*1.6;');
+    s.fragmentShader = 'varying vec3 vSurf;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vSurf.x>0.)roughnessFactor=vSurf.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=max(metalnessFactor,vSurf.y);\n#ifndef USE_ENVMAP\nmetalnessFactor*=.3;\n#endif').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vSurf.z*1.6;');
   };
   m.customProgramCacheKey = () => 'toy'; return m;
 }

@@ -97,10 +97,10 @@ export class Scene3D {
   draw() { this.partMat.uniforms.px.value = this.dot(); this.r.render(this.scene, this.camera); }
   /** Lower the resolution if this phone cannot keep up. */
   adapt(dt) {
-    if (dt > 0.09) return;
-    this.slow = lerp(this.slow, dt, 0.03); this.settled = (this.settled || 0) + dt;
-    if (this.settled < 3 || this.slow < 0.027) return;
-    if (gfx.ratio > 1) { gfx.ratio = Math.max(1, gfx.ratio - 0.35); this.resize(); } else if (gfx.shadows) this.sun.castShadow = gfx.shadows = false; else if (gfx.ratio > 0.7) { gfx.ratio = 0.7; this.resize(); }
+    this.jolts = dt > 0.09 ? (this.jolts || 0) + 1 : 0; if (this.jolts && this.jolts < 10) return; // one long wait says nothing, ten in a row do
+    this.slow = lerp(this.slow, dt, this.jolts ? 0.3 : 0.03); this.settled = (this.settled || 0) + dt;
+    if (this.settled < (this.jolts ? 1.2 : 3) || this.slow < 0.027) return;
+    if (gfx.ratio > 1) { gfx.ratio = Math.max(1, gfx.ratio - 0.35); this.resize(); } else if (gfx.shadows) this.sun.castShadow = gfx.shadows = false; else if (gfx.ratio > 0.7) { gfx.ratio = 0.7; this.resize(); } else if (!gfx.plain) { gfx.plain = true; this.scene.environment = null; this.hemi.intensity /= 0.62; } else if (gfx.ratio > 0.5 && this.slow > 0.06) { gfx.ratio = 0.5; this.resize(); }
     this.settled = 0;
   }
 
@@ -109,7 +109,7 @@ export class Scene3D {
   mood(t) {
     this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.sun.position.set(...t.dir).multiplyScalar(1.4);
     this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
-    this.scene.environment = mirror({ glow: t.lamp || [], ...t }); this.scene.environmentIntensity = t.shine || 0.85; if (this.scene.environment) this.hemi.intensity *= 0.62;
+    this.scene.environment = gfx.plain ? null : mirror({ glow: t.lamp || [], ...t }); this.scene.environmentIntensity = t.shine || 0.85; if (this.scene.environment) this.hemi.intensity *= 0.62;
     this.backdrop(t);
   }
   backdrop(t) {
