@@ -31,11 +31,14 @@ const parts = {
   async guided(b) {
     // Nobody touches the screen. How far does the nose stray from where it pointed, and how much of the time is the car off the road?
     const go = async (taps) => {
-      const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Mia'); await p.click('#b-solo'); await pick(p); for (let k = 0; k < taps; k++) await p.locator('#roster .boost').first().click(); if (taps) assert.match(await p.locator('#roster .boost').first().textContent(), /100/); assert.match(await p.textContent('#boost-tip'), /steer/); await snap(p, 'lobby-' + taps); await p.click('#b-start');
-      await clock(p, 0); return p.evaluate(async () => { const g = window.__game.game, me = g.S.me, c = g.cars[me].c, h0 = c.h; let off = 0, n = 0, turned = 0; const extra = g.extra.bind(g); g.extra = (c, at) => { n++; if (c.off) off++; if (n < 90) turned = Math.max(turned, Math.abs(c.h - h0)); extra(c, at); }; while (n < 16 * 60) await new Promise((r) => setTimeout(r, 50)); /* sixteen seconds of driving, however long this computer takes over it */ return { off: off / n, turned, dist: c.dist, boost: g.S.players[me].boost }; });
+      const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Mia'); await p.click('#b-solo'); await pick(p); for (let k = 0; k < taps; k++) await p.locator('#roster .boost').first().click(); if (taps) assert.match(await p.locator('#roster .boost').first().textContent(), /100/); assert.match(await p.textContent('#boost-tip'), /steer/); await snap(p, 'lobby-' + taps);
+      // Every tick of my own car counts, from the first. After a standstill the page may build its cars afresh: then it is about the new one.
+      await p.evaluate(() => { const o = (window.__hands = { n: 0, off: 0, wheel: 0, turned: 0, road: 0, dist: 0 }); let mine, h0, road; const t = setInterval(() => { const g = window.__game.game; if (g.demo || !g.S || !g.cars || g.S.me < 0) return; clearInterval(t); const extra = g.extra.bind(g);
+        g.extra = (c, at) => { if (c !== mine) { mine = c; h0 = c.h; road = !c.off; } if (c.off) { o.off++; road = false; } if (road) { o.road++; o.turned = Math.max(o.turned, Math.abs(c.h - h0)); } /* until it first leaves the road: the bank of snow does turn a car */ if (c.steer || c.slew) o.wheel++; o.n++; o.dist = c.dist; o.boost = g.S.players[g.S.me].boost; extra(c, at); }; }, 5); });
+      await p.click('#b-start'); await until(p, () => window.__hands.n >= 16 * 60, null, 120000); return p.evaluate(() => window.__hands); // sixteen seconds of driving, however long this computer takes over it
     };
     const [none, lots] = await Promise.all([go(0), go(3)]); console.log('hands off:', JSON.stringify({ none, lots })); assert.equal(none.boost, 0); assert.equal(lots.boost, 100);
-    assert.ok(none.turned < 1e-9, 'without help, only the driver steers'); assert.ok(none.off > 0.3, 'and so it ends up in the snow'); assert.ok(lots.off < 0.05 && lots.dist > none.dist, 'with 💪 it keeps to the road');
+    assert.ok(none.wheel === 0 && none.road > 30 && none.turned === 0, 'without help, only the driver steers'); assert.ok(none.off / none.n > 0.3, 'and so it ends up in the snow'); assert.ok(lots.wheel > 0 && lots.off / lots.n < 0.05 && lots.dist > none.dist, 'with 💪 it keeps to the road');
   },
   async tracks(b) {
     const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Arthur');
