@@ -71,7 +71,7 @@ export const GAMES = {
       ['Sharing one phone?', 'Everyone drives in turn. Watch out for the puddings the others left behind.']],
   },
   golf: {
-    name: 'Mini golf', icon: '⛳', blurb: 'Fewest strokes wins. Mind the puddings.',
+    name: 'Mini golf', icon: '⛳', blurb: 'Fewest strokes wins. New holes every match.',
     Referee: GolfHost, Play: Golf, View: GolfView,
     need: 'Need a player', boost: 'a bigger hole to aim for',
     help: ['Show where my ball will roll (for beginners)', 'Show them where the ball will roll'],
@@ -85,6 +85,8 @@ export const GAMES = {
       ['Look around.', 'One finger anywhere else turns the view. Pinch to come closer. The flag button shows the whole hole.'],
       ['Use the walls.', 'A good bounce is often the quickest way round a corner.'],
       ['Off the grass.', 'Ice is slippery, deep snow stops a ball short, and water costs a stroke. Puddings bounce you away.'],
+      ['Hills and pits.', 'Arrows on the grass point downhill. A ball that falls into a pit costs a stroke.'],
+      ['Balls can fly.', 'Hit a ramp hard and your ball sails over the pit. Too soft, and it drops in. A loop needs a good push, too.'],
       ['Chimneys', 'are short cuts. Nobody knows how the ball gets through so quickly.'],
       ['Too many strokes?', 'At four over par you pick up the ball, and everyone goes on to the next hole.'],
       ['With a keyboard:', 'arrow keys aim, up and down set the strength, space putts.']],

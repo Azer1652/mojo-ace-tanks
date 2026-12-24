@@ -376,6 +376,16 @@ def drop(k):
 def suck(k): d = 0.75; e = points(d, [(0, 0), (0.1, 1), (0.5, 0.7), (d, 0)]); return fade(room(mix((moving(white(d), [(0, 500), (d, 2700)], 'band', 4) * e, 0, 1.3), (sweep([(0, 220), (d, 820)], d) * e, 0, 0.4), (wood(260, 0.1, 0.02), 0, 0.7)), 0.3, 0.5, 2500), 0.15)
 @sound('golf', 'cork', -21)
 def cork(k): return fade(room(mix((sweep([(0, 180), (0.05, 760)], 0.075) * np.hanning(secs(0.075)), 0, 1.2), (lp(white(0.12), 1800) * decay(0.12, 0.02), 0.03, 0.5)), 0.25, 0.4, 3000), 0.1)
+@sound('golf', 'fall', -23)
+def tumble(k): d = 0.95; return fade(room(mix((slide(1150, 170, d, 0.012) * points(d, [(0, 0), (0.05, 1), (d * 0.75, 0.75), (d, 0)]), 0, 0.8), (snow(0.45, 0.8), d + 0.02, 0.5)), 0.4, 0.9, 2200), 0.3) # down a pit, and a puff of snow far below
+@sound('golf', 'thud', -25, 3)
+def thud(k): return fade(mix((sweep([(0, 230 - 20 * k), (0.05, 110), (0.16, 70)], 0.16) * decay(0.16, 0.035), 0, 1), (lp(white(0.12), 1500 + 250 * k) * decay(0.12, 0.018), 0, 0.7), (wood([330, 300, 360][k], 0.12, 0.016, 1600), 0, 0.35)), 0.04) # a ball that comes down on felt
+@sound('golf', 'whirl', -25)
+def whirl(k): d = 0.8; return fade(mix((slide(330, 1250, d * 0.8, 0.02) * points(d * 0.8, [(0, 0), (0.08, 0.8), (d * 0.6, 1), (d * 0.8, 0)]), 0, 0.5), (whoosh(d, 500, 2600, 900, 1.4, 0.55), 0, 0.9)), 0.12)
+@sound('golf', 'sway', -31, 2)
+def swinging(k): return fade(mix((creak(k)[:secs(0.34)], 0, 0.8), (glass(1900 + 260 * k, 0.4, 0.09), 0.12, 0.3)), 0.12)
+@sound('golf', 'crunch', -28, 3)
+def crunching(k): return fade(mix((grains(0.2, 260, _crumb, lambda u: (1 - u) ** 1.2), 0, 1), (coloured(0.2, -0.6) * decay(0.2, 0.05, 0.01), 0, 0.5)), 0.05)
 @sound('golf', 'stretch', -32, 3)
 def stretch(k): d = 0.07; return fade(ring(np.diff(np.floor(np.arange(secs(d)) / SR * (110 + 30 * k)), prepend=0) * 1.0, 520 + 130 * k, 6), 0.02)
 @sound('golf', 'good', -22)

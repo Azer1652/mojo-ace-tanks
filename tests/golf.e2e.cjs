@@ -1,6 +1,7 @@
 // Mini golf in real browsers, with real fingers. Needs a static server and
 // Playwright, and for `net` and `tv` also a PeerServer on 9000.
 // Run: node tests/golf.e2e.cjs solo|shared|net|tv [width,height] [folder for screenshots]
+// or with three holes, an easy, a middling and a hard one, to play just those: node tests/golf.e2e.cjs bowl,leap,loop
 // PORT chooses the static server (8123).
 const { chromium } = require('playwright');
 const share = require('./light.cjs');
@@ -73,6 +74,17 @@ const errs = [];
     }
     await until('results', async () => (await st(p)).results); await p.waitForTimeout(300); await snap(p, 'results'); assert.equal(await p.locator('#res-list li').count(), 4); assert.match(await p.textContent('#res-title'), /win|tie|share/i);
     await p.click('#b-again'); await mine(p); console.log('ok results and again');
+  }
+
+  if (part.includes(',')) { // By someone who is not too good at it, and who likes to see where the ball will roll.
+    const ids = part.split(','), p = await open('Arthur'); await p.evaluate(async (ids) => { const { HOLES } = await import('./js/golf/courses.js'); localStorage.setItem('mat-holes', JSON.stringify(HOLES.map((h) => h.id).filter((id) => !ids.includes(id)))); }, ids); // all others have been played: then these come first
+    await p.click('#b-solo'); await golf(p); await p.click('#b-start');
+    for (let k = 0; k < 3; k++) {
+      let s = await mine(p); assert.equal(await p.evaluate(() => window.__game.game.C.id), ids[k], 'the holes that were not played yet'); await p.waitForTimeout(300); await tidy(p, ids[k]); await p.evaluate(() => { const g = window.__game.game; g.helper.add(g.turn); });
+      const g = await swing(p, 'normal'); assert.ok(await until('the path is drawn', () => p.evaluate(() => { const g = window.__game.game; return g.trail && g.trail.length > 2 && g.trail.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])); })), ids[k]); await p.waitForTimeout(500); await snap(p, ids[k] + '-aim'); await putted(p, g); await p.waitForTimeout(900); await snap(p, ids[k] + '-roll');
+      s = await finish(p, 'normal'); s = await until('card or results', async () => { const q = await st(p); return (q.card || q.results) && q; }); console.log('ok', ids[k], Object.values(s.scores)[0].at(-1), 'strokes'); if (k < 2) { await p.locator('.gf-foot button').tap(); await until('next hole', async () => (await st(p)).h === k + 1); }
+    }
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('mat-holes')).slice(-3)), ids, 'remembered for the next match');
   }
 
   if (part === 'shared') {

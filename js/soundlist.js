@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "b43af5f6", "orchestra": "3158202c"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -109,14 +109,19 @@ export const SHEETS = {
     "drop": [1.092, 3.7929, 0.4531, 4.316, 0.4645],
     "suck": [0.278, 4.8505, 1.001],
     "cork": [0.651, 5.9215, 0.3636],
-    "stretch": [0.278, 6.3551, 0.07, 6.4951, 0.07, 6.6351, 0.07],
-    "good": [0.338, 6.7751, 1.3629],
-    "ace": [0.624, 8.208, 2.4077],
-    "mill": [0.43, 10.6857, 0.45, 11.2057, 0.45],
-    "whistle": [0.193, 11.7257, 1.0868],
-    "chuff": [0.494, 12.8826, 0.24, 13.1926, 0.24],
-    "rolling": [0.086, "loop", 13.5626, 1.0],
-    "pick": [0.13, 14.7526, 0.666]
+    "fall": [0.232, 6.3551, 1.5179],
+    "thud": [0.617, 7.943, 0.16, 8.173, 0.16, 8.403, 0.16],
+    "whirl": [0.199, 8.633, 0.8],
+    "sway": [0.303, 9.503, 0.5165, 10.0895, 0.5164],
+    "crunch": [0.318, 10.6759, 0.2342, 10.9801, 0.2367, 11.2868, 0.2355],
+    "stretch": [0.278, 11.5923, 0.07, 11.7323, 0.07, 11.8723, 0.07],
+    "good": [0.338, 12.0123, 1.3629],
+    "ace": [0.624, 13.4452, 2.4077],
+    "mill": [0.395, 15.9229, 0.45, 16.4429, 0.45],
+    "whistle": [0.198, 16.9629, 1.0869],
+    "chuff": [0.457, 18.1198, 0.24, 18.4298, 0.24],
+    "rolling": [0.086, "loop", 18.7998, 1.0],
+    "pick": [0.13, 19.9898, 0.666]
   },
   "orchestra": {
     "celesta60": [0.34, 0.25, 1.342],

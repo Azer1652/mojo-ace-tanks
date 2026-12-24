@@ -72,16 +72,17 @@ Your own phone decides whether something hits you, so you are never hit by somet
 
 ### Mini golf
 
-Pick **Mini golf** at the top of the lobby and choose 3, 6 or 9 holes. They are drawn from twelve, from a gentle first lane to Santa's workshop. Everyone plays the same hole at the same time, and balls roll right through each other. Fewest strokes wins.
+Pick **Mini golf** at the top of the lobby and choose 3, 6 or 9 holes. Every match draws them at random from 27, easy ones first, and brings back old ones only when the new ones run out: from a gentle first lane to a snow volcano, a loop and a rollercoaster. Everyone plays the same hole at the same time, and balls roll right through each other. Fewest strokes wins.
 
 - **To putt,** put a finger on your ball, pull back like a slingshot and let go. The arrow shows direction and strength. Slide back to where you started to cancel. One finger anywhere else turns the view, a pinch zooms, and the flag button shows the whole hole. On a computer, use the mouse, or the arrow keys and space.
-- **Ice** is slippery, **deep snow** stops a ball short, **water** costs a stroke, **puddings** bounce you away and **chimneys** are short cuts. The windmill and the train do not wait for anyone.
+- **Ice** is slippery, **deep snow** stops a ball short, **water** costs a stroke, **puddings** bounce you away and **chimneys** are short cuts. The windmill, the train, the swinging baubles and the big snowballs do not wait for anyone.
+- **Hills** pull the ball along: arrows on the felt point down. Balls really fly, off a ramp, over a crest or down the stairs. A ball that falls into a **pit** costs a stroke, and a ball that is too slow for the **loop** rolls back out.
 - Four strokes over par and you pick up the ball. Anyone who comes in late joins at the next hole, with two over par for each hole they missed.
 - **One phone:** everyone putts once, then it is the next person's turn. You can also play all by yourself.
 - **For beginners:** *Show where my ball will roll* draws the path, bounces included, and 💪 gives someone a bigger hole.
 - In the Family Cup, a hole in one, or else the best single hole of the match, earns the 2 extra points.
 
-To add a hole, describe it in `js/golf/courses.js` and run `npm test`, which checks that it can be finished, that par is fair and that no ball escapes.
+To add a hole, describe it in `js/golf/courses.js` and run `npm test`, which checks that it can be finished, that par is fair and that no ball escapes. The top of that file says what a hole can have: hills, slopes, steps, ramps, pits, loops, wind and all kinds of moving things.
 
 ### Tips for hosts
 
@@ -194,7 +195,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/engine.e2e.cjs` | Builds every world of every game over and over in one browser. The iPhone's engine broke on that. |
 | `tests/scroll.e2e.cjs` | One finger scrolls every screen that is longer than the phone. |
 | `tests/mishap.e2e.cjs` | Something breaks while a game is being built. It must start all the same. |
-| `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |
+| `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and (without the Safari ones) every morning in December against the live game.

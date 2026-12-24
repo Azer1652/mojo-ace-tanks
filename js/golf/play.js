@@ -5,7 +5,7 @@ import { $, el, clamp, EMOTES, Play } from '../play.js';
 import { COLORS, css } from '../models.js';
 import { sfx, buzz } from '../audio.js';
 import { hole } from './courses.js';
-import { newBall, putt, step, cupOf, speedOf, ahead, moverAt, sailsAt, TPS, CUP } from './sim.js';
+import { newBall, putt, step, height, cupOf, speedOf, ahead, moverAt, sailsAt, TPS, CUP } from './sim.js';
 import { total, parOf, standings, aces, praise, versus, star } from './score.js';
 import { golf } from './sounds.js';
 
@@ -111,11 +111,14 @@ export class Golf extends Play {
   /** The ball rolling, and the windmill and the train, louder from close by. */
   around(tick, id) {
     const b = this.balls.get(id), was = this.heardAt || 0; this.heardAt = tick; if (!b || this.demo || tick <= was || tick - was > 60) return;
-    if (b.roll && !b.pipe) golf.rolling(Math.hypot(b.vx, b.vz));
+    if (b.roll && !b.pipe && !b.air) golf.rolling(Math.hypot(b.vx, b.vz));
     const near = (x, z) => Math.max(0, 1 - Math.hypot(b.x - x, b.z - z) / 16), nth = (k) => Math.floor(k);
     for (const g of this.C.gates) { const v = near((g.ax + g.bx) / 2, (g.az + g.bz) / 2); if (v > 0.1 && nth(sailsAt(g, tick) / 90) !== nth(sailsAt(g, was) / 90)) golf.mill(v); }
     for (const m of this.C.movers) {
       if (m.k === 'spin') { const v = near(m.x, m.z), at = (t) => nth((Math.abs(m.turn) * t) / TPS / 180); if (v > 0.1 && at(tick) !== at(was)) golf.mill(v * 0.7); continue; }
+      // A bauble creaks at each end of its swing, and a snowball crunches along.
+      if (m.k === 'swing') { const v = near(m.x, m.z), at = (t) => nth(((t / TPS) * 2) / m.secs + (m.from || 0) / 180 + 0.5); if (v > 0.1 && at(tick) !== at(was)) golf.creak(v); continue; }
+      if (m.look === 'snowball') { const a = moverAt(m, tick), o = moverAt(m, was), v = near(a.x, a.z); if (v > 0.1 && Math.abs(a.x - o.x) > 0.001 && nth(tick / 17) !== nth(was / 17)) golf.crunch(v); continue; }
       const a = moverAt(m, tick), o = moverAt(m, was), v = near(a.x, a.z), go = Math.hypot(a.x - o.x, a.z - o.z) > 0.001; if (v > 0.1 && go && !this.trainWent) golf.toot(v); if (v > 0.1 && go && nth(tick / 13) !== nth(was / 13)) golf.chuff(v); this.trainWent = go;
     }
   }
@@ -123,10 +126,10 @@ export class Golf extends Play {
   watching() { if (this.tourTill && this.mine().length) return this.mine()[0].id; for (const p of this.mine()) { const b = this.balls.get(p.id); if (b && (b.roll || (b.in && this.pause > 0))) return p.id; } return null; }
   happened(id, b, e) {
     const mine = this.seats.has(id), v = e.v || 0;
-    if (e.e === 'wall' || e.e === 'knock') { golf.wall(mine ? v : v * 0.5); this.view.hitAt(e.x, e.z, v, 'wall'); } else if (e.e === 'bump') { golf.bump(); this.view.hitAt(e.x, e.z, v, 'bump'); if (mine) buzz(15); } else if (e.e === 'splash') { golf.splash(); this.view.splash(e.x, e.z); if (mine) { this.view.float(e.x, 1.5, e.z, '+1', 'ouch'); buzz(60); } } else if (e.e === 'pipe') { golf.suck(); this.view.smoke(e.x, e.z); } else if (e.e === 'pop') { golf.pop(); this.view.smoke(e.x, e.z); } else if (e.e === 'in') { golf.drop(); this.holed(id, b); }
+    if (e.e === 'wall' || e.e === 'knock') { golf.wall(mine ? v : v * 0.5); this.view.hitAt(e.x, e.z, v, 'wall'); } else if (e.e === 'bump') { golf.bump(); this.view.hitAt(e.x, e.z, v, 'bump'); if (mine) buzz(15); } else if (e.e === 'splash') { golf.splash(); this.view.splash(e.x, e.z); if (mine) { this.view.float(e.x, 1.5, e.z, '+1', 'ouch'); buzz(60); } } else if (e.e === 'fall') { golf.fall(); this.view.abyss(e.x, e.z); if (mine) { this.view.float(e.x, 1.5 + this.view.soil(e.x, e.z), e.z, '+1', 'ouch'); buzz(60); } } else if (e.e === 'land') { golf.thud(mine ? v : v * 0.5); this.view.thump(e.x, e.z, v); if (mine && v > 6) buzz(12); } else if (e.e === 'loop') { if (mine) golf.whirl(v); } else if (e.e === 'looped') { if (mine) { golf.good(); this.view.float(e.x, 2 + this.view.soil(e.x, e.z), e.z, 'Wheee!'); } } else if (e.e === 'pipe') { golf.suck(); this.view.smoke(e.x, e.z); } else if (e.e === 'pop') { golf.pop(); this.view.smoke(e.x, e.z); } else if (e.e === 'in') { golf.drop(); this.holed(id, b); }
   }
   landed(id, b) {
-    if (this.seats.has(id)) { this.pause = b.in ? 1.7 : this.mine().length > 1 ? REST : 0.25; if (b.wet && b.wet !== b.wasWet) { b.wasWet = b.wet; this.toast('Splash! One extra stroke, and back you go.', this.who(id).color); } if (b.done && !b.in) { this.toast(`${this.who(id).name} picks up the ball: ${many(this.C.limit, 'stroke')}`, this.who(id).color); golf.pick(); b.gone = true; } } else if (b.done && !b.in) b.gone = true;
+    if (this.seats.has(id)) { this.pause = b.in ? 1.7 : this.mine().length > 1 ? REST : 0.25; if (b.wet && b.wet !== b.wasWet) { b.wasWet = b.wet; this.toast(`${this.C.pits.length ? 'Into the pit!' : 'Splash!'} One extra stroke, and back you go.`, this.who(id).color); } if (b.done && !b.in) { this.toast(`${this.who(id).name} picks up the ball: ${many(this.C.limit, 'stroke')}`, this.who(id).color); golf.pick(); b.gone = true; } } else if (b.done && !b.in) b.gone = true;
     this.correct(b); this.chips(); this.status();
   }
   holed(id, b) {
@@ -210,7 +213,7 @@ export class Golf extends Play {
     const S = this.S, rows = standings(S), top = rows.filter((r) => r.place === 1), par = parOf(S), awards = [], s = S.star || star(S), most = (key) => { const l = S.players.map((p) => [S.stats[p.id][key], p]).sort((a, b) => b[0] - a[0]); return l[0][0] && (!l[1] || l[0][0] > l[1][0]) ? l[0] : null; };
     const one = S.players.filter((p) => aces(S, p.id)); for (const p of one.slice(0, 2)) awards.push(['Hole in one', p, aces(S, p.id) > 1 ? `${aces(S, p.id)} times!` : hole(S.holes[S.scores[p.id].indexOf(1)]).name]);
     if (s && s.n > 1) awards.push(['Best hole', this.who(s.id), `${s.n} on ${hole(S.holes[s.h]).name}`]);
-    const w = most('wet'), k = most('walls'), u = most('bumps'); if (w) awards.push(['Wettest ball', w[1], many(w[0], 'splash').replace('splashs', 'splashes')]); if (k && k[0] > 5) awards.push(['Bank expert', k[1], many(k[0], 'bounce')]); if (u && u[0] > 2) awards.push(['Pudding lover', u[1], many(u[0], 'bump')]);
+    const w = most('wet'), k = most('walls'), u = most('bumps'); const f = most('falls'); if (f) awards.push(['Pit inspector', f[1], many(f[0], 'fall')]); if (w) awards.push(['Wettest ball', w[1], many(w[0], 'splash').replace('splashs', 'splashes')]); if (k && k[0] > 5) awards.push(['Bank expert', k[1], many(k[0], 'bounce')]); if (u && u[0] > 2) awards.push(['Pudding lover', u[1], many(u[0], 'bump')]);
     return { title: S.players.length < 2 ? versus(rows[0].sum - par).replace(/^./, (c) => c.toUpperCase()) : top.length > 1 ? (top.length === rows.length ? 'A tie!' : `${top.map((r) => r.p.name).join(' and ')} share it!`) : `${top[0].p.name} wins!`, rows: rows.map(({ p, sum }) => ({ p, note: versus(sum - par), score: sum })), awards: awards.slice(0, 4), again: null };
   }
 
@@ -227,8 +230,8 @@ export class Golf extends Play {
   preview() {
     this.stale = false; const a = this.aim, from = this.balls.get(this.turn); this.trail = null; if (!a || a.pull < DEAD || !from || !this.helper.has(this.turn)) return;
     const b = { ...newBall(this.C), x: from.x, z: from.z }, v = speedOf(a.pull), cup = cupOf(this.who(this.turn).boost), pts = [], ev = []; putt(b, Math.sin(a.yaw) * v, Math.cos(a.yaw) * v, Math.ceil(this.now()));
-    for (let k = 1; k < 420 && b.roll && ev.length < 4 && pts.length < 69; k++) { step(this.C, b, cup, ev); if (!b.pipe && (!pts.length || Math.hypot(b.x - pts.at(-1)[0], b.z - pts.at(-1)[1]) > 0.75)) pts.push([b.x, b.z]); if (ev.some((e) => e.e === 'pipe' || e.e === 'splash')) break; }
-    if (!b.roll) pts.push([b.x, b.z]); this.trail = pts;
+    for (let k = 1; k < 420 && b.roll && ev.filter((e) => e.e !== 'land').length < 4 && pts.length < 69; k++) { step(this.C, b, cup, ev); if (b.wet) break; if (!b.pipe && (!pts.length || Math.hypot(b.x - pts.at(-1)[0], b.z - pts.at(-1)[1]) > 0.75)) pts.push([b.x, b.z, b.air || b.loop ? b.y : undefined]); if (ev.some((e) => e.e === 'pipe' || e.e === 'loop') || (b.air && b.y < height(this.C, b.x, b.z) - 0.5)) break; }
+    if (!b.roll && !b.wet) pts.push([b.x, b.z]); this.trail = pts;
   }
   steer(dt) {
     const k = this.keys; if (k.size && this.can()) {

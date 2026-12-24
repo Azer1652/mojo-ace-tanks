@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOLES, hole, draw } from '../js/golf/courses.js';
-import { newBall, putt, step, run, open, toGo, ahead, moverAt, cupOf, speedOf, groundAt, closed, CUP, VMAX, TPS, OVER, MISSED } from '../js/golf/sim.js';
+import { newBall, putt, step, run, open, toGo, ahead, moverAt, cupOf, speedOf, groundAt, closed, height, grad, CUP, VMAX, TPS, OVER, MISSED } from '../js/golf/sim.js';
 import { decide, SKILL } from '../js/golf/bot.js';
 import { GolfHost } from '../js/golf/host.js';
 import { newMatch, join, standings, star, result, praise, total } from '../js/golf/score.js';
@@ -19,7 +19,8 @@ function play(C, level, rnd) {
 }
 
 test('there are plenty of holes, all with sensible measures', () => {
-  assert.ok(HOLES.length >= 9); assert.equal(new Set(HOLES.map((h) => h.id)).size, HOLES.length);
+  for (const h of HOLES) assert.equal(hole(h.id).level, h.level, h.id + ' keeps its level');
+  assert.ok(HOLES.length >= 27); for (const l of [1, 2, 3]) assert.ok(HOLES.filter((h) => h.level === l).length >= 9, 'enough for three long matches without seeing one again'); assert.equal(new Set(HOLES.map((h) => h.id)).size, HOLES.length);
   for (const h of HOLES) {
     const C = hole(h.id);
     assert.ok(open(C, ...C.tee, 1) && open(C, ...C.hole, 1), h.id + ': tee and hole lie clear of the walls');
@@ -35,7 +36,12 @@ test('three, six or nine holes: easy ones first, and new ones every match', () =
     const d = draw(n); assert.equal(d.length, n); assert.equal(new Set(d).size, n);
     const levels = d.map((id) => hole(id).level); assert.deepEqual(levels, levels.slice().sort()); assert.equal(levels.filter((l) => l === 2).length, n / 3);
   }
-  for (let k = 0; k < 40; k++) { const a = draw(3), b = draw(3, a); assert.ok(b.every((id) => !a.includes(id)), 'no repeats while there is choice'); }
+  // Nothing comes back before everything has been played, and after that whatever was long ago comes first.
+  for (const n of [3, 6, 9]) for (let k = 0; k < 20; k++) {
+    const past = []; for (let m = 0; m < 27 / n; m++) past.push(...draw(n, past)); assert.equal(new Set(past).size, 27, 'all of them once');
+    const next = draw(n, past); assert.ok(next.every((id) => !past.slice(-n).includes(id)), 'not the ones of just now');
+  }
+  assert.ok(new Set(Array.from({ length: 30 }, () => draw(3).join())).size > 15, 'another match, other holes');
 });
 
 test('elves of every level finish every hole, and par is fair', () => {
@@ -56,8 +62,8 @@ test('a ball never leaves the course, never gets stuck and never rolls forever',
       const b = newBall(C); let tick = Math.floor(rnd() * 2000);
       for (let s = 0; s < C.limit && !b.done; s++) {
         const a = rnd() * 6.2832, v = rnd() < 0.3 ? speedOf(1) : speedOf(rnd()), x = b.x, z = b.z; putt(b, Math.sin(a) * v, Math.cos(a) * v, tick); let n = 0;
-        while (step(C, b)) { n++; assert.ok(open(C, b.x, b.z), `${h.id}: off the course at ${b.x}, ${b.z}`); assert.ok(b.x * b.x + b.z * b.z < 1e5 && !Number.isNaN(b.vx)); assert.ok(b.vx * b.vx + b.vz * b.vz < VMAX * VMAX * 4); }
-        longest = Math.max(longest, n); tick += n + 30; assert.ok(open(C, b.x, b.z)); const g = groundAt(C, b.x, b.z); assert.ok(!g || g.k !== 'water', 'fished out of the water');
+        while (step(C, b)) { n++; assert.ok(b.loop || open(C, b.x, b.z), `${h.id}: off the course at ${b.x}, ${b.z}`); assert.ok(b.x * b.x + b.z * b.z < 1e5 && !Number.isNaN(b.vx)); assert.ok(b.vx * b.vx + b.vz * b.vz < VMAX * VMAX * 4); }
+        longest = Math.max(longest, n); tick += n + 30; assert.ok(open(C, b.x, b.z)); const g = groundAt(C, b.x, b.z); assert.ok(!g || (g.k !== 'water' && g.k !== 'pit'), 'fished out of the water, or the pit'); assert.ok(!b.air && !b.loop, 'at rest is at rest');
         // Not wedged anywhere: some putt from here gets it moving.
         if (!b.done) { const moved = [...Array(24).keys()].some((d) => { const q = { ...b }, v = d < 12 ? 7 : 14; putt(q, Math.sin(d / 1.91) * v, Math.cos(d / 1.91) * v, tick); run(C, q); return q.in || Math.abs(q.x - b.x) + Math.abs(q.z - b.z) > 1; }); assert.ok(moved, `${h.id}: stuck at ${b.x}, ${b.z} (from ${x}, ${z})`); }
       }
@@ -80,6 +86,25 @@ test('what is on the course does what it says', () => {
   const g = hole('mill').gates[0], t = [...Array(300).keys()]; const shut = t.find((k) => closed(g, k)), free = t.find((k) => !closed(g, k) && !closed(g, k + 60) && !closed(g, k + 40)); assert.ok(aimed('mill', 0, 12.8, 0, 9, shut).b.z < 14 && aimed('mill', 0, 8, 0, 12, free).b.z > 14, 'the windmill lets a well timed ball through');
   const near = aimed('snow', 0.9, 18, 0, 7.5); assert.ok(!near.b.in && aimed('snow', 0.9, 18, 0, 7.5, 0, cupOf(100)).b.in, 'a boost makes the hole bigger');
   for (const h of HOLES) for (const m of hole(h.id).movers) for (let k = 0; k < 900; k += 7) { const a = moverAt(m, k), b = moverAt(m, k + 1); assert.ok(Math.hypot(a.ax - b.ax, a.az - b.az) < 0.4, 'nothing on the course jumps'); }
+});
+
+test('hills, jumps, pits, steps and loops', () => {
+  const back = (q, x, z) => assert.deepEqual([q.b.x, q.b.z, q.b.n], [x, z, 2], 'back to where it was, and a stroke');
+  // A pit takes slow balls. A ramp carries fast ones over it.
+  const down = aimed('crack', 1.2, 8, 0, 9); assert.ok(down.ev.includes('fall')); back(down, 1.2, 8);
+  const over = aimed('leap', 0, 0, 0, 15.5); assert.ok(over.ev.includes('land') && !over.ev.includes('fall') && over.b.z > 17, 'the great leap'); const short = aimed('leap', 0, 0, 0, 14); assert.ok(short.ev.includes('fall'), 'not enough'); back(short, 0, 0); assert.ok(aimed('leap', 0, 0, 0, 9).b.z < 12, 'does not even get up the ramp');
+  // In the air nothing slows it down, and what is low passes under it.
+  { const C = hole('leap'), b = newBall(C); putt(b, 0, 15.5, 0); let high = 0, v = null; while (step(C, b)) if (b.air) { high = Math.max(high, b.y); if (b.z > 13 && b.z < 16) { if (v !== null) assert.equal(b.vz, v); v = b.vz; } } assert.ok(high > 1.3 && high < 4, 'a good leap: ' + high); }
+  // Steps go one way only.
+  assert.ok(aimed('stairs', 0, 0, 0, 11).b.z > 15); const up = aimed('stairs', 0, 9, 0, -14); assert.ok(up.b.z > 7 && up.ev.includes('wall'), 'nobody rolls up the stairs');
+  assert.ok(height(hole('stairs'), 0, 0) > height(hole('stairs'), 0, 29) + 3);
+  // Around the loop, or back out of it. It takes the ball to the other side.
+  const round = aimed('loop', -1.3, 5, 0, 14); assert.ok(round.ev.includes('looped') && round.b.z > 14); const slow = aimed('loop', -1.3, 5, 0, 10); assert.ok(slow.ev.includes('loop') && !slow.ev.includes('looped') && slow.b.z < 12, 'too slow for the loop');
+  // Bowls pull a ball in, hills throw it off, wind blows it aside, and a bauble gives it a knock.
+  assert.ok(aimed('bowl', -8.5, 20.5, 0, 1).b.in, 'rolls down into the bowl'); assert.ok(aimed('volcano', 0, 14.5, 0, 0.7).b.z < 14, 'rolls down again'); assert.ok(aimed('wind', -4, 8, 0, 9).b.x > -3.6);
+  { const C = hole('baubles'), hit = [...Array(24).keys()].filter((k) => aimed('baubles', 0, 6, 0, 8, k * 10).ev.includes('knock')).length; assert.ok(hit > 3 && hit < 22, 'timing matters: ' + hit); assert.ok(C.movers.every((m) => m.reach + m.r < 5)); }
+  // On felt no ball lies still on a slope that is too steep for it (deep snow holds it, and so does the brake that comes on after twelve seconds).
+  for (const h of HOLES) { const C = hole(h.id), rnd = dice(3); for (let k = 0; k < 30; k++) { const b = newBall(C), a = rnd() * 6.28, v = speedOf(rnd()); putt(b, Math.sin(a) * v, Math.cos(a) * v, 0); if (run(C, b) < 12 * TPS && !b.in && !groundAt(C, b.x, b.z)) assert.ok(Math.hypot(...grad(C, b.x, b.z)) < 0.2, h.id); } }
 });
 
 test('the camera is pointed somewhere useful', () => { for (const h of HOLES) { const C = hole(h.id), [x, z] = ahead(C, ...C.tee); assert.ok(Math.hypot(x - C.tee[0], z - C.tee[1]) > 5, h.id); assert.ok(toGo(C, x, z) < toGo(C, ...C.tee)); } });

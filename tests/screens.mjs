@@ -10,7 +10,7 @@ const GROUPS = {
   touch: ['scroll', 'touch 360,740', 'touch 740,360', 'guide', 'cracker 360,740', 'cracker 740,360', 'sound files', 'sound games', 'sound iphone', 'sound missing'],
   race: ['race solo', 'race solo 740 360', 'race strip', 'race guided', 'race tracks', 'race jump', 'race shared', 'race net', 'race drop'],
   kart: ['kart solo', 'kart solo 740 360', 'kart tracks', 'kart items', 'kart net', 'kart drop'],
-  golf: ['golf solo', 'golf solo 740,360', 'golf shared', 'golf net', 'golf tv'],
+  golf: ['golf solo', 'golf solo 740,360', 'golf shared', 'golf net', 'golf tv', 'golf bowl,leap,loop', 'golf waves,bridge,volcano', 'golf crack,halfpipe,cheese', 'golf stairs,baubles,avalanche', 'golf bumps,wind,coaster'],
   trouble: ['patience freeze', 'patience away', 'patience wrong', 'patience cut', 'line half', 'line hang', 'line deaf', 'net', 'mishap tanks', 'mishap race', 'mishap kart', 'mishap golf', 'mishap spoilt', 'safety check', 'safety heal', 'safety gpu', 'safety back', 'safety old'],
 };
 const names = process.argv.slice(2), kids = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));

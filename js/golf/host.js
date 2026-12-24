@@ -10,6 +10,10 @@ import { think } from './bot.js';
 
 const AWAY = 12000; // after this an elf putts for a phone that dropped out
 const CARD = 14000; // how long the scorecard stays up if not everyone taps
+/** The holes played with this device as the referee, the latest at the end: so that every match brings new ones, also tomorrow. */
+let past = null;
+const played = () => { if (!past) { try { past = JSON.parse(localStorage.getItem('mat-holes')); } catch { /* private mode: then only until the page closes */ } if (!Array.isArray(past)) past = []; } return past; };
+const remember = (holes) => { past = played().filter((id) => !holes.includes(id)).concat(holes); try { localStorage.setItem('mat-holes', JSON.stringify(past)); } catch { /* only a convenience */ } };
 const MIND = 12; // ms of thinking per tick, for all elves together
 
 export class GolfHost extends Room {
@@ -43,7 +47,7 @@ export class GolfHost extends Room {
   start() {
     if (this.roster.length < 1) return;
     this.openCup();
-    this.M = { id: Math.floor(Math.random() * 2 ** 31), ...newMatch(draw(this.set.holes, this.M ? this.M.holes : []), this.roster) };
+    this.M = { id: Math.floor(Math.random() * 2 ** 31), ...newMatch(draw(this.set.holes, played()), this.roster) }; remember(this.M.holes);
     this.tee();
     this.lobby(); // first, so everyone knows who wears the crown
     this.send(this.state('start'));
@@ -62,7 +66,7 @@ export class GolfHost extends Room {
     putt(b, vx, vz, tick);
     const ticks = run(C, b, cupOf(p.boost), ev), s = M.stats[id];
     b.was = was; b.rest = Math.max(tick, this.clock()) + ticks;
-    for (const e of ev) { if (e.e === 'splash') s.wet++; else if (e.e === 'wall') s.walls++; else if (e.e === 'bump') s.bumps++; }
+    for (const e of ev) { if (e.e === 'splash') s.wet++; else if (e.e === 'fall') s.falls++; else if (e.e === 'wall') s.walls++; else if (e.e === 'bump') s.bumps++; }
     this.minds.delete(id);
     this.send({ t: 'putt', h: M.h, id, was, to: [b.x, b.z, b.n, b.in, b.done] });
     this.save();

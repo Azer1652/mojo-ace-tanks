@@ -5,7 +5,7 @@ import { hole } from './courses.js';
 /** A match. scores: strokes for every finished hole, by player. */
 export const newMatch = (holes, roster) => ({ holes, h: 0, phase: 'play', players: roster.map(seat), scores: Object.fromEntries(roster.map((r) => [r.id, []])), balls: {}, stats: Object.fromEntries(roster.map((r) => [r.id, stat()])), star: null });
 export const seat = ({ id, name, color, hat, bot, boost }) => ({ id, name, color, hat, bot: bot || null, boost: boost || 0 });
-export const stat = () => ({ wet: 0, walls: 0, bumps: 0 });
+export const stat = () => ({ wet: 0, falls: 0, walls: 0, bumps: 0 });
 /** Someone who came in late: a fair score for the holes they were not there for. */
 export function join(M, r) {
   if (M.players.some((p) => p.id === r.id)) return;
