@@ -5,6 +5,7 @@ import { World, Phone, dice } from './lab.mjs';
 import { autopilot } from '../js/race/car.js';
 import { think } from '../js/golf/bot.js';
 import { cupOf, speedOf } from '../js/golf/sim.js';
+import { think as punch, newMind } from '../js/box/bot.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
@@ -27,7 +28,18 @@ const golf = {
     g.aiming(Math.atan2(r.value.vx, r.value.vz), Math.max(0.08, lo)); g.shoot();
   },
 };
-const OTHERS = { race: cars, kart: karts, golf };
+const box = {
+  name: 'Silent Fight', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.n}:${h.phase}:${h.M.chosen}:${h.reel ? Math.floor(h.reel.sure.k / 120) : ''}`, state: (h) => h.M,
+  set: (set, pick) => { set('More than two', pick(['Best fit', 'Knockout', 'Knockout', 'All against all'])); set('The final', pick(['One bout', 'One bout', 'Best of 3'])); set('Dirty tricks', pick(['Of course', 'Of course', 'Fair and square'])); },
+  /** Chooses somebody, says "ready!", boxes as well as an elf, and throws things when it is not their turn. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.jeers) return; const tap = (e) => { const b = [...e.querySelectorAll('button')].filter((q) => !q.disabled); if (b.length) b[Math.floor(R() * b.length)].click(); };
+    if (!g.pick.hidden) { if (R() < 0.08) tap(g.pick); return; } for (const c of g.corners) if (!c.card.hidden && R() < 0.05) tap(c.card);
+    if (!g.jeers.hidden && R() < 0.02) tap(g.jeers); if (!g.live()) return; if (g.mindOf !== S.id + ':' + S.n) { g.mindOf = S.id + ':' + S.n; g.minds = [0, 1].map(() => newMind('normal')); }
+    for (const w of g.hands) for (const a of punch(g.R.F, w, g.minds[w], R)) g.press(w, a);
+  },
+};
+const OTHERS = { race: cars, kart: karts, golf, box };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

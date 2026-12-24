@@ -22,6 +22,10 @@ import { ITEMS } from './kart/items.js';
 import { GolfHost } from './golf/host.js';
 import { Golf } from './golf/play.js';
 import { View as GolfView } from './golf/view.js';
+import { Box } from './box/host.js';
+import { Boxing } from './box/play.js';
+import { View as BoxView } from './box/view.js';
+import { TRICKS } from './box/tricks.js';
 
 const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
@@ -90,5 +94,27 @@ export const GAMES = {
       ['Chimneys', 'are short cuts. Nobody knows how the ball gets through so quickly.'],
       ['Too many strokes?', 'At four over par you pick up the ball, and everyone goes on to the next hole.'],
       ['With a keyboard:', 'arrow keys aim, up and down set the strength, space putts.']],
+  },
+  box: {
+    name: 'Silent Fight', icon: '🥊', blurb: 'Christmas boxing with dirty tricks. Mind the penguin!',
+    Referee: Box, Play: Boxing, View: BoxView,
+    need: 'Need two boxers', boost: 'harder punches and a thicker skin',
+    help: ['Tell me what to do (for beginners)', 'Tell them what to do'],
+    options: () => [
+      ['bouts', 'More than two players', [['auto', 'Best fit'], ['cup', 'Knockout'], ['all', 'All against all']]],
+      ['final', 'The final', [[1, 'One bout'], [2, 'Best of 3'], [3, 'Best of 5']]],
+      ['dirt', 'Dirty tricks', [[true, 'Of course'], [false, 'Fair and square']]],
+      ['jeer', 'The crowd', [[true, 'May throw things'], [false, 'Behaves']]],
+    ],
+    tips: ['Knock the other one down. Three times down, or not up before ten, and it is over. Otherwise whoever did best when the bell rings wins.',
+      ['Jab', 'is quick, and stops a wallop.'],
+      ['Wallop', 'is slow but strong, and goes right through a guard.'],
+      ['Block', 'by holding the shield. Whoever jabs into a guard is wide open for a moment: hit back!'],
+      ['On the floor?', 'Tap as fast as you can to get up again.'],
+      ['Dirty tricks', 'work when the penguin is not looking. If he catches you, you get the herring. Three times and you are out.'],
+      ...Object.values(TRICKS).map((t) => [`${t.icon} ${t.name}`, t.does + '.']),
+      ['Waiting for your turn?', 'Throw snowballs, feed the penguin a fish so that he looks away, or tell on a cheater.'],
+      ['Two on one phone:', 'lay it flat between you. Everybody has their own side. Held sideways, each has their own half.'],
+      ['With a keyboard:', 'towards the other one is a jab, away is a block, up is a wallop, down is a dirty trick. Two players: W A S D against the arrow keys.']],
   },
 };

@@ -45,7 +45,7 @@ const duel = (T, a, b) => (T.list.some((f) => f.w !== null && winner(f) === a &&
 /** The final result: [[id, key, how they did], ...], best first; a higher key is better. */
 export function result(T) {
   const F = T.list[T.list.length - 1], third = T.list.find((f) => f.name === THIRD), rest = T.ids.filter((id) => id !== F.a && id !== F.b), hurt = (id) => ((T.hurt && T.hurt[id]) || 0) / 1e6;
-  const key = (id) => { if (third && (id === third.a || id === third.b)) return [winner(third) === id ? 80 : 70, winner(third) === id ? 'Third' : 'Fourth']; if (T.mode === 'all') { const w = wins(T, id); return [w + hurt(id), `${w} ${w === 1 ? 'fight' : 'fights'} won`]; } const at = T.list.findIndex((f) => f.w !== null && loser(f) === id), f = T.list[at]; return [(f && f.name === NAMES[4] ? 20 : 10) + hurt(id), f ? `Out in the ${f.name.toLowerCase()}` : '']; };
+  const key = (id) => { if (third && (id === third.a || id === third.b)) return [winner(third) === id ? 80 : 70, winner(third) === id ? 'Third' : 'Fourth']; if (T.mode === 'all') { const w = wins(T, id); return [w + hurt(id), `${w} ${w === 1 ? 'fight' : 'fights'} won`]; } const at = T.list.findIndex((f) => f.w !== null && loser(f) === id), f = T.list[at]; return [(f && f.name === NAMES[4] ? 20 : 10) + hurt(id), f ? f.name : '']; };
   const score = `${Math.max(...F.won)}–${Math.min(...F.won)}`;
   return [[winner(F), 100, F.need > 1 ? `Won ${score}` : 'Champion'], [loser(F), 90, F.need > 1 ? `Lost ${score}` : T.ids.length > 2 ? 'Lost the final' : 'Second'], ...rest.map((id) => [id, ...key(id)]).sort((a, b) => b[1] - a[1])];
 }

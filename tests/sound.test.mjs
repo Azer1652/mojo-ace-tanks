@@ -20,7 +20,7 @@ test('every name is in one file only, and sounds do not overlap', () => {
 });
 test('every sound the games ask for by name is there', () => {
   const have = names(), ask = (src, re) => [...src.matchAll(re)].map((m) => m[1]); let n = 0;
-  for (const f of ['js/audio.js', 'js/race/sounds.js', 'js/golf/sounds.js', 'js/game.js']) for (const name of ask(read(f), /\b(?:S|drone)\('(\w+)'/g)) { assert.ok(have[name] || name === 'boom', `${f} asks for ${name}`); n++; } assert.ok(n > 60);
+  for (const f of ['js/audio.js', 'js/race/sounds.js', 'js/golf/sounds.js', 'js/box/sounds.js', 'js/game.js']) for (const name of ask(read(f), /\b(?:S|drone)\('(\w+)'/g)) { assert.ok(have[name] || name === 'boom', `${f} asks for ${name}`); n++; } assert.ok(n > 60);
   const audio = read('js/audio.js'); for (const name of [...ask(audio, /^ {2}(\w+): '[a-z ]+'/gm), 'boom1', 'boom2', 'boom3', 'fire', 'firebig', 'gold', 'spark', 'slip', 'trample', 'bonk', 'hit', 'putt', 'chip', 'motor1', 'motor2', 'motor3']) assert.ok(have[name], name);
 });
 test('all bars of all carols add up, and so do the chords', () => {

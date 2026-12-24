@@ -8,7 +8,7 @@ const BASE = process.env.BASE || 'http://localhost:8123/', ROOM = BASE + '?peer=
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** What went wrong in the pages: whatever is in here at the end makes the test fail. */
 const errs = [], pages = [];
-const wrong = (m) => /resync/.test(m.text()) || (m.type() === 'error' && /Error|THREE/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()));
+const wrong = (m) => /resync|out of step/.test(m.text()) || (m.type() === 'error' && /Error|THREE/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()));
 
 /** Waits until fn, here in the test, gives something. */
 async function until(what, fn, ms = 45000) { const from = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - from > ms) throw new Error('timed out: ' + what); await sleep(120); } }

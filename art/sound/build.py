@@ -8,7 +8,8 @@
 Many sounds share one file. Players of MP3 disagree on how much silence comes first, so every
 file begins with a click at exactly 0.1 s; js/samples.js listens for it to know where it is.
 """
-import hashlib, json, pathlib, sys
+import hashlib, json, os, pathlib, sys
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1') # three makers at once is enough: more threads only get in each other's way
 from concurrent.futures import ProcessPoolExecutor
 from kit import *
 import effects, notes

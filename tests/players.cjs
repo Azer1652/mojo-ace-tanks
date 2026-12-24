@@ -33,6 +33,17 @@ const PLAYERS = {
     who: () => { const g = window.__game.game; return g.turn && g.who(g.turn) && g.who(g.turn).name; },
     hurry: () => { const h = window.__game.ses.host; if (h) h.M.holes.length = Math.min(h.M.holes.length, h.M.h + 1); },
   },
+  box: {
+    set: { 'More than two': 'Knockout', 'The final': 'One bout' },
+    /** Boxes like a clever elf, and taps on whatever asks for a tap. */
+    play: () => import(new URL('js/box/bot.js', location.href)).then((B) => { let bout = '', minds; window.__hand = setInterval(() => {
+      const g = window.__game.game, S = g.S; if (!S || g.demo) return; const b = [...document.querySelectorAll('.bx-pick > .big, .bx-card .big')].find((e) => e.offsetParent && !e.disabled); if (b) b.click(); if (!g.live()) return;
+      if (bout !== S.id + ':' + S.n) { bout = S.id + ':' + S.n; minds = [0, 1].map(() => B.newMind('hard')); } for (const w of g.hands) for (const a of B.think(g.R.F, w, minds[w])) g.press(w, a); }, 50); }),
+    going: () => { const { S, R } = window.__game.game; return S.n > 1 || S.phase === 'after' || S.phase === 'over' || (!!R && R.F.k > 90); },
+    who: () => { const g = window.__game.game; return g.live && g.live() && g.hands.length && g.S.two[g.hands[Math.floor(Math.random() * g.hands.length)]].name; }, // two of them may be at it together
+    /** The bell rings after a few seconds, in this bout and in all that follow. */
+    hurry: () => { const h = window.__game.ses.host; if (!h || h.short) return; h.short = setInterval(() => { const s = window.__game.ses; if (!s || s.host !== h) return clearInterval(h.short); const R = h.reel; if (h.phase !== 'fight' || !R || R.sure.over || R.F.over || R.sure.left < 480) return; R.sure.left = 300; R.rewind(); h.tell(); }, 400); },
+  },
 };
 PLAYERS.kart = PLAYERS.race;
 

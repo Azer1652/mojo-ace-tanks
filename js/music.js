@@ -33,6 +33,7 @@ export const SONGS = {
 export const SETS = {
   home: [['silent', 'calm'], ['tree', 'calm'], ['angels', 'calm']], tanks: [['deck', 'march'], ['king', 'march'], ['rest', 'march']], race: [['jingle', 'polka'], ['ding', 'polka'], ['wish', 'waltz']],
   kart: [['bells', 'chase'], ['jingle', 'polka'], ['deck', 'polka']], golf: [['wish', 'lounge'], ['tree', 'lounge'], ['ding', 'lounge'], ['king', 'lounge']],
+  box: [['bells', 'chase'], ['king', 'march'], ['jingle', 'polka'], ['rest', 'march']],
 };
 // Seconds per beat, how much later the second half of a beat comes, and how the tune is handed around: per pass, [instrument, keys higher, loudness].
 const STYLES = {

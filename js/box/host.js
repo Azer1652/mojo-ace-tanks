@@ -30,7 +30,7 @@ export class Box extends Room {
     const ids = players.map((p) => p.id).sort(() => Math.random() - 0.5);
     // Somebody who fought before is probably happy with who they were.
     for (const p of players) { const m = this.wear.get(p.id); if (m && men.includes(m)) { p.man = m; men.splice(men.indexOf(m), 1); } }
-    this.M = { id: Math.floor(Math.random() * 2 ** 31), players, T: null, ids, chosen: players.filter((p) => p.bot).map((p) => p.id), stats: Object.fromEntries(ids.map((id) => [id, { hurt: 0, landed: 0, blocked: 0, dirty: 0, best: 0, caught: 0, downs: 0, kos: 0, threw: 0 }])), told: [], n: 0 };
+    this.M = { id: Math.floor(Math.random() * 2 ** 31), players, T: null, ids, chosen: players.filter((p) => p.bot).map((p) => p.id), stats: Object.fromEntries(ids.map((id) => [id, { hurt: 0, landed: 0, blocked: 0, dirty: 0, best: 0, caught: 0, downs: 0, kos: 0, threw: 0 }])), told: [], n: 0, f: null, jeer: !!this.set.jeer };
     this.phase = 'pick'; this.until = this.net && !this.demo ? Date.now() + PICK : 0; this.lobby(); this.send({ ...this.word(), t: 'start' }); this.save(); if (this.demo) this.dress();
   }
   who(id) { return this.M.players.find((p) => p.id === id); }
@@ -59,10 +59,11 @@ export class Box extends Room {
       const seed = Math.floor(Math.random() * 2 ** 31), two = [f.a, f.b].map((id) => this.who(id)); M.n++;
       this.reel = new Reel(newFight(M.n, seed, two, this.set.dirt)); this.minds = two.map((p) => newMind(p.bot || 'normal'));
       if (this.demo || !M.players.some((p) => !p.bot) || two.some((p) => !p.bot)) break;
-      const F = this.reel.F; for (let k = 0; !F.over && k < 40000; k++) { for (let w = 0; w < 2; w++) for (const a of think(F, w, this.minds[w])) this.reel.add([F.k, w, a, ++this.serial]); this.reel.to(F.k + 1); }
+      const F = this.reel.F; for (let k = 0; !F.over && k < 40000; k++) { for (let w = 0; w < 2; w++) for (const a of think(F, w, this.minds[w])) this.reel.add([F.k, w, a, this.number()]); this.reel.to(F.k + 1); }
       M.told.push([f.a, f.b, F.over ? F.over.w : 0]); this.count(F.over ? F : { ...F, over: { w: 0, how: 'bell' } }); this.reel = null;
     }
-    const f = current(M.T), first = !f.won[0] && !f.won[1], now = Date.now();
+    const f = current(M.T); M.f = { a: f.a, b: f.b, name: f.name, need: f.need, won: f.won.slice() }; // the fight on the card: after a bout the list has already moved on
+    const first = !f.won[0] && !f.won[1], now = Date.now();
     this.phase = 'intro'; this.until = 0; this.goAt = now + (first ? INTRO : AGAIN); this.lined = now; this.heardOf = [now, now]; this.away = [false, false]; this.jeerAt = now + 9000;
     // Nobody starts before the boxers' phones show the ring. On a shared phone the boxers say themselves when they are ready.
     this.busy = new Set(this.demo ? [] : [f.a, f.b].filter((id) => this.human(id) && this.present(id))); this.held = !this.net && !this.solo && this.busy.size > 0;
@@ -73,7 +74,7 @@ export class Box extends Room {
   count(F) {
     const M = this.M, f = current(M.T), ids = [f.a, f.b];
     F.men.forEach((m, w) => { const s = M.stats[ids[w]], o = F.men[1 - w]; for (const k of ['hurt', 'landed', 'blocked', 'dirty']) s[k] += m.st[k]; s.best = Math.max(s.best, m.st.best); s.caught += m.cards; s.downs += m.downs; s.kos += o.downs; });
-    M.T.hurt = Object.fromEntries(Object.entries(M.stats).map(([id, s]) => [id, s.hurt])); won(M.T, F.over.w);
+    M.T.hurt = Object.fromEntries(Object.entries(M.stats).map(([id, s]) => [id, s.hurt])); won(M.T, F.over.w); if (M.f && M.f.a === f.a && M.f.b === f.b) M.f.won = f.won.slice();
   }
 
   // ---------- what the players say ----------
@@ -100,12 +101,16 @@ export class Box extends Room {
     if (this.busy.size) return this.tell(); // on a shared phone the others can see who is ready
     if (this.held) { this.held = false; this.goAt = Date.now() + HOLD; this.tell(); }
   }
-  button(e) { this.send({ t: 'b', n: this.M.n, e: this.reel.add(e) }); }
+  /** Elves and the crowd count down, players count up: no button ever gets the number of another. */
+  number() { return --this.serial; }
+  /** News of the fight means nothing to a phone that has not had the whole picture yet: only those who have said hello get it. */
+  report(m) { this.deliver(m); for (const link of this.links.keys()) link.send(m); }
+  button(e) { this.report({ t: 'b', n: this.M.n, e: this.reel.add(e) }); }
   /** Somebody in the crowd wants to help. Or not. */
   jeer(id, a) {
     const now = Date.now(), M = this.M, r = this.roster.find((q) => q.id === id), f = current(M.T); if (!this.set.jeer || !r || !/^(snow0|snow1|fish|tell)$/.test(a) || id === f.a || id === f.b) return;
     if (now < (this.cool.get(id) || 0) || now < (this.thrown || 0) + GAP) return; this.cool.set(id, now + COOL); this.thrown = now; if (M.stats[id]) M.stats[id].threw++;
-    this.button([this.reel.F.k + (a === 'tell' ? 6 : FLY), -1, a, ++this.serial, id]);
+    this.button([this.reel.F.k + (a === 'tell' ? 6 : FLY), -1, a, this.number(), id]);
   }
 
   // ---------- the clock ----------
@@ -127,7 +132,7 @@ export class Box extends Room {
     const elf = ids.map((id, w) => this.demo || !this.human(id) || !this.present(id) || (this.net && !this.isLocal(id) && now - this.heardOf[w] > SILENT));
     while (R.F.k < to && !R.F.over) {
       const k = R.F.k; R.to(k);
-      for (let w = 0; w < 2; w++) if (elf[w]) { if (!this.away[w]) { this.away[w] = true; if (this.human(ids[w])) this.serial = Math.max(this.serial, R.F.men[w].seq + 1000); } for (const a of think(R.F, w, this.minds[w])) this.button([k, w, a, ++this.serial]); }
+      for (let w = 0; w < 2; w++) if (elf[w]) { this.away[w] = true; for (const a of think(R.F, w, this.minds[w])) this.button([k, w, a, this.number()]); }
       if (!this.demo && this.set.jeer && now > this.jeerAt) this.elfJeers(now, f);
       R.to(k + 1);
     }
@@ -137,7 +142,7 @@ export class Box extends Room {
   }
   isLocal(id) { const r = this.roster.find((q) => q.id === id); return !!(r && r.local); }
   /** What time it is, and up to where the fight is certain. */
-  time() { this.told = Date.now(); const R = this.reel; this.send({ t: 'at', n: this.M.n, clock: this.clock(), s: this.goAt, k: R.sure.k, h: print(R.sure) }); }
+  time() { this.told = Date.now(); const R = this.reel; this.report({ t: 'at', n: this.M.n, clock: this.clock(), s: this.goAt, k: R.sure.k, h: print(R.sure) }); }
   /** Elves who are out watch, and throw something now and then. */
   elfJeers(now, f) { const l = this.M.players.filter((p) => p.bot && p.id !== f.a && p.id !== f.b); this.jeerAt = now + 9000 + Math.random() * 14000; if (l.length) this.jeer(l[Math.floor(Math.random() * l.length)].id, ['snow0', 'snow1', 'fish', 'fish'][Math.floor(Math.random() * 4)]); }
   done() {
@@ -156,7 +161,7 @@ export class Box extends Room {
   keeps() { return this.M && { snap: { M: this.M, phase: this.phase, left: this.until ? this.until - Date.now() : 0, F: this.reel && this.reel.sure, q: this.reel ? this.reel.q : [], serial: this.serial } }; }
   restore({ snap }) {
     const now = Date.now(), M = snap.M, f = M.T && current(M.T);
-    Object.assign(this, { M, phase: snap.phase, serial: snap.serial + 1000, until: snap.left ? now + Math.max(4000, snap.left) : 0, heardOf: [now + 6000, now + 6000], away: [false, false], jeerAt: now + 12000 });
+    Object.assign(this, { M, phase: snap.phase, serial: snap.serial - 1000, until: snap.left ? now + Math.max(4000, snap.left) : 0, heardOf: [now + 6000, now + 6000], away: [false, false], jeerAt: now + 12000 });
     if (snap.F) { this.reel = new Reel(snap.F, snap.q); this.minds = f && [f.a, f.b].map((id) => newMind(this.who(id).bot || 'normal')); }
     if (snap.phase === 'intro') { this.busy = new Set([f.a, f.b].filter((id) => this.human(id))); this.lined = now; this.held = !this.net && !this.solo && this.busy.size > 0; this.goAt = now + (this.held ? 1e7 : AGAIN); }
     // The fight goes on where it was, after a moment to get your hands back on the buttons.

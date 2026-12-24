@@ -5,6 +5,8 @@ import { MAPS, createMatch } from './sim.js';
 import { TRACKS, getTrack, spot } from './race/track.js';
 import { HOLES, hole } from './golf/courses.js';
 import { newBall, CUP } from './golf/sim.js';
+import { MEN } from './box/men.js';
+import { newFight } from './box/sim.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -15,6 +17,8 @@ function worlds() {
   for (const kind of ['race', 'kart']) { const v = view(kind); for (const track of Object.keys(TRACKS)) out.push([GAMES[kind].name, TRACKS[track].name, () => {
     v.built = null; v.build({ track, players: who }); const t = getTrack(track); who.forEach((_, i) => { const p = spot(t, 10 + i * 6, i % 2 ? 2 : -2); v.put(i, { x: p.x, y: p.y, z: p.z, h: p.h, s: 10 + i * 6, v: 12, steer: 0, up: 0, bits: 0 }, 0.02); }); v.update(0.02, 0, 'chase', 1); }]); }
   { const v = view('golf'); for (const { id } of HOLES) out.push([GAMES.golf.name, id, () => { const C = hole(id); v.setHole(C, who, false); v.frame(0.02, { balls: new Map(who.map((p) => [p.id, newBall(C)])), tick: 0, turn: who[0].id, watch: null, aim: null, trail: null, whole: false, tour: false, cup: CUP }); }]); }
+  { const v = view('box'), men = Object.keys(MEN); men.forEach((man, k) => out.push([GAMES.box.name, MEN[man].name, () => { // each of them, and how they go down
+    const F = newFight(1, 7, [{}, {}], true), see = () => v.frame(0.02, { F, tick: 0, enter: 1, throws: [] }); v.portrait(man, k); v.fight([{ man, color: k }, { man: men[(k + 1) % men.length], color: (k + 1) % 8 }], who); v.layout([{ x: 0, y: 0, w: innerWidth, h: innerHeight, side: 1 }]); see(); v.over({ w: 1, how: 'ko' }); see(); }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */
