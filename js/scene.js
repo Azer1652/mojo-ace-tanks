@@ -28,6 +28,7 @@ function mirror(t) {
     glow(a, 62, 34, 40, '#fff6e4', 1); glow(a + 230, 70, 60, 22, hex(t.sky, 0.9), 0.8); glow(a + 120, 40, 40, 14, '#ffffff', 0.35);
     for (let k = 0; k < 34; k++) glow((k * 512) / 34, 100 + Math.sin(k * 1.3) * 9, 3.4, 3.4, hex(t.glow[k % t.glow.length], 1), 0.95);
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.mapping = T.EquirectangularReflectionMapping;
+    const s = document.createElement('canvas'); s.width = 256; s.height = 128; s.getContext('2d').drawImage(c, 0, 0, 256, 128); tex.image = s; // small: it is blurred anyway, and a big one takes a slow phone a second
     const p = new T.PMREMGenerator(gfx.r); env = p.fromEquirectangular(tex).texture; p.dispose(); tex.dispose();
   } catch (e) { console.warn('no reflections', e.message); } // it all works without, only less shiny
   gfx.mirrors.set(key, env); return env;

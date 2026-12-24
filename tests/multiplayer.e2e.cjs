@@ -10,9 +10,11 @@ const part = process.argv[2] || 'drop';
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const errs = [];
+  // These machines have no graphics chip, and four phones share one. Draw one picture a second; everything else keeps its pace.
+  const light = `addEventListener('load', () => { const t = setInterval(() => { const g = window.__game, v = g && g.view; if (!v || !v.draw) return; clearInterval(t); const draw = v.draw.bind(v); let last = 0; v.draw = () => { if (performance.now() - last > 1000) { draw(); last = performance.now(); } }; }, 50); });`;
   const open = async (name, url = URL_) => {
     const c = await b.newContext({ viewport: { width: 220, height: 400 }, hasTouch: true, isMobile: true });
-    const p = await c.newPage(); p.nick = name;
+    await c.addInitScript(light); const p = await c.newPage(); p.nick = name;
     p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()))) errs.push(name + ': ' + m.text()); });
     await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
   };
@@ -140,7 +142,7 @@ const part = process.argv[2] || 'drop';
   } else if (part === 'crash') {
   // The host's browser dies without a word: the server still thinks the room is taken.
   await park(all, 1); await Promise.all(all.map((p) => aim(p, 1)));
-  const c = await b.newContext({ viewport: { width: 220, height: 400 }, storageState: await host.context().storageState() }), again = await c.newPage(); again.nick = 'Host again'; again.on('pageerror', (e) => errs.push(e.stack));
+  const c = await b.newContext({ viewport: { width: 220, height: 400 }, storageState: await host.context().storageState() }), again = await (await c.addInitScript(light), c.newPage()); again.nick = 'Host again'; again.on('pageerror', (e) => errs.push(e.stack));
   await again.goto(URL_); assert.match(await again.textContent('#b-resume'), new RegExp(code)); const t = Date.now(); await again.click('#b-resume');
   await until('the room is ours again', () => again.evaluate(() => window.__game.ses.net.peer.open), 9000); console.log('ok same room code after', Date.now() - t, 'ms'); await host.context().close();
   const now = [again, ann, bob]; await until('everyone found the way back', async () => ((await st(again)).roster || []).filter(([, on]) => on).length === 3, 40000);
