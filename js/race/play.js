@@ -24,14 +24,17 @@ export class Drive extends Play {
     const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) { sfx.pop(); this.view.say(i, EMOTES[m.k] || ''); } return; }
     if (m.n !== S.id) return;
     if (m.t === 'cars') { this.heard(m.at); for (const [i, ...p] of m.l) this.news(i, p); }
-    else if (m.t === 'go') { if (S.wait) this.t0 = this.best = performance.now() - m.clock; else this.heard(m.clock); S.wait = false; $('pass').hidden = true; }
+    else if (m.t === 'go') {
+      if (S.wait || m.s !== this.start) { this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.beeps = Math.max(this.beeps, Math.ceil(-m.clock / 1000)); } else this.heard(m.clock);
+      S.hold = m.w ? { at: m.clock, who: m.w } : null; S.wait = false; $('pass').hidden = true;
+    }
     else if (m.t === 'home') this.arrived(m); else if (m.t === 'last') S.close = performance.now() + m.left;
     else if (m.t === 'over') { S.over = m; S.close = 0; if (S.wait) $('pass').hidden = true; this.on.over(); }
   }
   begin(m) {
     const same = this.S && this.S.id === m.race.id && this.S.heat === m.heat && m.t === 'snap', old = this.S;
     const S = (this.S = { ...m.race, heat: m.heat, turn: m.turn, wait: m.wait, done: m.done.slice(), close: m.left === null ? 0 : performance.now() + m.left, over: null });
-    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock;
+    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock; this.start = m.s;
     S.me = S.players.findIndex((p) => (S.turn ? p.id === S.turn : true) && this.seats.has(p.id));
     this.cars = S.players.map((p, i) => { const c = newCar(t, i), l = m.cars[i]; if (l) unpack(c, l, t); return { c, on: !!l, news: l, off: { x: 0, z: 0, h: 0 }, steer: 0, bits: 0 }; });
     if (!same) this.view.build(S); else this.view.snap = true;
@@ -40,15 +43,18 @@ export class Drive extends Play {
     this.lap = same && old.me === S.me ? this.lap : { n: k ? Math.max(0, Math.floor(k.dist / t.len)) : 0, at: k && k.dist < t.len && now < 0 ? 0 : null, best: null };
     if (same && old.fin && !S.done[S.me]) { S.fin = old.fin; this.tell(); } else if (same) S.fin = old.fin;
     this.touches.clear(); this.hud(true); setHurry(this.lap.n === S.laps - 1 && S.laps > 1 && !S.fin && S.me >= 0 ? undefined : 1);
+    this.fresh = 4; if (document.visibilityState === 'hidden') this.ready();
     const p = S.players[S.me];
     if (S.wait && p && !this.demo) this.veil(p, p.name, () => { this.send(p.id, { t: 'ready', n: S.id }); }); else $('pass').hidden = true;
     if (now < -3600 && !S.wait && !this.demo) this.banner(t.name, [`${S.laps} laps`, this.note].filter(Boolean).join('. '));
   }
-  clock() { return this.S.wait ? -6000 : performance.now() - this.t0; }
+  clock() { const S = this.S; return S.wait ? -6000 : S.hold ? S.hold.at : performance.now() - this.t0; }
+  /** The host starts the countdown once everybody sees the road. A phone in a pocket is not worth waiting for. */
+  ready() { const p = this.S.players[this.S.me]; this.fresh = 0; if (p && !this.demo && !this.S.wait) this.send(p.id, { t: 'here', n: this.S.id }); }
   /** The host says what time it is in the race. Whatever arrives has been on its way for a while, so the quickest message ever is the best one. */
   heard(at) { if (!this.S.wait) this.best = Math.min(this.best, performance.now() - at); }
-  /** A clock that turns out to be slow is put right at once before the start, and too gently to notice after it. */
-  sync() { const p = performance.now(), gone = Math.min(1000, p - (this.synced || p)); this.synced = p; if (this.best < this.t0) this.t0 = this.clock() < 0 ? this.best : Math.max(this.best, this.t0 - gone * 0.06); }
+  /** A clock that turns out to be slow is put right at once before the start, and after it too gently to notice, unless it is hopeless. */
+  sync() { const p = performance.now(), gone = Math.min(1000, p - (this.synced || p)); this.synced = p; if (this.best < this.t0) this.t0 = this.clock() < 0 || this.t0 - this.best > 1500 ? this.best : Math.max(this.best, this.t0 - gone * 0.06); }
   /** Word from another phone about its car. Rather than jump there, ours slides over. */
   news(i, p) {
     const k = this.cars[i]; if (!k || i === this.S.me) return; k.on = true;
@@ -82,7 +88,7 @@ export class Drive extends Play {
 
   // ---------- every frame ----------
   frame(dt) {
-    const S = this.S; if (!S) return; this.sync(); const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
+    const S = this.S; if (!S) return; if (this.fresh && !--this.fresh) this.ready(); this.sync(); const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
     if (this.beeps && now < 0 && Math.ceil(-now / 1000) < this.beeps) { this.beeps = Math.ceil(-now / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); sfx.count(); } }
     if (this.beeps && now >= 0) { this.beeps = 0; if (now < 1500) { this.banner('Go!', ''); sfx.go(); } }
     const inp = own ? this.hands() : null;
@@ -143,7 +149,7 @@ export class Drive extends Play {
     const key = l.join() + S.done.map((d) => (d ? 1 : 0)).join(''); if (fresh || key !== this.listed) { this.listed = key; $('chips').replaceChildren(...l.map((i, k) => { const p = S.players[i], d = el('div', 'chip' + (i === S.me ? ' me' : '') + (!S.heats && S.done[i] ? ' locked' : '')); d.style.setProperty('--c', css(COLORS[p.color % 8].hex)); d.style.setProperty('--hp', '100%'); d.append(el('span', '', k + 1), el('b', '', p.name)); return d; })); }
     const own = l.indexOf(S.me); $('r-pos').hidden = own < 0 || now < 0 || l.length < 2; if (own >= 0) { $('r-pos').children[0].textContent = own + 1; $('r-pos').children[1].textContent = NTH[own + 1].slice(1); }
     $('r-left').hidden = $('r-right').hidden = S.me < 0 || !!S.fin || !!S.over;
-    const left = S.close ? Math.ceil((S.close - t) / 1000) : 0, tip = S.over ? '' : left > 0 && S.me >= 0 && !S.fin ? `${left} seconds left` : S.me >= 0 && !S.fin && !this.touched && now > -3400 && !S.wait ? 'Hold left or right to steer' : S.fin && !S.heats && S.players.some((p, i) => !p.bot && i !== S.me && !S.done[i]) ? `Waiting for the others${left > 0 ? `, ${left} s` : ''}` : S.me < 0 && !S.players.some((p) => this.seats.has(p.id)) && this.seats.size ? 'You are in the next race' : '';
+    const left = S.close ? Math.ceil((S.close - t) / 1000) : 0, tip = S.over ? '' : S.hold ? `Waiting for ${S.hold.who.map((i) => S.players[i].name).join(' and ')}` : left > 0 && S.me >= 0 && !S.fin ? `${left} seconds left` : S.me >= 0 && !S.fin && !this.touched && now > -3400 && !S.wait ? 'Hold left or right to steer' : S.fin && !S.heats && S.players.some((p, i) => !p.bot && i !== S.me && !S.done[i]) ? `Waiting for the others${left > 0 ? `, ${left} s` : ''}` : S.me < 0 && !S.players.some((p) => this.seats.has(p.id)) && this.seats.size ? 'You are in the next race' : '';
     $('status').hidden = !tip; $('status').textContent = tip; this.map();
   }
   /** The track from above, with everyone on it. */

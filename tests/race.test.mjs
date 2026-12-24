@@ -44,7 +44,7 @@ let now = 1.7e12; const timers = new Set(), real = { now: Date.now, set: globalT
 function fake(fn) { Date.now = () => now; globalThis.setInterval = (f, ms) => { const h = { f, ms, at: now + ms }; timers.add(h); return h; }; globalThis.clearInterval = (h) => timers.delete(h); try { fn(); } finally { Date.now = real.now; globalThis.setInterval = real.set; globalThis.clearInterval = real.clear; timers.clear(); } }
 const run = (ms, each) => { const end = now + ms; while (now < end) { now += 10; for (const h of [...timers]) if (now >= h.at) { h.at += h.ms; h.f(); } if (each) each(); } };
 const net = { send() {}, broadcast() {}, close() {} };
-const make = (o = {}) => { const out = [], h = new Race({ net, room: 'TEST', token: 't', deliver: (m) => out.push(m), settings: { track: 'ring', laps: 2 }, ...o }); h.out = out; h.of = (t) => out.filter((m) => m.t === t); return h; };
+const make = (o = {}) => { const out = [], h = new Race({ net, room: 'TEST', token: 't', deliver: (m) => { out.push(m); if (m.t === 'go') for (const p of h.S.players) if (!p.bot && !(h.slow || []).includes(p.id)) h.fromPlayer(p.id, { t: 'here', n: m.n }); }, settings: { track: 'ring', laps: 2 }, ...o }); h.out = out; h.of = (t) => out.filter((m) => m.t === t); return h; };
 /** Somebody with a phone, as the referee knows them. */
 const person = (h, id, o = {}) => ({ id, go(at = h.clock()) { const S = h.S, i = S.players.findIndex((p) => p.id === id), t = getTrack(S.track); if (this.S !== S.id) { this.S = S.id; this.c = C.newCar(t, i); this.ran = 0; this.fin = false; } while (this.ran < Math.floor(at * 0.06)) { this.ran++; C.stepCar(this.c, C.autopilot(this.c, t), t, o); } if (at > 0) h.fromPlayer(id, { t: 'pos', n: S.id, c: C.pack(this.c, at) }); if (!this.fin && this.c.dist > S.laps * t.len) { this.fin = true; h.fromPlayer(id, { t: 'fin', n: S.id, time: at, best: 20000 }); } } });
 
@@ -73,6 +73,14 @@ test('the host reloads in the middle of a race', () => fake(() => {
   const store = {}; globalThis.localStorage = { setItem: (k, v) => { store[k] = v; }, getItem: (k) => store[k] ?? null, removeItem: (k) => { delete store[k]; } };
   const h = make(), a = person(h, 'a'), b = person(h, 'b'); h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.add({ id: 'b', name: 'Bob', color: 1, hat: 1 }); h.addBot('normal'); h.start(); let k = 0; run(22000, () => { if (h.phase === 'race' && k++ % 5 === 0) { a.go(); b.go(); } }); h.save(); h.close(); const id = h.S.id, d = h.cars.map((q) => q.c.dist);
   now += 5000; const g = make({ saved: JSON.parse(store['mat-host']) }); assert.equal(g.S.id, id); assert.equal(g.phase, 'race'); const bob = Object.assign(person(g, 'b'), { S: id, c: b.c, ran: b.ran, fin: false }); run(1500, () => { if (k++ % 5 === 0) bob.go(); }); assert.ok(g.cars.every((q, i) => q.c.dist > d[i] + 60), 'everyone has driven on'); run(60000, () => { if (g.phase === 'race' && k++ % 5 === 0) bob.go(); }); assert.equal(g.phase, 'over'); assert.ok(g.verdict().rows.every((r) => r.time)); delete globalThis.localStorage;
+}));
+test('nobody is left behind at the start because their phone needs longer', () => fake(() => {
+  const two = (slow) => { const h = make(); h.slow = slow; h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.add({ id: 'b', name: 'Bob', color: 1, hat: 1 }); h.start(); return h; };
+  let h = two([]); run(5900); assert.equal(h.phase, 'grid'); run(200); assert.equal(h.phase, 'race', 'six seconds when everyone is quick'); h.close();
+  h = two(['b']); run(9000); assert.equal(h.phase, 'grid'); assert.ok(h.clock() <= -3900); const i = h.S.players.findIndex((p) => p.id === 'b'); assert.deepEqual(h.of('go').at(-1).w, [i], 'everyone can see whom we wait for');
+  h.fromPlayer('b', { t: 'here', n: h.S.id }); run(300); const s = h.of('go').at(-1); assert.equal(s.w, null); assert.equal(s.s, h.goAt); run(3400); assert.equal(h.phase, 'grid'); run(400); assert.equal(h.phase, 'race'); h.close();
+  h = two(['b']); run(17000); assert.equal(h.phase, 'race', 'but not for ever'); h.close();
+  h = two(['b']); run(5000); h.roster.find((r) => r.id === 'b').on = false; run(4300); assert.equal(h.phase, 'race', 'nor for somebody who is gone'); h.close();
 }));
 test('elves alone on the television race to the end', () => fake(() => { const h = make(); h.addBot('easy'); h.addBot('hard'); h.start(); run(30000); assert.equal(h.phase, 'race'); run(40000); assert.equal(h.phase, 'over'); assert.ok(h.verdict().rows.every((r) => r.time)); assert.ok(h.of('go').length > 5 && h.of('go').every((m, i, l) => m.clock < 0 && (!i || m.clock > l[i - 1].clock)), 'the clock is told before the start'); }));
 test('a full room: whoever lost their seat to an elf gets it back after the match, not during it', () => fake(() => {

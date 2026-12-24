@@ -7,6 +7,7 @@ import { TRACKS, getTrack } from './track.js';
 import { DT, newCar, stepCar, slipstream, autopilot, skill, faster, mercy, pack, unpack, sane, bitsOf } from './car.js';
 
 const COUNT = 6000; // from the start message to GO, in ms
+const HOLD = 4000, PATIENCE = 12000; // a phone that is still building the landscape holds the countdown here, but not for ever
 const SILENT = 3000; // after this long without news, the computer takes the wheel
 const LAST = 40000; // how long the others may still drive once the first person is home
 const TICK = DT * 1000;
@@ -40,18 +41,21 @@ export class Race extends Room {
     this.cars = S.players.map((p, i) => ({ c: newCar(t, i), own: (p.id.length * 0.37 + i * 1.71) % 7, heard: Date.now(), done: this.cars[i] && S.heats ? this.cars[i].done : null, lap: 0, best: null, here: !!p.bot, tape: this.tapes[p.id] || null, out: !!turn && !p.bot && p.id !== turn && !this.tapes[p.id], put: 0 }));
     if (turn) this.cars.forEach((k, i) => { if (S.players[i].id === turn) k.done = null; });
     this.rec = {}; this.ran = 0; this.closeAt = this.endAt = 0; this.phase = turn ? 'pass' : 'grid'; this.goAt = Date.now() + COUNT;
+    this.busy = new Set(turn || this.demo ? [] : S.players.filter((p) => !p.bot && this.present(p.id)).map((p) => p.id)); this.lined = Date.now(); this.held = false; // whoever does not see the road yet
   }
+  present(id) { return this.roster.some((r) => r.id === id && r.on); }
   clock() { return this.phase === 'pass' ? -COUNT : Date.now() - this.goAt; }
   /** The race as it stands, for a phone that knows nothing yet. */
   word() {
     const S = this.S, at = this.clock();
-    return { t: 'snap', game: this.constructor.kind, race: S, heat: this.heat, turn: S.heats ? S.heats[this.heat] : null, wait: this.phase === 'pass', clock: at, cars: this.cars.map((k) => (k.out ? null : pack(k.c, at))), done: this.cars.map((k) => k.done), left: this.closeAt ? Math.max(0, this.closeAt - Date.now()) : null };
+    return { t: 'snap', game: this.constructor.kind, race: S, heat: this.heat, turn: S.heats ? S.heats[this.heat] : null, wait: this.phase === 'pass', clock: at, s: this.goAt, cars: this.cars.map((k) => (k.out ? null : pack(k.c, at))), done: this.cars.map((k) => k.done), left: this.closeAt ? Math.max(0, this.closeAt - Date.now()) : null };
   }
   catchUp(link) { link.send(this.word()); if (this.phase === 'over') link.send(this.verdict()); }
 
   hear(id, m, link) {
     const S = this.S; if (!S || this.phase === 'over' || m.n !== S.id) return;
-    if (m.t === 'ready' && this.phase === 'pass') { this.phase = 'grid'; this.goAt = Date.now() + 3600; this.send({ t: 'go', n: S.id, clock: -3600 }); return; }
+    if (m.t === 'ready' && this.phase === 'pass') { this.phase = 'grid'; this.goAt = Date.now() + 3600; this.tellTime(); return; }
+    if (m.t === 'here') { this.busy.delete(id); return; }
     const i = S.players.findIndex((p) => p.id === id), k = this.cars[i]; if (!k || k.tape || k.out) return;
     if (m.t === 'pos' && sane(m.c)) {
       // The computer may have driven on for them. Then the phone has to come to us, not the other way round.
@@ -74,8 +78,13 @@ export class Race extends Room {
   racing() { const all = this.S.players.every((p) => p.bot); return this.cars.map((_, i) => i).filter((i) => (all || !this.S.players[i].bot) && !this.cars[i].done && !this.cars[i].out); }
 
   tick() {
-    // Until the start, keep telling everyone how long it is. A phone that was slow to get ready can then set its clock right.
-    if (this.phase === 'grid' && this.clock() < -300 && Date.now() - (this.told || 0) > 450) { this.told = Date.now(); this.send({ t: 'go', n: this.S.id, clock: this.clock() }); }
+    if (this.phase === 'grid') {
+      // Nobody is left behind at the start because their phone needs longer.
+      const now = Date.now(), was = this.held; for (const id of this.busy) if (now - this.lined > PATIENCE || !this.present(id)) this.busy.delete(id);
+      this.held = this.busy.size > 0 && (was || this.clock() > -HOLD); if (this.held) this.goAt = now + HOLD;
+      // Until the start, keep telling everyone how long it is. A phone that was slow to get ready can then set its clock right.
+      if (this.held !== was || (this.clock() < -300 && now - (this.told || 0) > 450)) this.tellTime();
+    }
     if (this.phase === 'grid' && this.clock() >= 0) { this.phase = 'race'; for (const k of this.cars) k.heard = Math.max(k.heard, Date.now()); }
     if (this.phase !== 'race') return;
     const now = Date.now(), at = this.clock(), target = Math.floor(at / TICK), S = this.S;
@@ -90,6 +99,7 @@ export class Race extends Room {
     if (!this.endAt) { if (!this.racing().length) this.endAt = now + 3000; else if (this.closeAt && now > this.closeAt + 700) this.endAt = now; }
     if (this.endAt && now >= this.endAt) this.finish();
   }
+  tellTime() { this.told = Date.now(); this.send({ t: 'go', n: this.S.id, clock: this.clock(), s: this.goAt, w: this.held ? this.S.players.map((p, i) => (this.busy.has(p.id) ? i : -1)).filter((i) => i >= 0) : null }); }
   film(i, p) { const id = this.S.players[i].id; (this.rec[id] = this.rec[id] || []).push(p); }
   /** One tick for every car that is driven here. */
   step(at) {
@@ -135,7 +145,7 @@ export class Race extends Room {
   // ---------- surviving a reload ----------
   keeps() { return this.S && { snap: { S: this.S, phase: this.phase, heat: this.heat, tapes: this.S.heats ? thin(this.tapes) : {}, goAt: this.goAt, ran: this.ran, closeAt: this.closeAt, cars: this.cars.map(({ c, own, done, lap, lapAt, best, here, out }) => ({ c, own, done, lap, lapAt, best, here, out })) } }; }
   restore({ snap }) {
-    Object.assign(this, { S: snap.S, phase: snap.phase, heat: snap.heat, tapes: snap.tapes, goAt: snap.goAt, ran: snap.ran, closeAt: snap.closeAt, rec: {} });
+    Object.assign(this, { S: snap.S, phase: snap.phase, heat: snap.heat, tapes: snap.tapes, goAt: snap.goAt, ran: snap.ran, closeAt: snap.closeAt, rec: {}, busy: new Set(), held: false });
     // The driver on this device has been away. The others have driven on, and will tell us where they are.
     this.cars = snap.cars.map((k, i) => ({ ...k, heard: this.roster.some((r) => r.id === this.S.players[i].id && r.local) ? 0 : Date.now() + 6000, put: 0, tape: this.tapes[this.S.players[i].id] || null }));
     if (this.S.heats && this.phase !== 'over') this.grid(); // on a shared phone, whoever was driving starts again
