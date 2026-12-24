@@ -157,11 +157,13 @@ function onMsg(m) {
   try { game.handle(m); } catch (e) { stumble(e); }
 }
 /** Something broke on this screen. Fetch the match afresh from the host and carry on. */
-let falls = [];
+let falls = []; const freshened = () => { try { return +sessionStorage.getItem('mat-fresh') || 0; } catch { return Date.now(); } };
 function stumble(e) {
   console.error(e); const now = Date.now(); falls = falls.filter((t) => now - t < 60000);
   if (falls.length && now - falls.at(-1) < 3000) return; // give the last attempt a moment
   falls.push(now);
+  // It fails again and again, so what this page has in memory is spoilt. A fresh page is the cure, and a guest is back in the match by itself.
+  if (falls.length > 2 && ses && ses.net && !ses.host && !game.demo && now - freshened() > 120000) { try { sessionStorage.setItem('mat-fresh', String(now)); location.reload(); return; } catch { /* then by hand */ } }
   if (falls.length > 4) { falls = []; notice('This screen keeps getting stuck. Reload the page and you will be back in the game.'); return; }
   try {
     if (game.demo) { if (demo) startDemo(); return; }

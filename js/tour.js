@@ -1,0 +1,30 @@
+// Builds everything every game has to show, one after another. For the check page, which runs this inside the game's own page:
+// if a phone cannot manage it, better to find out before the evening starts.
+import { GAMES } from './games.js';
+import { MAPS, createMatch } from './sim.js';
+import { TRACKS, getTrack, spot } from './race/track.js';
+import { HOLES, hole } from './golf/courses.js';
+import { newBall, CUP } from './golf/sim.js';
+
+const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
+const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
+/** Every world of every game: [game, name, build and draw it]. */
+function worlds() {
+  const view = (kind) => new GAMES[kind].View($('view'), $('tags')), out = [];
+  { const v = view('tanks'); for (const map of Object.keys(MAPS)) out.push(['Tanks', MAPS[map], () => { v.load(createMatch({ mode: 'party', map, seed: 7, rounds: 8, roster: who })); v.update(0.02); }]); }
+  for (const kind of ['race', 'kart']) { const v = view(kind); for (const track of Object.keys(TRACKS)) out.push([GAMES[kind].name, TRACKS[track].name, () => {
+    v.built = null; v.build({ track, players: who }); const t = getTrack(track); who.forEach((_, i) => { const p = spot(t, 10 + i * 6, i % 2 ? 2 : -2); v.put(i, { x: p.x, y: p.y, z: p.z, h: p.h, s: 10 + i * 6, v: 12, steer: 0, up: 0, bits: 0 }, 0.02); }); v.update(0.02, 0, 'chase', 1); }]); }
+  { const v = view('golf'); for (const { id } of HOLES) out.push([GAMES.golf.name, id, () => { const C = hole(id); v.setHole(C, who, false); v.frame(0.02, { balls: new Map(who.map((p) => [p.id, newBall(C)])), tick: 0, turn: who[0].id, watch: null, aim: null, trail: null, whole: false, tour: false, cup: CUP }); }]); }
+  return out;
+}
+/** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */
+export async function tour(tell = () => {}) {
+  const g = window.__game.game; g.frame = () => {}; for (const e of document.querySelectorAll('.screen, #tags')) e.style.display = 'none'; // the elves behind the menu take a break
+  const all = worlds(); let k = 0;
+  for (const [game, name, make] of all) {
+    try { make(); } catch (e) { console.error(e); throw Object.assign(new Error(`${game} (${name}) does not work in this browser: ${e.message}`), { cause: e }); }
+    tell(++k, all.length); await breathe();
+  }
+  return all.length;
+}
+window.__tour = tour;

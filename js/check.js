@@ -21,9 +21,18 @@ const CHECKS = [
     const w = await within((async () => { for (;;) { const g = f.contentWindow && f.contentWindow.__game; if (g && g.view && g.game.S) return f.contentWindow; await sleep(100); } })(), 20000, 'The game does not start in this browser. Update it, or use Chrome or Safari.');
     await sleep(1500);
     const n = await new Promise((done) => { let k = 0; const t = performance.now(), go = () => { k++; if (performance.now() - t > 4000) done((k * 1000) / (performance.now() - t)); else w.requestAnimationFrame(go); }; w.requestAnimationFrame(go); setTimeout(() => done((k * 1000) / 6000), 6000); });
-    f.hidden = true; f.src = 'about:blank'; out.fps = n;
+    out.fps = n;
     if (n < 12) return { meh: `Only ${n.toFixed(0)} pictures a second. It works, but it will not be smooth. Do not let this phone host.` };
     return `${n.toFixed(0)} pictures a second.`;
+  } },
+  { id: 'games', name: 'Every game, every track', run: async (say) => {
+    const f = $('stage3d'), w = f.contentWindow; if (!w || !w.__game) throw new Error('The game does not start in this browser.');
+    try {
+      const s = w.document.createElement('script'); s.type = 'module'; s.src = 'js/tour.js'; w.document.head.append(s); const t = performance.now();
+      await within((async () => { while (!w.__tour) await sleep(50); })(), 20000, 'Part of the game did not arrive. Check the internet connection and try again.');
+      const n = await within(w.__tour((k, of) => say(`Building ${k} of ${of}`)), 180000, 'Building the games takes this phone too long.');
+      return `Built all ${n} in ${((performance.now() - t) / 1000).toFixed(0)} s.`;
+    } finally { f.hidden = true; f.src = 'about:blank'; }
   } },
   { id: 'store', name: 'Remembers your place', run: async () => {
     try { localStorage.setItem('mat-check', 'x'.repeat(200000)); localStorage.removeItem('mat-check'); } catch { return { meh: 'This looks like a private window. You can play, but after a reload the game will not know you. Use a normal window, above all to host.' }; }
@@ -72,7 +81,7 @@ async function check() {
   const res = (window.__check = { done: false, results: {}, out });
   for (const [k, c] of CHECKS.entries()) {
     let state = 'ok', text;
-    try { text = await c.run(); if (text.meh) { state = 'meh'; text = text.meh; } } catch (e) { state = 'bad'; text = e.message || String(e); }
+    try { text = await c.run((t) => { rows[k].querySelector('span').textContent = t; }); if (text.meh) { state = 'meh'; text = text.meh; } } catch (e) { state = 'bad'; text = e.message || String(e); }
     rows[k].className = state; rows[k].querySelector('i').textContent = { ok: '✅', meh: '⚠️', bad: '❌' }[state]; rows[k].querySelector('span').textContent = text; res.results[c.id] = { state, text };
   }
   for (const p of peers.splice(0)) p.destroy();

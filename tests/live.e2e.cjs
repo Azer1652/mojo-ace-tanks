@@ -31,7 +31,7 @@ const DIARY = () => {
   }).catch((e) => String(e))]))); };
   // First every browser checks itself, as a phone would.
   if (!process.env.RELAY) for (const { p, kind } of seats.filter((s, i) => seats.findIndex((q) => q.kind === s.kind) === i)) {
-    await p.goto(base + 'check.html' + QUERY); await p.waitForFunction('window.__check && window.__check.done', null, { timeout: 120000 }); const { results: r, out } = await p.evaluate(() => ({ results: window.__check.results, out: { fps: window.__check.out.fps, relay: window.__check.out.relay, hard: window.__check.out.hard, kinds: window.__check.out.kinds } }));
+    await p.goto(base + 'check.html' + QUERY); await p.waitForFunction('window.__check && window.__check.done', null, { timeout: 400000 }); const { results: r, out } = await p.evaluate(() => ({ results: window.__check.results, out: { fps: window.__check.out.fps, relay: window.__check.out.relay, hard: window.__check.out.hard, kinds: window.__check.out.kinds } }));
     console.log('---', kind, JSON.stringify(out)); for (const id in r) console.log({ ok: '✅', meh: '⚠️ ', bad: '❌' }[r[id].state], id + ':', r[id].text);
     for (const id of ['rules', 'draw', 'server', 'link']) if (r[id].state === 'bad') soft.push(`${kind} ${id}: ${r[id].text}`);
   }
@@ -70,7 +70,7 @@ const DIARY = () => {
         g.aim = { yaw: Math.atan2(hit.vx, hit.vz), pull: lo }; g.shoot(); window.__putts++; }, 900); }); });
     } else {
       for (const p of all) await p.evaluate(() => { import(new URL('js/race/car.js', location.href)).then((C) => { const g = window.__game.game; g.hands = () => { if (!g.S || !g.cars[g.S.me]) return { steer: 0, brake: false }; const a = C.autopilot(g.cars[g.S.me].c, g.t); return { steer: Math.abs(a.steer) > 0.35 ? Math.sign(a.steer) : 0, brake: !!a.brake }; }; }); });
-      await Promise.all(all.map((p) => until(`${p.nick} sees everyone race`, () => p.evaluate((n) => { const g = window.__game.game; return g.S && g.cars.length >= n && g.cars.every((k) => k.c.dist > 60 || k.done); }, all.length), 150000)));
+      await Promise.all(all.map((p) => until(`${p.nick} sees everyone race`, () => p.evaluate((n) => { const g = window.__game.game; return g.S && g.cars.length >= n && g.view.cars.length === g.cars.length && g.cars.every((k) => k.c.dist > 60 || k.done); }, all.length), 150000)));
       // The rest of the laps would only take time: put each car just before the finish, on its own device.
       for (const p of all) await p.evaluate(() => { const g = window.__game.game, S = g.S, c = g.cars[S.me].c; c.dist += (S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; });
     }
@@ -80,4 +80,4 @@ const DIARY = () => {
   }
   for (const { p } of seats) if (p.errors) errs.push(...await p.errors());
   assert.deepEqual(errs, []); for (const { b } of seats) await b.close(); console.log('ALL OK live', kinds.join(' '));
-})().catch(async (e) => { console.error('FAIL', String(e.stack || e).slice(0, 1500)); await report().catch(() => {}); process.exit(1); });
+})().catch(async (e) => { console.error('FAIL', String(e.stack || e).slice(0, 1500)); await report().catch(() => {}); for (const { b } of seats) await Promise.race([sleep(8000), b.close()]).catch(() => {}); process.exit(1); });

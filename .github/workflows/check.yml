@@ -93,12 +93,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browsers: [chromium chromium firefox, chromium safari, safari chromium, chromium iphone]
+        browsers: [chromium chromium firefox, chromium safari, chromium iphone] # a Mac also swaps the seats: safari chromium
         # GitHub is often short of Macs. That must not look like a broken game in the morning.
         event: ["${{ github.event_name }}"]
         exclude:
           - { event: schedule, browsers: chromium safari }
-          - { event: schedule, browsers: safari chromium }
           - { event: schedule, browsers: chromium iphone }
     steps:
       - uses: actions/checkout@v5
@@ -121,3 +120,11 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then SCREEN='xvfb-run -a'; fi
           export NODE_PATH="$RUNNER_TEMP/pw/node_modules"; play() { $SCREEN node tests/live.e2e.cjs $BASE ${{ matrix.browsers }}; }
           play || { [ "$GITHUB_EVENT_NAME" = schedule ] && sleep 120 && play; } # one hiccup is no alarm
+      - name: Swap the seats
+        if: matrix.browsers == 'chromium safari' && !cancelled()
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/live.e2e.cjs http://localhost:8123/ safari chromium
+      - name: Build everything over and over
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          KIND=$(echo ${{ matrix.browsers }} | cut -d' ' -f2); node tests/engine.e2e.cjs $KIND 240 old || true # for comparison: does this engine have the fault?
+          node tests/engine.e2e.cjs $KIND 240

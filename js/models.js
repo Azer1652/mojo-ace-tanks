@@ -13,13 +13,15 @@ export const COLORS = [
 export const HATS = ['Santa', 'Reindeer', 'Star', 'Snowman', 'Crown', 'Pudding', 'Elf', 'Bobble'];
 export const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
 
-const V = (x, y, z) => new T.Vector3(x, y, z);
+const V = (x, y, z) => new T.Vector3(x, y, z), O = [0, 0, 0];
 /** part: [geometry or toy, colour, position, rotation?, scale?]. A toy from art/ has colours of its own; `colour` is then its paint. */
 export function bake(parts) {
   const pos = [], nor = [], col = [], surf = [], idx = [], plain = [], c = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), nm = new T.Matrix3(), v = V();
-  for (const [what, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]] of parts) {
-    const g = typeof what === 'string' ? toy(what, color === null ? undefined : color) : what, at = pos.length / 3;
-    m.compose(V(...p), q.setFromEuler(e.set(...r)), V(...(Array.isArray(s) ? s : [s, s, s])));
+  // Step by step on purpose. The iPhone's browser (26.5) was seen to trip over `for (const [what, color, p = …] of parts)`:
+  // once it had compiled this for speed, nothing could be built on that page any more.
+  for (let j = 0; j < parts.length; j++) {
+    const o = parts[j], what = o[0], color = o[1], p = o[2] || O, r = o[3] || O, s = o[4] === undefined ? 1 : o[4], each = typeof s === 'number', g = typeof what === 'string' ? toy(what, color === null ? undefined : color) : what, at = pos.length / 3;
+    m.compose(V(p[0], p[1], p[2]), q.setFromEuler(e.set(r[0], r[1], r[2])), each ? V(s, s, s) : V(s[0], s[1], s[2]));
     nm.getNormalMatrix(m); c.set(color === null ? 0xffffff : color);
     const P = g.attributes.position, Nn = g.attributes.normal, K = g.attributes.color, S = g.attributes.surf;
     for (let i = 0; i < P.count; i++) {
