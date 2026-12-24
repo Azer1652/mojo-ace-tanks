@@ -84,6 +84,20 @@ Pick **Mini golf** at the top of the lobby and choose 3, 6 or 9 holes. Every mat
 
 To add a hole, describe it in `js/golf/courses.js` and run `npm test`, which checks that it can be finished, that par is fair and that no ball escapes. The top of that file says what a hole can have: hills, slopes, steps, ramps, pits, loops, wind and all kinds of moving things.
 
+### Silent Fight
+
+Christmas boxing with dirty tricks. Santa, Mrs. Claus, a snowman, a nutcracker, a gingerbread man, a turkey, a reindeer and a yeti, all made of clay, and nobody gets really hurt: a snowman who loses his head puts it back on, and now and then the right way round.
+
+- **Jab** is quick and stops a wallop. **Wallop** is slow and strong, and goes right through a guard. **Block** stops jabs, and leaves whoever threw one wide open for a moment. You can always see a punch coming.
+- **On the floor?** Tap as fast as you can. Three times down, or not up before ten, is a knockout. When the bell rings first, whoever did best wins.
+- **Dirty tricks:** everybody has one in their pocket, such as a candy cane, pepper or a snowball with a rock in it. The referee is a penguin. Use it while he looks the other way: if he catches you, you get his herring in the face, and the third time you are out.
+- **More than two players** box a tournament, with a final. Whoever is waiting is the crowd: throw snowballs, throw the penguin a fish so that he looks away, or tell him that somebody is cheating.
+- **One phone:** lay it flat on the table between the two boxers. Everybody has their own end, the right way up. Held sideways, each has a side. On one keyboard it is W A S D against the arrow keys.
+- **For beginners:** *Tell me what to do* says which button to press, and 💪 gives someone harder punches and a thicker skin. In the lobby you can switch off the dirty tricks and the snowballs.
+- In the Family Cup, whoever got away with the most dirty tricks earns the 2 extra points.
+
+To add a boxer, model the parts in `art/box.py` and describe them in `js/box/men.js`. A dirty trick is one line in `js/box/tricks.js`, and a picture of it in `js/box/view.js`.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -165,6 +179,18 @@ Mini golf:
 | `js/golf/view.js`, `js/golf/models.js` | The camera, and everything there is to see. |
 | `js/golf/sounds.js` | Taps, bounces and splashes. |
 
+Silent Fight:
+
+| File | Job |
+| --- | --- |
+| `js/box/sim.js`, `js/box/tricks.js` | The rules, sixty times a second, and the dirty tricks. Identical on every device, so only the buttons are sent. |
+| `js/box/reel.js` | One film of the fight for everybody: a button that comes in late is put where it belongs, and the last moments are played again. |
+| `js/box/bouts.js` | The draw: who fights whom, and the final. |
+| `js/box/host.js`, `js/box/bot.js` | The referee: when a button counts, late arrivals, the crowd. And the elves. |
+| `js/box/play.js`, `js/box/corner.js`, `css/box.css` | The buttons, the bars and the cards, once or twice on one screen. |
+| `js/box/view.js`, `js/box/figure.js`, `js/box/men.js` | The ring and the camera, how clay moves and comes apart, and who is who. |
+| `js/box/lines.js`, `js/box/sounds.js` | What Ding and Dong have to say about it, and what it sounds like. |
+
 ### Models
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
@@ -181,7 +207,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart` or `golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf` or `box`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -189,7 +215,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |
-| `tests/live.e2e.cjs` | All four games over the real introductions server, between Chrome and Firefox. Started by hand on GitHub (Actions, Check everything, Run workflow), also Safari on a Mac and an iPhone simulator. |
+| `tests/live.e2e.cjs` | All games over the real introductions server, between Chrome and Firefox. Started by hand on GitHub (Actions, Check everything, Run workflow), also Safari on a Mac and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
 | `tests/line.e2e.cjs` | The host's line to the introductions server dies, noticed or not. The next guest must still get in. |
 | `tests/net.e2e.cjs` | The host's phone stands still and then stutters just as a race begins. The other phone must find its way back. |
@@ -198,6 +224,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/mishap.e2e.cjs` | Something breaks while a game is being built. It must start all the same. |
 | `tests/game.e2e.cjs` | The usual tests for any game: alone, on a shared phone, and on several devices. See below. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
+| `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.
