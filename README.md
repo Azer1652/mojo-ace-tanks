@@ -105,7 +105,8 @@ What every game shares:
 | `js/net.js` | WebRTC connections, introduced by the free PeerJS server, with a fast lane for positions. |
 | `js/play.js` | What each device does in any game: who plays here, short messages, passing the phone. |
 | `js/scene.js` | The 3D basics: light, particles, labels, coping with slow phones. |
-| `js/models.js`, `js/audio.js` | Toy models and sounds, all made in code. |
+| `js/toys.js`, `js/toys/` | The modelled toys, and the code that unpacks and paints them. |
+| `js/models.js`, `js/audio.js` | Puts the toys together into tanks, shots and scenery. Sounds. |
 | `js/cup.js` | The Family Cup's points and table. |
 | `js/main.js` | Menus, lobby and results. |
 
@@ -160,6 +161,10 @@ Mini golf:
 | `js/golf/view.js`, `js/golf/models.js` | The camera, and everything there is to see. |
 | `js/golf/sounds.js` | Taps, bounces and splashes. |
 
+### Models
+
+Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
+
 Run locally with `npm start`, then open http://localhost:8080.
 
 ## Tests
@@ -171,8 +176,9 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart` or `golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
+| `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
-| `tests/live.e2e.cjs` | A match over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
+| `tests/live.e2e.cjs` | All four games over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |
 
