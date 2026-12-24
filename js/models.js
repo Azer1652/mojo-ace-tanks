@@ -1,8 +1,10 @@
-// Low-poly toy models, and the shapes to make more, built from primitives and baked into single
-// vertex-coloured meshes so a phone only has a few things to draw.
+// The toys of the tank game, and what all games share: colours, hats, scenery, and bake(),
+// which melts any number of parts into one mesh so a phone only has a few things to draw.
 import * as T from '../vendor/three.min.js';
-import { toy, surfaced } from './toys.js';
+import { toy, surfaced, hasToy } from './toys.js';
 import './toys/common.js';
+import './toys/tanks.js';
+import './toys/table.js';
 
 export const COLORS = [
   { name: 'Holly red', hex: 0xe0342f }, { name: 'Spruce', hex: 0x2fa35a }, { name: 'Gold', hex: 0xf5b52a }, { name: 'Ice blue', hex: 0x3f9ff0 },
@@ -50,62 +52,25 @@ export const shared = toyMaterial();
 export const hatOn = (hat, x, y, z) => [['hat-' + HATS[hat % HATS.length].toLowerCase(), null, [x, y, z]]];
 
 export function makeTank(color, hat) {
-  const c = COLORS[color % COLORS.length].hex, dark = new T.Color(c).multiplyScalar(0.55), light = new T.Color(c).lerp(new T.Color(0xffffff), 0.25);
-  const hullParts = [
-    [box(1.9, 0.55, 2.6), c, [0, 0.72, 0]], [box(1.6, 0.35, 1.0), light, [0, 0.98, 0.65]], [box(1.7, 0.42, 0.7), c, [0, 0.82, -1.35], [-0.5, 0, 0]],
-    [box(0.5, 0.35, 0.16), 0xd8a23a, [0, 0.8, 1.38]], [ball(0.13, 8, 6), 0xfff2b0, [-0.55, 0.98, -1.55]], [ball(0.13, 8, 6), 0xfff2b0, [0.55, 0.98, -1.55]],
-  ];
-  for (const s of [-1, 1]) {
-    hullParts.push([box(0.55, 0.5, 2.5), 0x2b2a35, [s * 1.05, 0.42, 0]]);
-    for (const e of [-1, 1]) hullParts.push([cyl(0.37, 0.37, 0.55, 12), 0x2b2a35, [s * 1.05, 0.42, e * 1.2], [0, 0, H]]);
-    for (const e of [-1, 0, 1]) hullParts.push([cyl(0.24, 0.24, 0.6, 10), 0xd8a23a, [s * 1.07, 0.4, e * 0.95], [0, 0, H]]);
-    hullParts.push([box(0.62, 0.1, 2.9), dark, [s * 1.05, 0.82, 0]]);
-  }
-  const turretParts = [[cyl(0.95, 1.02, 0.3, 16), dark, [0, 0.12, 0]], [dome(0.92, 16), c, [0, 0.25, 0], [0, 0, 0], [1, 0.95, 1]], [ball(0.17, 8, 6), 0xffffff, [-0.33, 0.62, -0.7]], [ball(0.17, 8, 6), 0xffffff, [0.33, 0.62, -0.7]], [ball(0.09, 6, 5), 0x1c1c24, [-0.33, 0.64, -0.84]], [ball(0.09, 6, 5), 0x1c1c24, [0.33, 0.64, -0.84]]];
-  turretParts.push(...hatOn(hat, 0, 1.12, 0.05));
-  // Candy-cane barrel, pointing down -z.
-  const barrelParts = [];
-  for (let k = 0; k < 7; k++) barrelParts.push([cyl(0.2, 0.2, 0.27, 10), k % 2 ? 0xffffff : 0xe0342f, [0, 0, -0.75 - k * 0.26], [H, 0, 0]]);
-  barrelParts.push([cyl(0.28, 0.28, 0.26, 12), 0xd8a23a, [0, 0, -2.5], [H, 0, 0]]);
-
-  const root = new T.Group(), hull = new T.Mesh(bake(hullParts), shared), turret = new T.Mesh(bake(turretParts), shared), barrel = new T.Mesh(bake(barrelParts), shared);
+  const c = COLORS[color % COLORS.length].hex, root = new T.Group(), hull = new T.Mesh(toy('tank-hull', c), shared), turret = new T.Mesh(bake([['tank-turret', c], ...hatOn(hat, 0, 1.12, 0.05)]), shared), barrel = new T.Mesh(toy('tank-barrel', c), shared);
   turret.position.y = 1.05; barrel.position.y = 0.42;
   turret.add(barrel); root.add(hull, turret);
-  for (const m of [hull, turret, barrel]) m.castShadow = true;
-  hull.receiveShadow = true;
+  for (const m of [hull, turret, barrel]) m.castShadow = m.receiveShadow = true;
   return { root, hull, turret, barrel };
 }
 
 export const props = Object.fromEntries(['tree', 'xmas', 'house', 'snowman', 'cane', 'present', 'present2', 'present3', 'lolly'].map((k) => [k, () => toy(k)]));
-const spook = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, opacity: 0.8, emissive: 0x4a6a9a, emissiveIntensity: 0.55 });
+const spook = surfaced(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, opacity: 0.84, emissive: 0x4a6a9a, emissiveIntensity: 0.5 }));
 /** A sheet ghost in the player's colour and hat, facing -z. */
-export function makeGhost(color, hat) {
-  const c = new T.Color(COLORS[color % COLORS.length].hex).lerp(new T.Color(0xffffff), 0.6);
-  const parts = [[dome(1, 16), c, [0, 1.1, 0]], [cyl(1, 1.18, 1.3, 16), c, [0, 0.45, 0]], [ball(0.17, 8, 6), 0x1c1c24, [-0.33, 1.3, -0.88], [0, 0, 0], [1, 1.5, 0.6]], [ball(0.17, 8, 6), 0x1c1c24, [0.33, 1.3, -0.88], [0, 0, 0], [1, 1.5, 0.6]], [ball(0.19, 8, 6), 0x1c1c24, [0, 0.82, -1.03], [0, 0, 0], [1, 1.25, 0.5]],
-    [ball(0.3, 8, 6), c, [-1.12, 0.75, -0.35]], [ball(0.3, 8, 6), c, [1.12, 0.75, -0.35]]];
-  for (let k = 0; k < 7; k++) parts.push([cone(0.42, 0.7, 7), c, [Math.sin(k * 0.898) * 0.86, -0.42, Math.cos(k * 0.898) * 0.86], [Math.PI, 0, 0]]);
-  parts.push(...hatOn(hat, 0, 2, 0));
-  return new T.Mesh(bake(parts), spook);
-}
+export const makeGhost = (color, hat) => new T.Mesh(bake([['ghost', new T.Color(COLORS[color % COLORS.length].hex).lerp(new T.Color(0xffffff), 0.6)], ...hatOn(hat, 0, 2, 0)]), spook);
 
-/** Shots with a model of their own. All face +z, the way they travel. */
-export const shotModels = {
-  reindeer: () => bake([[box(0.8, 0.8, 1.7), 0x9a6236, [0, 0.25, 0]], [box(0.45, 0.8, 0.45), 0x9a6236, [0, 0.8, 0.8], [0.4, 0, 0]], [box(0.5, 0.5, 0.85), 0xb0774a, [0, 1.25, 1.1]], [ball(0.22, 8, 6), 0xff2222, [0, 1.25, 1.6]], [ball(0.2, 6, 5), 0xffffff, [0, 0.5, -0.95]],
-    ...[-1, 1].flatMap((s) => [[box(0.22, 0.95, 0.22), 0x6d4323, [s * 0.28, -0.5, 0.65], [-0.5, 0, 0]], [box(0.22, 0.95, 0.22), 0x6d4323, [s * 0.28, -0.5, -0.65], [0.5, 0, 0]], [cyl(0.05, 0.08, 0.95, 5), 0xe5c79a, [s * 0.4, 1.85, 0.85], [0, 0, -s * 0.5]], [cyl(0.04, 0.06, 0.5, 5), 0xe5c79a, [s * 0.72, 2.05, 0.85], [0, 0, -s * 1.3]]])]),
-  train: () => bake([[box(1.1, 0.5, 2.4), 0x23232e, [0, -0.35, 0]], [cyl(0.55, 0.55, 1.5, 12), 0xd63a34, [0, 0.35, 0.4], [H, 0, 0]], [box(1.2, 1.4, 0.9), 0x2fa35a, [0, 0.6, -0.75]], [box(1.4, 0.18, 1.1), 0xffd23f, [0, 1.38, -0.75]], [cyl(0.28, 0.16, 0.65, 8), 0x23232e, [0, 1.1, 0.8]],
-    ...[-1, 1].flatMap((s) => [-0.75, 0, 0.75].map((z) => [cyl(0.36, 0.36, 0.2, 10), 0xffd23f, [s * 0.62, -0.5, z], [0, 0, H]]))]),
-  cake: () => bake([[cyl(1, 1.08, 1, 18), 0x7a3b1c, [0, 0, 0]], [cyl(1.04, 1.04, 0.28, 18), 0xfff6e6, [0, 0.55, 0]], ...[0, 1, 2, 3, 4, 5].map((k) => [ball(0.15, 7, 5), k % 2 ? 0xd8232a : 0x2fa35a, [Math.sin(k * 1.047) * 0.7, 0.75, Math.cos(k * 1.047) * 0.7]]), ...[0, 1, 2, 3, 4, 5, 6].map((k) => [ball(0.1, 6, 5), k % 2 ? 0xffb347 : 0xd8232a, [Math.sin(k * 0.9) * 1.04, -0.2 + (k % 3) * 0.15, Math.cos(k * 0.9) * 1.04]]), [cyl(0.07, 0.07, 0.6, 6), 0xffffff, [0, 0.95, 0]], [ball(0.13, 6, 6), 0xffb347, [0, 1.3, 0]]]),
-  geese: () => bake([[ball(0.75), 0xffffff, [0, 0, 0], [0, 0, 0], [0.8, 0.75, 1.2]], [cyl(0.15, 0.2, 0.9, 7), 0xffffff, [0, 0.45, 0.95], [0.6, 0, 0]], [ball(0.27, 8, 6), 0xffffff, [0, 0.85, 1.2]], [cone(0.13, 0.4, 6), 0xff8a1f, [0, 0.82, 1.55], [H, 0, 0]], [box(2.6, 0.1, 0.7), 0xf0f0f6, [0, 0.2, -0.05]]]),
-};
-shotModels.doves = shotModels.geese;
-
-const gold = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.35, emissive: 0x7a4e00, emissiveIntensity: 0.7 });
+// Shots that share a model.
+const SAME = { fruitcake: 'cake', clementines: 'clementine', hail: 'sleigh', blizzard: 'boulder' };
+/** The model of a shot. Those that fly nose first point along +z. */
+export const shotModel = (w) => toy(hasToy('shot-' + (SAME[w] || w)) ? 'shot-' + (SAME[w] || w) : 'shot-snowball');
+export const shotModels = { reindeer: () => shotModel('reindeer') };
 /** Floats above whoever leads the Family Cup. */
-export function makeCrown() {
-  const parts = [[cyl(0.95, 0.82, 0.5, 18), 0xffc42e, [0, 0.25, 0]], [tor(0.84, 0.1), 0xffe27a, [0, 0.03, 0], [H, 0, 0]]];
-  for (let k = 0; k < 6; k++) { const s = Math.sin(k * 1.047), c = Math.cos(k * 1.047); parts.push([cone(0.27, 0.75, 5), 0xffc42e, [s * 0.8, 0.8, c * 0.8]], [ball(0.13, 7, 5), 0xffffff, [s * 0.8, 1.2, c * 0.8]], [ball(0.12, 7, 5), k % 2 ? 0xe0342f : 0x2f8ff0, [s * 0.93, 0.27, c * 0.93]]); }
-  return new T.Mesh(bake(parts), gold);
-}
+export const makeCrown = () => new T.Mesh(toy('crown'), shared);
 /** A material with something drawn on it, lit well enough to read by moonlight. */
 export function sign(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g);
@@ -113,30 +78,53 @@ export function sign(w, h, draw) {
 }
 /** steps: [{ x, h, rank }]. Faces +z, with a banner between two candy canes behind it. */
 export function makePodium(steps, w, year) {
-  const g = new T.Group(), tint = { 1: 0xf2b233, 2: 0xc9d3e0, 3: 0xc97b45 }, parts = [];
+  const g = new T.Group(), parts = [];
   for (const { x, h, rank } of steps) {
-    parts.push([box(w - 0.15, h, 6), 0xd8322b, [x, h / 2, 0]], [box(w + 0.1, 0.45, 6.3), tint[rank] || tint[3], [x, h - 0.2, 0]]);
-    const n = new T.Mesh(new T.PlaneGeometry(2.6, Math.min(2.6, h - 0.55)), sign(128, Math.round(128 * Math.min(1, (h - 0.55) / 2.6)), (c) => { c.fillStyle = '#d8322b'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff4e0'; c.font = '112px Lilita, sans-serif'; c.fillText(rank, 64, c.canvas.height / 2 + 6); }));
-    n.position.set(x, (h - 0.45) / 2, 3.02); g.add(n);
+    parts.push([`step${Math.min(3, rank)}`, null, [x, 0, 0]]);
+    const size = Math.min(2.6, h - 0.9), n = new T.Mesh(new T.PlaneGeometry(size, size), sign(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.fillStyle = '#8f1420'; c.font = '112px Lilita, sans-serif'; c.fillText(rank, 67, 73); c.fillStyle = '#ffe9b8'; c.fillText(rank, 64, 69); }));
+    n.material.transparent = true; n.position.set(x, (h - 0.55) / 2, 3.03); g.add(n);
   }
-  for (const s of [-1, 1]) for (let k = 0; k < 11; k++) parts.push([cyl(0.42, 0.42, 1.55, 10), k % 2 ? 0xffffff : 0xd8322b, [s * 11.6, k * 1.55 + 0.6, -5]]);
+  for (const s of [-1, 1]) parts.push(['pole', null, [s * 11.6, 0, -5]]);
   const m = new T.Mesh(bake(parts), shared); m.castShadow = m.receiveShadow = true; g.add(m);
-  const b = new T.Mesh(new T.PlaneGeometry(23, 4), sign(1024, 178, (c) => { c.fillStyle = '#1f8a56'; c.fillRect(0, 0, 1024, 178); c.strokeStyle = '#f2b233'; c.lineWidth = 12; c.strokeRect(10, 10, 1004, 158); c.fillStyle = '#fff4e0'; c.font = '116px Lilita, sans-serif'; c.fillText(`FAMILY CUP ${year}`, 512, 96); }));
-  b.position.set(0, 15.2, -4.8); g.add(b);
+  // The banner hangs in a gentle curve between the poles.
+  const cloth = new T.PlaneGeometry(22.4, 4, 24, 1), P = cloth.attributes.position; for (let k = 0; k < P.count; k++) { const u = P.getX(k) / 11.2; P.setY(k, P.getY(k) - (1 - u * u) * 0.9); P.setZ(k, Math.sin(u * 5) * 0.18); } cloth.computeVertexNormals();
+  const b = new T.Mesh(cloth, sign(1024, 183, (c) => { c.fillStyle = '#b3202a'; c.fillRect(0, 0, 1024, 183); c.fillStyle = 'rgba(255,255,255,.07)'; for (let x = 0; x < 1024; x += 34) for (let y = 0; y < 200; y += 34) { c.beginPath(); c.arc(x + ((y / 34) % 2) * 17, y, 4, 0, 7); c.fill(); } c.strokeStyle = '#f2b233'; c.lineWidth = 9; c.strokeRect(11, 11, 1002, 161); c.lineWidth = 3; c.strokeRect(22, 22, 980, 139); c.fillStyle = '#6d0f18'; c.font = '112px Lilita, sans-serif'; c.fillText(`FAMILY CUP ${year}`, 516, 101); c.fillStyle = '#ffe9b8'; c.fillText(`FAMILY CUP ${year}`, 512, 96); }));
+  b.material.side = T.DoubleSide; b.position.set(0, 15.2, -4.8); g.add(b);
   return g;
 }
 
 let gift = null; // every box is the same shape
-export function makeCrate() {
-  const g = gift = gift || bake([[box(1.8, 1.5, 1.8), 0xe0342f, [0, 0.75, 0]], [box(1.95, 0.4, 1.95), 0xc42a26, [0, 1.55, 0]], [box(0.36, 1.98, 2), 0xffd23f, [0, 0.8, 0]], [box(2, 1.98, 0.36), 0xffd23f, [0, 0.8, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [0.3, 2, 0], [0, 0, 0]], [tor(0.34, 0.11, 12), 0xffd23f, [-0.3, 2, 0], [0, 0, 0]]]);
-  const m = new T.Mesh(g, shared);
-  m.castShadow = true;
-  return m;
+export function makeCrate() { const m = new T.Mesh(gift = gift || toy('crate'), shared); m.castShadow = m.receiveShadow = true; return m; }
+/** Something drawn that repeats, as a texture. */
+const drawn = (w, h, draw, x = 1, y = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(x, y); return t; };
+const planks = (g, w, h, n, base, seed = 3) => {
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let k = 0; k < n; k++) {
+    const y = (k * h) / n, d = h / n, v = 0.82 + rnd() * 0.3; g.fillStyle = `rgb(${base.map((c) => Math.round(c * v)).join()})`; g.fillRect(0, y, w, d);
+    for (let q = 0; q < 26; q++) { const a = y + rnd() * d; g.strokeStyle = rnd() < 0.6 ? 'rgba(30,12,5,.16)' : 'rgba(255,205,150,.07)'; g.lineWidth = 0.6 + rnd() * 1.8; g.beginPath(); g.moveTo(0, a); g.bezierCurveTo(w * 0.3, a + rnd() * 9 - 4, w * 0.7, a + rnd() * 9 - 4, w, a); g.stroke(); }
+    g.fillStyle = 'rgba(18,7,3,.75)'; g.fillRect(0, y, w, 2.5); g.fillRect(rnd() * w, y, 2.5, d); g.fillStyle = 'rgba(255,220,170,.08)'; g.fillRect(0, y + 3, w, 2);
+  }
+};
+/** The Christmas table the globe stands on, `y` high. */
+export function makeTable(y) {
+  const g = new T.Group(), wood = new T.Mesh(new T.CircleGeometry(420, 40).rotateX(-H), new T.MeshLambertMaterial({ map: drawn(1024, 1024, (c) => planks(c, 1024, 1024, 8, [104, 58, 34]), 5, 5) })); wood.position.y = y;
+  const knit = new T.Mesh(new T.CircleGeometry(74, 64).rotateX(-H), new T.MeshLambertMaterial({ map: drawn(1024, 1024, (c) => {
+    c.fillStyle = '#a81f2a'; c.fillRect(0, 0, 1024, 1024); c.translate(512, 512); // a round knitted cloth, with a pattern along the edge
+    for (const [r, w, col] of [[505, 14, '#fbf3e4'], [478, 5, '#fbf3e4'], [372, 5, '#fbf3e4']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+    for (let k = 0; k < 28; k++) { c.save(); c.rotate((k * Math.PI) / 14); c.translate(0, -425); c.fillStyle = c.strokeStyle = '#fbf3e4'; if (k % 2) { for (const [x, y, w, h] of [[-5, -34, 10, 14], [-15, -20, 30, 12], [-9, -8, 18, 9], [-22, 1, 44, 12], [-5, 13, 10, 18]]) c.fillRect(x, y, w, h); } else { c.lineWidth = 6; for (let a = 0; a < 6; a++) { c.save(); c.rotate((a * Math.PI) / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -30); c.moveTo(-9, -26); c.lineTo(0, -17); c.lineTo(9, -26); c.stroke(); c.restore(); } } c.restore(); }
+    c.fillStyle = 'rgba(0,0,0,.09)'; for (let x = -512; x < 512; x += 6) c.fillRect(x, -512, 2, 1024); for (let v = -512; v < 512; v += 5) c.fillRect(-512, v, 1024, 1.4);
+  }) })); knit.position.y = y + 0.25; g.add(wood, knit);
+  const spots = [['mug', 0.62, 96, 1, 0.4], ['biscuits', 1.75, 92, 1, 0], ['ball1', 2.65, 88, 1, 1], ['ball2', 2.93, 100, 1.05, 2.4], ['twig', 2.2, 104, 1, 0.8], ['fircone', 0.12, 88, 1, 1.2], ['twig', -0.45, 98, 1.1, 2.1], ['present', -0.95, 118, 13, 0.5, 9], ['present2', -1.32, 104, 9, 1.1, 9], ['fircone', -2.0, 90, 0.9, 3], ['ball2', -2.35, 96, 0.8, 0.2], ['present3', 3.5, 128, 13, 0.9, 9], ['twig', 4.75, 132, 1.2, 1.4]], parts = [], shade = [];
+  for (const [k, a, r, s, turn, low = 0] of spots) { const x = Math.sin(a) * r, z = Math.cos(a) * r; parts.push([k, null, [x, y + 9 * (low ? 0 : s), z], [0, turn, 0], [s, s, s]]); shade.push([x, z, low ? s * 1.5 : 15 * s]); }
+  const toys = new T.Mesh(bake(parts), shared); toys.frustumCulled = false; g.add(toys);
+  // Soft shadows under them: the lamp's own shadows only reach as far as the globe.
+  const soft = drawn(64, 64, (c) => { const q = c.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(12,3,4,.75)'); q.addColorStop(0.5, 'rgba(12,3,4,.4)'); q.addColorStop(1, 'rgba(12,3,4,0)'); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }), m4 = new T.Matrix4(), dark = new T.InstancedMesh(new T.PlaneGeometry(2, 2).rotateX(-H), new T.MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false }), shade.length + 1);
+  [...shade, [0, 0, 82]].forEach(([x, z, r], i) => dark.setMatrixAt(i, m4.makeScale(r, 1, r).setPosition(x, y + 0.4 + i * 0.01, z))); dark.frustumCulled = false; g.add(dark); return g;
 }
 export function makeStand() {
   const pts = [[0, -14], [47, -14], [48.5, -13], [48.5, -10.5], [46, -9.5], [46.5, -4], [49.5, -2], [52, -1.4], [52, 0.2], [50.4, 0.4]].map(([x, y]) => new T.Vector2(x, y));
-  const wood = new T.Mesh(new T.LatheGeometry(pts, 72), new T.MeshStandardMaterial({ color: 0x5d2f1a, roughness: 0.35, metalness: 0.1 }));
-  const brass = new T.MeshStandardMaterial({ color: 0xe3a93c, roughness: 0.25, metalness: 0.55, emissive: 0x4a2c05 });
+  const wood = new T.Mesh(new T.LatheGeometry(pts, 72), new T.MeshStandardMaterial({ map: drawn(512, 512, (g) => planks(g, 512, 512, 2, [122, 62, 32], 11), 6, 1), roughness: 0.32 }));
+  const brass = new T.MeshStandardMaterial({ color: 0xe3a93c, roughness: 0.22, metalness: 0.85, emissive: 0x3a2204 });
   const r1 = new T.Mesh(new T.TorusGeometry(51.4, 0.7, 8, 96), brass), r2 = new T.Mesh(new T.TorusGeometry(47.6, 0.5, 8, 96), brass);
   r1.rotation.x = r2.rotation.x = H; r1.position.y = 0; r2.position.y = -10;
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
@@ -150,7 +138,7 @@ export function makeStand() {
     const p = new T.Mesh(new T.CylinderGeometry(47.6, 47.1, 5, 24, 1, true, -arc / 2, arc), new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.35, metalness: 0.3 }));
     p.position.y = -6.6; p.rotation.y = k * H; plate.push(p);
   }
-  const group = new T.Group();
-  group.add(wood, r1, r2, ...plate);
+  const group = new T.Group(), fir = new T.Mesh(toy('garland'), shared); fir.receiveShadow = true;
+  group.add(wood, r1, r2, fir, ...plate);
   return group;
 }

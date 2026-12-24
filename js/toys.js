@@ -30,7 +30,7 @@ export function toy(name, paint = 0xffffff, dyes = null) {
   g.setAttribute('position', new T.BufferAttribute(b.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(b.nor, 4, true)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('surf', new T.BufferAttribute(surf, 4, true)); g.setIndex(new T.BufferAttribute(b.idx, 1));
   return g;
 }
-export const toyNames = () => [...box.keys()];
+export const toyNames = () => [...box.keys()], hasToy = (name) => box.has(name);
 /** Teaches a standard material how glossy, metallic and bright each corner is. Shapes without that keep the material's own. */
 export function surfaced(m) {
   m.onBeforeCompile = (s) => {

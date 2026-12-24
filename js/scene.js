@@ -48,10 +48,10 @@ export function snowy(o = {}, size = 9, glitter = 1) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grains() };
-    s.vertexShader = 'varying vec3 vWorld;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vWorld;uniform sampler2D grain;\n' + s.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>\nvec4 grA=texture2D(grain,vWorld.xz/${(size * 1).toFixed(2)}),grB=texture2D(grain,vWorld.zx/${(size * 0.27).toFixed(2)});diffuseColor.rgb*=.93+.14*grA.a;`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4((grA.r-.5)*.5+(grB.r-.5)*.34,0.,(grA.g-.5)*.5+(grB.g-.5)*.34,0.)).xyz);')
+    s.vertexShader = 'varying vec3 vWorld;varying float vFlat;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;vFlat=smoothstep(.5,.92,objectNormal.y);'); // the grain lies flat, so it fades on steep slopes
+    s.fragmentShader = 'varying vec3 vWorld;varying float vFlat;uniform sampler2D grain;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>\nvec4 grA=texture2D(grain,vWorld.xz/${(size * 1).toFixed(2)}),grB=texture2D(grain,vWorld.zx/${(size * 0.27).toFixed(2)});diffuseColor.rgb*=.93+.14*mix(.5,grA.a,vFlat);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+vFlat*(viewMatrix*vec4((grA.r-.5)*.5+(grB.r-.5)*.34,0.,(grA.g-.5)*.5+(grB.g-.5)*.34,0.)).xyz);')
       .replace('#include <opaque_fragment>', `vec3 toEye=cameraPosition-vWorld;float farOff=length(toEye);vec4 gl=texture2D(grain,vWorld.xz*.43);float white=smoothstep(.45,.75,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));
         outgoingLight+=white*smoothstep(.9,1.,fract(gl.b*5.+dot(toEye/farOff,vec3(2.3,3.7,2.9))))*step(.86,gl.b)*smoothstep(70.,8.,farOff)*${(glitter * 0.9).toFixed(2)};\n#include <opaque_fragment>`);
   };
@@ -113,13 +113,22 @@ export class Scene3D {
   }
   backdrop(t) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, t.bg[1]); gr.addColorStop(0.5, t.bg[0]); gr.addColorStop(1, t.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
-    g.globalCompositeOperation = 'lighter';
+    // A room at Christmas, far out of focus: drawn tiny and stretched, which blurs it.
+    const s = document.createElement('canvas'); s.width = 128; s.height = 64; const q = s.getContext('2d'), mix = (a, b, k) => '#' + C(a).lerp(C(b), k).getHexString(), box = (x, y, w, h, col, a = 1) => { q.globalAlpha = a; q.fillStyle = col; for (const o of [-128, 0, 128]) q.fillRect(x + o, y, w, h); };
+    const gr = q.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, t.bg[1]); gr.addColorStop(0.42, t.bg[0]); gr.addColorStop(0.56, mix(t.bg[0], t.bg[1], 0.4)); gr.addColorStop(1, t.bg[1]); q.fillStyle = gr; q.fillRect(0, 0, 128, 64);
+    for (let k = 0; k < 16; k++) box(k * 8, 0, 4, 38, '#ffffff', 0.018); // striped wallpaper
+    box(0, 36.5, 128, 1, mix(t.bg[0], '#e8c9a0', 0.25)); box(0, 37.5, 128, 27, mix(t.bg[1], '#000000', 0.25), 0.8);
+    for (const x of [14, 74]) { box(x - 1.6, 12, 15.2, 19, mix(t.bg[0], '#f3e3cf', 0.32)); box(x, 13.5, 12, 16, '#23406f'); box(x, 23, 12, 6.5, '#5f7fae', 0.8); box(x + 5.6, 13.5, 0.9, 16, mix(t.bg[0], '#f3e3cf', 0.32)); box(x, 20.6, 12, 0.9, mix(t.bg[0], '#f3e3cf', 0.32)); box(x - 3.6, 11, 3.4, 23, '#8d2430', 0.9); box(x + 12.2, 11, 3.4, 23, '#8d2430', 0.9); } // windows and curtains
+    box(44, 22, 18, 17, mix(t.bg[0], '#c9b6a4', 0.3)); box(42.5, 21, 21, 1.8, mix(t.bg[0], '#f3e3cf', 0.45)); box(47.5, 27, 11, 11, '#1a0806'); for (const [x, y, w, h, col] of [[49, 32, 8, 6, '#ff6a1f'], [50.5, 30, 5, 7, '#ffb03a'], [52, 32.5, 2.4, 4, '#fff0a8']]) box(x, y, w, h, col); // the fire
+    q.globalAlpha = 1; q.fillStyle = '#123a28'; for (const [x, w] of [[103, 11], [102.6, 8.4], [102.8, 5.6]]) { const y = 38 - (11 - w) * 3.1; q.beginPath(); q.moveTo(x - w, y); q.lineTo(x, y - 15); q.lineTo(x + w, y); q.fill(); } // the tree
+    for (let k = 0; k < 40; k++) { const y = 8 + Math.random() * 29, w = ((y - 6) / 32) * 9; box(103 + (Math.random() * 2 - 1) * w, y, 0.9, 0.9, t.glow[(Math.random() * t.glow.length) | 0], 0.95); } box(101.8, 4.6, 2.2, 2.2, '#ffe08a');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, 1024, 512); g.globalAlpha = 0.5; g.drawImage(s, 5, 4, 1024, 512); g.drawImage(s, -5, -3, 1024, 512); g.globalAlpha = 1;
+    g.globalCompositeOperation = 'lighter'; const fire = g.createRadialGradient(424, 268, 8, 424, 268, 190); fire.addColorStop(0, 'rgba(255,130,40,.42)'); fire.addColorStop(1, 'rgba(255,110,30,0)'); g.fillStyle = fire; g.fillRect(200, 60, 450, 420);
     // Strings of out-of-focus fairy lights around the room.
-    for (let k = 0; k < 120; k++) {
-      const row = k % 3, x = (k / 120) * 1024 + Math.random() * 14, y = 150 + row * 52 + Math.sin(k * 0.33 + row * 2) * 22 + Math.random() * 10, r = 5 + Math.random() * 13;
+    for (let k = 0; k < 104; k++) {
+      const row = k % 2, x = (k / 104) * 1024 + Math.random() * 8, y = 70 + row * 26 + Math.abs(Math.sin(k * 0.24 + row * 1.4)) * 34 + Math.random() * 6, r = 4 + Math.random() * 7;
       const col = t.glow[(Math.random() * t.glow.length) | 0];
-      g.globalAlpha = 0.12 + Math.random() * 0.3; g.fillStyle = col;
+      g.globalAlpha = 0.2 + Math.random() * 0.4; g.fillStyle = col;
       for (const ox of [-1024, 0, 1024]) { g.beginPath(); g.arc(x + ox, y, r, 0, 7); g.fill(); }
     }
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.mapping = T.EquirectangularReflectionMapping;
@@ -137,13 +146,25 @@ export class Scene3D {
     this.partMat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
       uniforms: { px: { value: 1 } },
-      vertexShader: 'attribute vec4 col;attribute float size;uniform float px;varying vec4 vC;void main(){vC=col;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(px*size*620./max(1.,-m.z),220.*px);}',
+      vertexShader: 'attribute vec4 col;attribute float size;uniform float px;varying vec4 vC;varying vec2 vL;void main(){vC=col;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(px*size*620./max(1.,-m.z),220.*px);vL=vec2(position.x*.21+position.z*.17+col.r*9.,smoothstep(12.,60.,gl_PointSize/px));}',
       // Negative alpha marks glowing particles, which add light instead of covering.
-      fragmentShader: 'varying vec4 vC;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.32,d)*abs(vC.a);gl_FragColor=vec4(vC.rgb*a,vC.a<0.?0.:a);}',
+      // The others are shaded like little balls lit from above, and big ones are lumpy like clouds.
+      fragmentShader: `varying vec4 vC;varying vec2 vL;void main(){vec2 q=gl_PointCoord-.5;float d=length(q),on=abs(vC.a),an=atan(q.y,q.x);
+        if(vC.a<0.){float a=smoothstep(.5,.05,d)*on;gl_FragColor=vec4(mix(vC.rgb,vec3(1.),smoothstep(.2,0.,d)*.75)*a*1.25,0.);}
+        else{float l=(abs(sin(an*2.5+vL.x))+.6*abs(sin(an*4.-vL.x*1.7)))*.075*vL.y;float a=smoothstep(.5,.34,d+.09*vL.y-l*step(.001,d))*on;gl_FragColor=vec4(min(vC.rgb*(.88-q.y*.6-q.x*.2+l*1.4*smoothstep(.1,.4,d)),1.)*a,a);}}`,
     });
     this.parts = []; this.partMesh = new T.Points(g, this.partMat); this.partMesh.frustumCulled = false; this.partMesh.renderOrder = 4;
     this.scene.add(this.partMesh);
-    this.balls = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.IcosahedronGeometry(1, 2), new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; m.renderOrder = 5; this.scene.add(m); return { m, t: 9, r: 1 }; });
+    // Fireballs boil and burn out from the edge; the ring is the blast running over the ground.
+    // They cover what is behind them: light added to white snow would only be white.
+    const ball = new T.IcosahedronGeometry(1, 7), ring = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), boil = {
+      transparent: true, premultipliedAlpha: true, depthWrite: false,
+      vertexShader: `uniform float t,seed;varying vec3 vN,vP,vO;float lump(vec3 p){return sin(p.x*5.+seed+t*5.)*sin(p.y*6.+seed*2.-t*4.)*sin(p.z*5.5+seed*3.+t*3.)+.5*sin(p.x*11.-seed)*sin(p.y*12.+t*6.)*sin(p.z*10.+seed);}void main(){vO=position;vN=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position*(1.+lump(position)*.17),1.);vP=q.xyz;gl_Position=projectionMatrix*q;}`,
+      fragmentShader: `uniform float t,seed;uniform vec3 color;varying vec3 vN,vP,vO;float lump(vec3 p){return sin(p.x*5.+seed+t*5.)*sin(p.y*6.+seed*2.-t*4.)*sin(p.z*5.5+seed*3.+t*3.)+.5*sin(p.x*11.-seed)*sin(p.y*12.+t*6.)*sin(p.z*10.+seed);}void main(){vec3 o=normalize(vO);float f=abs(dot(normalize(vN),normalize(vP))),h=lump(o)+.35*lump(o*2.3+seed),heat=f*1.05+h*.5-t*1.2;float a=smoothstep(-.05,.25,heat)*(1.-t*t*t);
+        vec3 c=mix(color*.55,color,smoothstep(.0,.3,heat));c=mix(c,mix(color,vec3(1.,.8,.25),.6)*1.1,smoothstep(.3,.6,heat));c=mix(c,vec3(1.,.97,.8),smoothstep(.65,1.05,heat));gl_FragColor=vec4(linearToOutputTexel(vec4(min(c,1.),1.)).rgb*a,a*.96);}`,
+    }, blast = { transparent: true, premultipliedAlpha: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float t;uniform vec3 color;varying vec2 vU;void main(){float d=length(vU),e=.35+.6*sqrt(t);float a=(smoothstep(.16*(1.-t)+.03,0.,abs(d-e))*.8+smoothstep(e,0.,d)*.25)*(1.-t)*(1.-t);gl_FragColor=vec4(linearToOutputTexel(vec4(mix(color,vec3(1.),.2),1.)).rgb*a,a*.8);}' };
+    const lit = (o) => new T.ShaderMaterial({ ...o, uniforms: { t: { value: 0 }, seed: { value: 0 }, color: { value: C(0) } } });
+    this.balls = Array.from({ length: 10 }, () => { const m = new T.Mesh(ball, lit(boil)), o = new T.Mesh(ring, lit(blast)); m.visible = o.visible = false; m.renderOrder = o.renderOrder = 5; this.scene.add(m, o); return { m, o, t: 9, r: 1 }; });
     this.ballAt = 0;
   }
   puff(x, y, z, vx, vy, vz, life, size, color, o = {}) {
@@ -174,14 +195,16 @@ export class Scene3D {
     for (const a of ['position', 'col', 'size']) this.pg.attributes[a].needsUpdate = true;
     for (const b of this.balls) {
       if (!b.m.visible) continue;
-      b.t += dt / b.life; if (b.t >= 1) { b.m.visible = false; continue; }
-      b.m.scale.setScalar(b.r * (0.3 + 0.8 * Math.sqrt(b.t))); b.m.material.opacity = (1 - b.t) * (1 - b.t) * 0.9;
+      b.t += dt / b.life; if (b.t >= 1) { b.m.visible = b.o.visible = false; continue; }
+      b.m.scale.setScalar(b.r * (0.35 + 0.8 * Math.sqrt(b.t))); b.m.material.uniforms.t.value = b.o.material.uniforms.t.value = b.t;
     }
     this.flash.intensity *= Math.max(0, 1 - 7 * dt);
   }
   fireball(x, y, z, r, color, life = 0.45) {
     const b = this.balls[this.ballAt++ % this.balls.length];
-    b.t = 0; b.r = r; b.life = life; b.m.position.set(x, y, z); b.m.material.color.set(color); b.m.visible = true;
+    b.t = 0; b.r = r; b.life = life; const c = b.m.material.uniforms.color.value.set(color), k = c.getHSL({}); if (k.l < 0.2 && k.s < 0.5) c.set(0xff8a24); else if (k.s > 0.12) c.setHSL(k.h, Math.max(k.s, 0.85), Math.max(k.l, 0.5)); // even coal and puddings burn brightly
+    b.m.position.set(x, y, z); b.m.material.uniforms.seed.value = Math.random() * 9; b.m.visible = true;
+    b.o.visible = r > 2; b.o.material.uniforms.color.value.copy(c); b.o.position.set(x, y + 0.5, z); b.o.scale.set(r * 2.1, 1, r * 2.1);
     this.flash.position.set(x, y + 2, z); this.flash.color.set(color); this.flash.intensity = Math.min(900, r * r * 22);
   }
 

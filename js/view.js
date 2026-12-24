@@ -4,7 +4,7 @@ import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
 import { WEAPONS } from './weapons.js';
 import { Scene3D, C, lerp, angLerp, snowy } from './scene.js';
-import { COLORS, css, shotModels, makeCrown, makeGhost, makeTank, makeCrate, makeStand, props, toyMaterial } from './models.js';
+import { COLORS, css, shotModel, makeCrown, makeGhost, makeTank, makeCrate, makeStand, makeTable, props, toyMaterial, shared } from './models.js';
 
 const EDGE = 50.5, RAD = Math.PI / 180;
 const THEMES = {
@@ -15,19 +15,11 @@ const THEMES = {
 };
 const SNOW = 1100;
 
-// Shots that are not simply round, and which ones stretch along their path.
-const LONG = { log: 2.1, drill: 2.1, rocket: 2.1, cracker: 2.1, train: 1, icicle: 2.2, bell: 1, doves: 1, geese: 1, reindeer: 1 };
+// Shots that fly nose first. The others tumble.
+const NOSE = new Set(['log', 'drill', 'rocket', 'cracker', 'train', 'icicle', 'bell', 'doves', 'geese', 'reindeer', 'robin', 'shovel', 'sleigh', 'hail', 'lord']);
 const GLOW = new Set(['rocket', 'buckshot', 'brandy', 'lights', 'rings']);
 const S0 = (v) => (Math.random() - 0.5) * 2 * v;
-const shapes = {};
-function shotShape(w) {
-  const make = {
-    rings: () => new T.TorusGeometry(1.1, 0.36, 10, 20), santa: () => new T.BoxGeometry(1.7, 1.7, 1.7), wall: () => new T.BoxGeometry(2.4, 1.3, 1.1),
-    icicle: () => new T.ConeGeometry(0.8, 2, 7).rotateX(Math.PI / 2), bell: () => new T.CylinderGeometry(0.45, 1.15, 1.9, 14).rotateX(-Math.PI / 2),
-    flake: () => new T.CylinderGeometry(1.5, 1.5, 0.3, 6), lump: () => new T.DodecahedronGeometry(1.1, 0), coal: () => new T.DodecahedronGeometry(1.1, 0), lolly: () => new T.CylinderGeometry(1.2, 1.2, 0.5, 18),
-  }[w] || shotModels[w];
-  return make && (shapes[w] || (shapes[w] = make()));
-}
+const shapes = {}, shotShape = (w) => shapes[w] || (shapes[w] = shotModel(w));
 
 export class View extends Scene3D {
   constructor(canvas, tags) {
@@ -40,8 +32,7 @@ export class View extends Scene3D {
 
     this.buildTerrain(); this.buildGlass(); this.buildSnow(); this.buildHelpers();
     this.scene.add(makeStand());
-    const table = new T.Mesh(new T.CircleGeometry(420, 48), new T.MeshStandardMaterial({ color: 0x3a1d12, roughness: 0.6 }));
-    table.rotation.x = -Math.PI / 2; table.position.y = -14; this.scene.add(table);
+    this.scene.add(makeTable(-14));
     this.world = new T.Group(); this.scene.add(this.world);
   }
   soil(x, z) { return this.S ? heightAt(this.S.H, x, z) : -1e9; }
@@ -427,18 +418,16 @@ export class View extends Scene3D {
       if (!s) {
         s = this.shotPool.pop();
         if (!s) {
-          s = { m: new T.Mesh(this.shotGeo || (this.shotGeo = new T.IcosahedronGeometry(1, 2)), new T.MeshStandardMaterial({ roughness: 0.3 })), sh: new T.Mesh(this.shadeGeo, new T.MeshBasicMaterial({ color: 0x1a1030, transparent: true, opacity: 0.4, depthWrite: false })) };
-          s.mat = s.m.material; s.m.castShadow = false; this.scene.add(s.m, s.sh);
+          s = { m: new T.Mesh(shotShape(b.w), shared), sh: new T.Mesh(this.shadeGeo, new T.MeshBasicMaterial({ color: 0x1a1030, transparent: true, opacity: 0.4, depthWrite: false })) };
+          s.m.castShadow = true; this.scene.add(s.m, s.sh);
         }
-        s.m.material = shotModels[b.w] ? this.toyMat || (this.toyMat = toyMaterial()) : s.mat; s.mat.color.set(W.color); s.mat.emissive.set(W.color).multiplyScalar(0.35);
-        const long = LONG[b.w];
-        s.long = !!long; s.m.geometry = shotShape(b.w) || this.shotGeo; s.m.scale.set(W.size, W.size, W.size * (long || 1)); s.m.visible = s.sh.visible = true;
+        s.long = NOSE.has(b.w); s.m.geometry = shotShape(b.w); s.m.scale.setScalar(W.size * 1.2); s.m.visible = s.sh.visible = true;
         this.shots.set(b.id, s);
       }
       const u = b.st === 0 ? this.frac / 60 : 0; s.m.position.set(b.x + b.vx * u, b.y + b.vy * u, b.z + b.vz * u);
-      if (s.long && (b.st === 0 || W.kind === 'train')) s.m.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz); else if (b.w === 'log') s.m.rotation.set(0, Math.atan2(b.vx, b.vz) + Math.PI / 2, 0); else s.m.rotation.set(this.time * 6, this.time * 4, 0);
+      if (s.long && (b.st === 0 || W.kind === 'train')) s.m.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz); else if (b.w === 'log') s.m.rotation.set(0, Math.atan2(b.vx, b.vz) + Math.PI / 2, this.time * 9); else s.m.rotation.set(this.time * 3.6, this.time * 2.4, 0);
       if (W.kind === 'vortex' && b.st === 1) {
-        s.m.scale.setScalar(1.2 + Math.sin(this.time * 20) * 0.2);
+        s.m.scale.setScalar(1.8 + Math.sin(this.time * 20) * 0.2); s.m.rotation.set(0.2, this.time * 14, 0);
         for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28, r = 4 + Math.random() * 9; this.puff(b.x + Math.cos(a) * r, b.y + Math.random() * 3, b.z + Math.sin(a) * r, -Math.cos(a) * r * 1.8 - Math.sin(a) * 9, 1, -Math.sin(a) * r * 1.8 + Math.cos(a) * 9, 0.55, 0.6, 0xaee4ff, { glow: true }); }
       }
       if (b.w === 'reindeer') { // galloping
@@ -451,7 +440,7 @@ export class View extends Scene3D {
         if (Math.random() < 0.5) this.puff(b.x + S0(5), b.y + Math.random() * 7, b.z + S0(5), 0, 1, 0, 1, 0.5, 0xfff0a8, { glow: true });
       }
       if (W.kind === 'flame') {
-        s.m.visible = false;
+        const f = this.time * 9 + b.id * 2.3; s.m.position.y = heightAt(this.S.H, b.x, b.z); s.m.rotation.set(Math.sin(f) * 0.12, b.id * 1.7 + Math.sin(f * 0.6) * 0.3, Math.cos(f * 1.3) * 0.12); s.m.scale.set(1.05, 1.05 + Math.sin(f * 1.7) * 0.22, 1.05);
         for (let k = 0; k < 2; k++) this.puff(b.x + Math.random() * 1.6 - 0.8, b.y - 0.2, b.z + Math.random() * 1.6 - 0.8, S0(1), 2.5 + Math.random() * 2.5, S0(1), 0.5, 0.9, [0xff7a1f, 0xffb347, 0xff4a2a][(Math.random() * 3) | 0], { glow: true, grow: -0.8 });
       } else if (b.w === 'train' && b.st === 1) this.puff(b.x, b.y + 0.9, b.z, S0(0.6), 2.6, S0(0.6), 0.9, 0.6, 0xe8e4ee, { a: 0.7, grow: 1.4 });
       const h = heightAt(this.S.H, b.x, b.z);

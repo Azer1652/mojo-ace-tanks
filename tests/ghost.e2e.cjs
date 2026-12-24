@@ -30,6 +30,7 @@ const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').
     await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); const names = await p.locator('#ghost .who button:not(.plain)').allTextContents(); assert.equal(names.length, 3); assert.ok(!names.includes('Arthur')); assert.ok(await inside('#ghost')); await snap('who');
     await p.locator('#ghost button', { hasText: 'Back' }).tap(); await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); await p.locator('#ghost button', { hasText: names[0] }).tap();
     assert.match(await p.textContent('#ghost'), new RegExp('Snowball for ' + names[0])); await p.locator('#ghost button', { hasText: 'Change' }).tap(); await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); await p.locator('#ghost button', { hasText: names[1] }).tap();
+    await p.waitForFunction(() => { const S = window.__game.game.S; return !S.proj.length; }, null, { timeout: 40000 }); await p.waitForTimeout(1200); // an elf's snow mountain may still be on its way
     const hp = await p.evaluate((n) => window.__game.game.S.players.find((q) => q.name === n).hp, names[1]);
     await p.evaluate(() => { window.paused = false; });
     await p.waitForFunction(() => window.heard.some((t) => /threw a snowball/.test(t)), null, { timeout: 20000 }); await p.waitForTimeout(500); await snap('haunt');
