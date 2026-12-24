@@ -14,8 +14,8 @@ const wrong = (m) => /resync/.test(m.text()) || (m.type() === 'error' && /Error|
 async function until(what, fn, ms = 45000) { const from = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - from > ms) throw new Error('timed out: ' + what); await sleep(120); } }
 /** A chromium without a graphics chip, in which two pages can find each other. */
 const launch = (more = []) => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', ...more] });
-/** A phone. size: [360, 740]. draw: the share of its time for drawing, or [share, least time between two pictures], see light.cjs. odd: which messages are wrong. Anything else goes to Playwright. */
-async function phone(b, { size = [360, 740], draw, odd = wrong, name = 'phone', ...more } = {}) {
+/** A phone. size: [360, 740]. draw: the share of its time for drawing, or [share, least time between two pictures], see light.cjs; 0 for as much as it likes. odd: which messages are wrong. Anything else goes to Playwright. */
+async function phone(b, { size = [360, 740], draw = 0.5, odd = wrong, name = 'phone', ...more } = {}) {
   const p = await (await b.newContext({ viewport: { width: +size[0], height: +size[1] }, hasTouch: true, isMobile: true, ...more })).newPage(); p.nick = name; pages.push(p);
   p.on('pageerror', (e) => errs.push(p.nick + ': ' + (e.stack || e))); p.on('console', (m) => { if (odd(m)) errs.push(p.nick + ': ' + m.text().slice(0, 900)); });
   if (draw) await p.addInitScript(light(...[draw].flat())); return p;

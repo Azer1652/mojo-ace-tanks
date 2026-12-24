@@ -4,19 +4,19 @@
 //   node tests/sound.e2e.cjs missing          the games still play, with simple sounds, when no sound file can be fetched
 //   node tests/sound.e2e.cjs iphone           an old iPhone's way of doing things, and sound that comes back after a phone call
 //   node tests/sound.e2e.cjs render <folder>  writes all music and some busy moments to WAV files, as the game would play them, to listen to or to measure
-const { assert, BASE, light, test, phone } = require('./kit.cjs'), fs = require('fs');
+const { assert, BASE, test, phone } = require('./kit.cjs'), fs = require('fs');
 const [part = 'files', folder] = process.argv.slice(2);
 // Anything that the browser complains about, except files that are not there on purpose.
 const odd = (m) => (m.type() === 'error' && !/404|net::ERR|Failed to load/.test(m.text())) || /no sound/.test(m.text());
 const until = (p, f, a, ms = 40000) => p.waitForFunction(f, a, { timeout: ms });
 async function open(b, o = {}) {
-  const p = await phone(b, { odd }); p.asked = [];
+  const p = await phone(b, { odd, draw: 0.4 }); p.asked = [];
   p.on('request', (r) => { const m = /sounds\/(\w+)\.mp3/.exec(r.url()); if (m) p.asked.push(m[1]); }); if (o.missing) await p.route('**/sounds/*.mp3*', (r) => r.fulfill({ status: 404, body: 'gone' }));
   // Keeps a list of what is started, so that the test can hear with its eyes.
   await p.addInitScript(() => { window.heard = []; const s = AudioScheduledSourceNode.prototype, start = AudioBufferSourceNode.prototype.start, on = OscillatorNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.heard.push({ at: a[1] || 0, d: this.buffer ? this.buffer.duration : 0, loop: this.loop }); return start.apply(this, a); }; OscillatorNode.prototype.start = function (...a) { window.heard.push({ simple: true }); return on.apply(this, a); }; void s; });
   // Older Safari: another name, answers through functions only, no stereo panner, and no sound before a touch has ended.
   if (o.old) await p.addInitScript(() => { const AC = window.AudioContext; class Old extends AC { constructor() { super(); window.ctx = this; } decodeAudioData(d, ok, no) { super.decodeAudioData(d).then(ok, no); } resume() { super.resume(); } } Old.prototype.createStereoPanner = undefined; window.webkitAudioContext = Old; window.AudioContext = undefined; });
-  await p.addInitScript(light(0.4)); await p.goto(BASE); return p; // or a slow computer sits out the whole countdown drawing one picture
+  await p.goto(BASE); return p; // or a slow computer sits out the whole countdown drawing one picture
 }
 /** Which of our sounds were started since the last time, by name. */
 const heard = (p) => p.evaluate(async () => { const { SHEETS } = await import('./js/soundlist.js'), { loaded } = await import('./js/samples.js'), out = new Set(); for (const h of window.heard.splice(0)) { if (h.simple) { out.add('simple'); continue; } for (const [f, l] of Object.entries(SHEETS)) { const size = window.sizes && window.sizes[f]; if (!loaded(f) || (size && Math.abs(size - h.d) > 0.01)) continue; for (const [n, v] of Object.entries(l)) { const t = v.slice(v[1] === 'loop' ? 2 : 1); for (let k = 0; k < t.length; k += 2) if (h.at >= t[k] - 0.03 && h.at < t[k] + (h.loop ? t[k + 1] : 0.03)) out.add(n); } } } return [...out]; });

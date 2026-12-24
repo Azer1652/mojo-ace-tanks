@@ -3,7 +3,7 @@
 const { assert, ROOM, test, phone } = require('./kit.cjs'), which = process.argv.length > 2 ? process.argv.slice(2) : ['freeze', 'away', 'wrong', 'cut'];
 test(async (b) => {
   const open = async (name, extra = '') => { // only the joining matters here, and drawing five pages takes time
-    const p = await phone(b, { name, size: [300, 560] }); await p.goto(ROOM + extra); await p.waitForFunction(() => window.__game && window.__game.view); await p.evaluate(() => { window.__game.view.r.render = () => {}; }); await p.fill('.screen:not([hidden]) .profile input', name); return p;
+    const p = await phone(b, { name, size: [300, 560], draw: 0 }); await p.goto(ROOM + extra); await p.waitForFunction(() => window.__game && window.__game.view); await p.evaluate(() => { window.__game.view.r.render = () => {}; }); await p.fill('.screen:not([hidden]) .profile input', name); return p;
   };
   const host = async () => { const h = await open('Host'); await h.click('#b-host'); await h.waitForSelector('#lobby:not([hidden])'); await h.waitForFunction(() => window.__game.ses.net.peer.open); return [h, await h.textContent('#code')]; };
   const inLobby = (p, ms) => p.waitForSelector('#lobby:not([hidden])', { timeout: ms }), said = (p) => p.evaluate(() => [...document.querySelectorAll('.screen:not([hidden]) p, .toast, .notice')].map((e) => e.textContent).join(' | '));

@@ -36,7 +36,7 @@ add('browser', 'golf', [
   'golf bowl,leap,loop', 'golf waves,bridge,volcano', 'golf crack,halfpipe,cheese', 'golf stairs,baubles,avalanche', 'golf bumps,wind,coaster',
 ]);
 add('browser', EVERY, ['sound games']);
-add('browser', EVERY + ' check', ['safety check', 'scroll']);
+add('browser', EVERY + ' check', ['safety check', 'scroll 360,640', 'scroll 740,360']);
 add('browser', 'check', ['safety old']);
 // What surrounds the games: joining, dropping out, sound. Only when something changed that they all use.
 add('browser', '', ['sound files', 'sound iphone', 'sound missing', 'patience freeze', 'patience away', 'patience wrong', 'patience cut', 'line half', 'line hang', 'line deaf', 'mishap spoilt']);
@@ -47,4 +47,4 @@ add('live', EVERY + ' check', ['live check']);
 for (const g of ['tanks', 'race', 'kart', 'golf']) { add('safari', g, [`webkit ${g}`, `relay webkit,chromium ${g}`, `relay chromium,webkit ${g}`]); add('live', g, [`live ${g}`]); }
 
 /** Before a push: 'game <name> alone' for each game that changed, or these. */
-export const QUICK = { race: ['race solo'], kart: ['kart solo'], check: ['scroll'], all: ['game golf alone', 'multiplayer lobby', 'mishap race', 'mishap kart'] };
+export const QUICK = { race: ['race solo'], kart: ['kart solo'], check: ['scroll 360,640'], all: ['game golf alone', 'multiplayer lobby', 'mishap race', 'mishap kart'] };

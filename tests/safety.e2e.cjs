@@ -6,7 +6,7 @@ const part = process.argv[2] || 'check';
 // three.js itself complains about a lost picture, and that is one of the things we do to it here.
 const odd = (m) => m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text());
 test(async (b) => {
-  const open = async (o = {}) => { const p = await phone(b, { size: [320, 560], odd, ...o }); p.setDefaultTimeout(30000); return p; };
+  const open = async (o = {}) => { const p = await phone(b, { size: [320, 560], odd, draw: /heal|back/.test(part) ? 0.5 : 0, ...o }); p.setDefaultTimeout(30000); return p; };
   const wait = (p, f, ms = 60000) => p.waitForFunction(f, null, { timeout: ms, polling: 60 });
   const at = (p, s) => wait(p, `(() => { const g = window.__game.game; return g.phase === 'aim' && g.stage === '${s}' && performance.now() > g.readyAt; })()`);
   const solo = async (p, url = HOME) => { await p.goto(url); await p.fill('#home-me input', 'Gran'); await p.click('#b-solo'); for (let k = 0; k < 2; k++) await p.locator('#roster .x').first().click(); await p.click('#b-start'); await at(p, 'move'); };
@@ -24,7 +24,7 @@ test(async (b) => {
     const breaks = { 'drawing one event': () => { const v = window.__game.view, o = v.event; let k = 0; v.event = function (e) { if (k++ < 1) throw new Error('on purpose'); v.event = o; return o.call(v, e); }; }, 'a frame while aiming': () => { const v = window.__game.view, o = v.setAim; v.setAim = () => { v.setAim = o; throw new Error('on purpose'); }; window.__game.game.dirty = true; }, 'half the match state': () => { window.__game.game.S.players = null; } };
     for (const [name, f] of Object.entries(breaks)) {
       const was = await n(); await at(p, 'move'); if (name !== 'half the match state') { await fire(p); await at(p, 'aim'); } await p.evaluate(f); if (name === 'drawing one event') await fire(p);
-      await p.waitForTimeout(600); for (let k = 0; k < 60 && (await n()) <= was; k++) { await p.evaluate(() => { const g = window.__game.game; if (g.phase === 'aim' && performance.now() > g.readyAt) g.fire(); }); await p.waitForTimeout(400); }
+      await p.waitForTimeout(600); for (let k = 0; k < 60 && (await n()) <= was; k++) { await p.evaluate(() => { const g = window.__game.game; if (g.phase === 'aim' && performance.now() > g.readyAt) document.getElementById('fire').click(); /* like a finger: whatever goes wrong now is for the page to solve */ }); await p.waitForTimeout(400); }
       assert.ok(await n() > was, 'the match went on after breaking ' + name); console.log('ok healed after breaking', name);
     }
     assert.ok(errs.length >= 3 && errs.every((e) => /on purpose|null/.test(e)), errs.join('\n')); errs.length = 0;

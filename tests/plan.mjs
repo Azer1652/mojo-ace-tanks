@@ -23,7 +23,7 @@ const needs = Object.fromEntries(GAMES.map((g) => [g, reach(own(g))])), shell = 
 
 /** What a changed file is about: some of the games, the check page, nothing, or (null) everything. */
 export function about(f) {
-  if (/^(README\.md|\.gitignore|art\/|icons\/|sounds\/LICENSE)/.test(f)) return [];
+  if (/^(README\.md|\.gitignore|art\/|icons\/|sounds\/LICENSE|tests\/seconds\.json)/.test(f)) return [];
   if (/^tests\/[a-z]+\.test\.mjs$/.test(f)) return []; // those always run
   let m = f.match(/^tests\/([a-z]+)\.e2e\.cjs$/); if (m) return ['test:' + m[1]];
   m = f.match(/^(?:css|sounds)\/([a-z]+)\.(?:css|mp3)$/); if (m && GAMES.includes(m[1])) return GAMES.filter((g) => g === m[1] || own(m[1]).some((o) => m[1] !== 'tanks' && needs[g].has(o)));
@@ -36,13 +36,19 @@ export function choose(files) {
 }
 
 // ---------- who does what ----------
-const TARGET = 230, MOST = 20; // seconds of work for one computer, and how many of them GitHub lends us at the same time
-/** Fair shares: one more computer for whichever kind has the most to do, until it is enough or there are no more. Then the longest test first, always to whoever has the least to do. */
+const TARGET = 150, MOST = 20; // seconds of work for one computer, and how many of them GitHub lends us at the same time
+/** Tests over n computers: the longest first, and always to whoever has the least to do. secs: how long that computer is busy. */
+function pack(kind, tests, n) {
+  const share = Array.from({ length: n }, () => ({ sum: 0, tests: [] })); for (const t of [...tests].sort((a, b) => b.secs - a.secs)) { const s = share.reduce((a, q) => (q.sum < a.sum ? q : a)); s.sum += t.secs; s.tests.push(t); }
+  return share.map((s) => ({ tests: s.tests.map((t) => t.name).join(';'), secs: Math.round(Math.max(s.sum / KINDS[kind], s.tests[0].secs)) }));
+}
+/** Fair shares: one more computer for whoever would be the last to finish, until it is enough or there are no more. */
 export function divide(tests) {
-  const out = [], kinds = Object.keys(KINDS).map((kind) => { const l = tests.filter((t) => t.kind === kind).sort((a, b) => b.secs - a.secs); return { kind, l, n: 1, all: l.reduce((a, t) => a + t.secs, 0) / KINDS[kind] }; }).filter((k) => k.l.length);
-  for (let n = kinds.length; n < MOST; n++) { const k = kinds.reduce((a, q) => (q.all / q.n > a.all / a.n ? q : a)); if (k.all / k.n <= TARGET) break; k.n++; }
-  for (const { kind, l, n } of kinds) { const share = Array.from({ length: n }, () => ({ secs: 0, tests: [] })); for (const t of l) { const s = share.reduce((a, q) => (q.secs < a.secs ? q : a)); s.secs += t.secs; s.tests.push(t.name); } share.forEach((s, k) => out.push({ kind, name: `${kind} ${k + 1} of ${n}`, tests: s.tests.join(';'), secs: Math.round(s.secs / KINDS[kind]) })); }
-  return out;
+  const longest = (share) => Math.max(...share.map((s) => s.secs)), kinds = Object.keys(KINDS).map((kind) => ({ kind, l: tests.filter((t) => t.kind === kind) })).filter((k) => k.l.length); for (const k of kinds) k.share = pack(k.kind, k.l, 1);
+  for (let n = kinds.length; n < MOST; n++) { // one test cannot be split: with that alone on a computer, it is as quick as it gets
+    const more = kinds.filter((k) => longest(k.share) > Math.max(TARGET, ...k.l.map((t) => t.secs))); if (!more.length) break; const k = more.reduce((a, q) => (longest(q.share) > longest(a.share) ? q : a)); k.share = pack(k.kind, k.l, k.share.length + 1);
+  }
+  return kinds.flatMap(({ kind, share }) => share.map((s, k) => ({ kind, name: `${kind} ${k + 1} of ${share.length}`, ...s })));
 }
 
 /** The last commit in this history that a check on GitHub liked, or else what is live. Whatever came before was tested then. */
