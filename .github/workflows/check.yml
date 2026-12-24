@@ -94,9 +94,11 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium chromium firefox, chromium safari, chromium iphone] # a Mac also swaps the seats: safari chromium
-        # GitHub is often short of Macs. That must not look like a broken game in the morning.
+        # GitHub is often short of Macs, and then a check takes forever. They only join in when someone starts this by hand (Run workflow).
         event: ["${{ github.event_name }}"]
         exclude:
+          - { event: push, browsers: chromium safari }
+          - { event: push, browsers: chromium iphone }
           - { event: schedule, browsers: chromium safari }
           - { event: schedule, browsers: chromium iphone }
     steps:
