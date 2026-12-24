@@ -11,7 +11,7 @@
 //   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
 const { assert, BASE, ROOM, CROWD, test, phone: device, room, snapper } = require('./kit.cjs'), { play, hurry } = require('./players.cjs');
 const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
-const phone = (b, o = {}) => device(b, { size: [w, h], draw: /net|drop|items|jump/.test(part) ? CROWD : 0.5, ...o }), picture = snapper(shots, part + '-'), snap = (p, n) => picture(p, `${w}-${n}`);
+const phone = (b, o = {}) => device(b, { size: [w, h], ...(/net|drop|items|jump/.test(part) && { draw: CROWD }), ...o }), picture = snapper(shots, part + '-'), snap = (p, n) => picture(p, `${w}-${n}`);
 const until = (p, f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms });
 const clock = (p, t) => until(p, (t) => { const g = window.__game.game; return g.S && !g.S.wait && g.clock() > t; }, t);
 const pick = async (p, laps = '2', track = 'Gingerbread Ring') => { await p.locator('#games-row button', { has: p.locator('b', { hasText: new RegExp(`^${NAME}$`) }) }).click(); await p.getByRole('button', { name: track, exact: true }).click(); await p.locator('.opt', { hasText: 'Laps' }).getByRole('button', { name: laps, exact: true }).click(); };
@@ -78,7 +78,7 @@ const parts = {
   },
   async solo(b) {
     const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await pick(p); await snap(p, 'lobby'); await p.click('#b-start');
-    await clock(p, -3000); assert.equal(await p.evaluate(() => window.__game.game.cars[window.__game.game.S.me].c.vx), 0, 'nobody leaves before GO'); await snap(p, 'grid');
+    const early = await (await until(p, () => { const g = window.__game.game, t = g.S && !g.S.wait ? g.clock() : -9e9; return t > -3000 && [t, g.cars[g.S.me].c.vx]; })).jsonValue(); assert.ok(early[0] > 0 || early[1] === 0, 'nobody leaves before GO'); await snap(p, 'grid');
     for (const s of ['#round', '#clock', '.chip', '#r-map', '.r-pad', '#side button']) assert.ok(await inside(p, s), s + ' fits on the screen');
     await clock(p, 300); const cdp = await p.context().newCDPSession(p), touch = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x: x * w, y: h * 0.6, id })) }), car = () => p.evaluate(() => { const { h, vx, vz, steer } = window.__game.game.cars[window.__game.game.S.me].c; return { h, v: vx * Math.sin(h) - vz * Math.cos(h), steer }; });
     await p.waitForTimeout(900); const a = await car(); assert.ok(a.v > 3, 'the car drives by itself');

@@ -10,7 +10,7 @@ const over = (p) => until(`${p.nick} sees the results`, () => results(p), 150000
 
 const parts = {
   async alone(b) {
-    const p = await open(b, 'Ann', { draw: 0.5 }); await p.click('#b-solo'); await choose(p, kind, until, {});
+    const p = await open(b, 'Ann'); await p.click('#b-solo'); await choose(p, kind, until, {});
     // Every button in the lobby does something, and none sticks out.
     const n = await p.locator('#settings .opt').count(); for (let i = 0; i < n; i++) { const o = p.locator('#settings .opt').nth(i); for (let k = 0; k < Math.min(4, await o.locator('button').count()); k++) { const x = o.locator('button').nth(k); await x.click(); await until('the setting is chosen', () => x.evaluate((e) => e.classList.contains('on')), 5000); } }
     assert.ok(await p.evaluate(() => { const l = document.querySelector('#lobby'); return l.scrollWidth <= l.clientWidth + 1; }), 'the lobby is not wider than the phone'); await snap(p, 'lobby');
@@ -22,7 +22,7 @@ const parts = {
     await p.click('#b-again'); await starts(p); await until('a new match', async () => !(await screens(p))); await p.click('#b-menu'); assert.ok((await p.textContent('#m-help-t')).trim(), 'the menu explains the game'); await p.click('#m-leave'); await until('home again', () => p.evaluate(() => !!window.__game.game.demo && !document.getElementById('home').hidden));
   },
   async shared(b) {
-    const p = await open(b, 'Tom', { draw: 0.5 }), had = new Set(); await p.click('#b-pass'); await p.fill('#local-name', 'Gran'); await p.click('#local-add'); await p.click('#b-bot'); await choose(p, kind, until); await p.click('#b-start'); await starts(p); await play(p, kind); // the first may already have the phone in hand
+    const p = await open(b, 'Tom'), had = new Set(); await p.click('#b-pass'); await p.fill('#local-name', 'Gran'); await p.click('#local-add'); await p.click('#b-bot'); await choose(p, kind, until); await p.click('#b-start'); await starts(p); await play(p, kind); // the first may already have the phone in hand
     await until('the results', async () => {
       if (await p.isVisible('#pass')) { await snap(p, 'pass'); await p.click('#pass-go'); await play(p, kind); p.hurried = false; }
       if (await results(p)) return true; const n = await inside(p, kind) && await who(p, kind); if (n) had.add(n); if (!p.hurried && n && await going(p, kind)) { p.hurried = true; await hurry(p, kind); }

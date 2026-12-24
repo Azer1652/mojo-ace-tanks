@@ -3,7 +3,7 @@
 const { assert, BASE, test, phone, wrong } = require('./kit.cjs');
 const part = process.argv[2] || 'replay', [w, h] = (process.argv[3] || '360,740').split(',').map(Number), shots = process.argv[4], tag = (w < h ? 'p' : 'l') + '-film-' + part;
 test(async (b) => {
-  const p = await phone(b, { size: [w, h], draw: 0.4, odd: (m) => /no replay/.test(m.text()) || wrong(m) });
+  const p = await phone(b, { size: [w, h], odd: (m) => /no replay/.test(m.text()) || wrong(m) });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
   const film = (f, ms = 40000) => p.waitForFunction(f, null, { timeout: ms, polling: 50 });
   const at = (s) => film(`(() => { const g = window.__game.game; return g.phase === 'aim' && g.stage === '${s}' && performance.now() > g.readyAt; })()`);

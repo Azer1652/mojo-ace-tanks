@@ -4,7 +4,7 @@
 const { assert, BASE, test, phone } = require('./kit.cjs');
 const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = process.argv[3], tag = w < h ? 'p' : 'l';
 test(async (b) => {
-  const p = await phone(b, { size: [w, h], draw: process.env.SLOW ? 0 : 0.4 });
+  const p = await phone(b, { size: [w, h], ...(process.env.SLOW && { draw: 0 }) });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-ck-${n}.png` }); };
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 45000 });
   await p.goto(BASE); await p.evaluate(() => localStorage.setItem('mat-guide', '["Arthur"]')); await p.reload();
@@ -27,22 +27,22 @@ test(async (b) => {
   await p.evaluate(() => { const box = document.getElementById('cracker'), g = window.__game.game; window.seen = { open: 0, clash: 0, banner: '' }; const f = () => { if (!box.hidden) { window.seen.open++; if (g.phase === 'aim') window.seen.clash++; } if (!document.getElementById('banner').hidden) window.seen.banner = document.getElementById('banner').textContent; requestAnimationFrame(f); }; f(); });
   await p.locator('#fire').tap(); await at('aim'); await p.locator('#fire').tap();
   if (process.env.SLOW) await p.evaluate(() => { const g = window.__game.game, f = g.frame.bind(g); g.frame = (dt) => f(g.phase === 'resolve' ? dt * 0.4 : dt); }); // a phone that cannot keep up
-  await p.waitForFunction((slow) => !document.getElementById('cracker').hidden || (slow && window.seen.banner.includes('Moon')), !!process.env.SLOW, { timeout: 60000 }); await snap('pull');
+  await p.waitForFunction(() => window.seen.open || window.seen.banner.includes('Moon'), null, { timeout: 60000 }); await snap('pull');
   if (process.env.SLOW) {
     await at('move'); const s = await p.evaluate(() => window.seen); assert.equal(s.clash, 0); assert.match(s.banner, /Moon gravity/);
     console.log('ok slow phone: cracker cut short, rule shown as banner'); return;
   }
-  await p.waitForSelector('#cracker.answer', { timeout: 15000 }); await p.waitForTimeout(500);
+  // On a computer that falls behind, the next stage overtakes the cracker. Then the rule moves to a banner, which is checked below.
+  await p.waitForFunction(() => { const c = document.getElementById('cracker'); return c.hidden || c.classList.contains('answer'); }, null, { timeout: 15000 }); await p.waitForTimeout(500);
   const joke = await p.evaluate(() => [document.getElementById('ck-q').textContent, document.getElementById('ck-a').textContent]); assert.ok(joke[0].length > 10 && joke[1].length > 4);
-  // On a very slow machine the next stage can overtake the cracker, even before the rule is out. Then the rule moves to a banner, which is checked below.
   await p.waitForFunction(() => { const c = document.getElementById('cracker'); return c.hidden || c.classList.contains('rule'); }, null, { timeout: 30000 }); await p.waitForTimeout(600); await snap('rule');
   if (await p.locator('#cracker').isVisible()) assert.match(await p.locator('#ck-rule').textContent(), /Moon gravity/);
   const over = await p.evaluate(() => { const r = document.getElementById('ck-box').getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }); assert.ok(!over, 'fits the screen');
   const late = await p.locator('#cracker').isHidden();
   if (!late) { await p.locator('#cracker').tap({ timeout: 5000 }); assert.ok(await p.locator('#cracker').isHidden()); }
   await at('move');
-  const seen = await p.evaluate(() => window.seen); assert.ok(seen.open > 5); assert.equal(seen.clash, 0, 'never driving with the cracker open');
-  if (late) assert.match(seen.banner, /Moon gravity/); console.log(late ? 'note: stage overtook the cracker, rule shown as banner' : 'ok closed with a tap');
+  const seen = await p.evaluate(() => window.seen); assert.ok(late || seen.open > 5); assert.equal(seen.clash, 0, 'never driving with the cracker open');
+  if (late) { assert.match(seen.banner, /Moon gravity/); assert.ok(await p.evaluate(() => window.__pace.lost) > 1500, 'the cracker was cut short, but this computer kept up'); } console.log(late ? 'note: stage overtook the cracker, rule shown as banner' : 'ok closed with a tap');
   const now = await p.evaluate(() => { const { game: g, ses } = window.__game; return { same: g.S.twist === ses.host.S.twist && g.S.twist === 'moon', round: document.getElementById('round').textContent, out: [...document.querySelectorAll('#hud header > *')].filter((e) => e.offsetParent).some((e) => e.getBoundingClientRect().right > innerWidth) }; });
   assert.ok(now.same); assert.match(now.round, /2\/8.*🌙/u); assert.ok(!now.out);
   await p.locator('#fire').tap(); await at('aim'); assert.match(await p.locator('#toasts').textContent(), /Moon gravity/); await snap('aim');

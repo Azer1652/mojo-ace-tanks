@@ -6,7 +6,7 @@ const part = process.argv[2] || 'check';
 // three.js itself complains about a lost picture, and that is one of the things we do to it here.
 const odd = (m) => m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text());
 test(async (b) => {
-  const open = async (o = {}) => { const p = await phone(b, { size: [320, 560], odd, draw: /heal|back/.test(part) ? 0.5 : 0, ...o }); p.setDefaultTimeout(30000); return p; };
+  const open = async (o = {}) => { const p = await phone(b, { size: [320, 560], odd, ...(/heal|back/.test(part) ? {} : { draw: 0 }), ...o }); p.setDefaultTimeout(30000); return p; };
   const wait = (p, f, ms = 60000) => p.waitForFunction(f, null, { timeout: ms, polling: 60 });
   const at = (p, s) => wait(p, `(() => { const g = window.__game.game; return g.phase === 'aim' && g.stage === '${s}' && performance.now() > g.readyAt; })()`);
   const solo = async (p, url = HOME) => { await p.goto(url); await p.fill('#home-me input', 'Gran'); await p.click('#b-solo'); for (let k = 0; k < 2; k++) await p.locator('#roster .x').first().click(); await p.click('#b-start'); await at(p, 'move'); };

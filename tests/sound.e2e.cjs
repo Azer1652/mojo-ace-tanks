@@ -10,7 +10,7 @@ const [part = 'files', folder] = process.argv.slice(2);
 const odd = (m) => (m.type() === 'error' && !/404|net::ERR|Failed to load/.test(m.text())) || /no sound/.test(m.text());
 const until = (p, f, a, ms = 40000) => p.waitForFunction(f, a, { timeout: ms });
 async function open(b, o = {}) {
-  const p = await phone(b, { odd, draw: 0.4 }); p.asked = [];
+  const p = await phone(b, { odd }); p.asked = [];
   p.on('request', (r) => { const m = /sounds\/(\w+)\.mp3/.exec(r.url()); if (m) p.asked.push(m[1]); }); if (o.missing) await p.route('**/sounds/*.mp3*', (r) => r.fulfill({ status: 404, body: 'gone' }));
   // Keeps a list of what is started, so that the test can hear with its eyes.
   await p.addInitScript(() => { window.heard = []; const s = AudioScheduledSourceNode.prototype, start = AudioBufferSourceNode.prototype.start, on = OscillatorNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.heard.push({ at: a[1] || 0, d: this.buffer ? this.buffer.duration : 0, loop: this.loop }); return start.apply(this, a); }; OscillatorNode.prototype.start = function (...a) { window.heard.push({ simple: true }); return on.apply(this, a); }; void s; });

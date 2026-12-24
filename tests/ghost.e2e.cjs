@@ -3,7 +3,7 @@
 const { assert, BASE, test, phone } = require('./kit.cjs');
 const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').split(',').map(Number), shots = process.argv[4], tag = (w < h ? 'p' : 'l') + '-gh-' + part;
 test(async (b) => {
-  const p = await phone(b, { size: [w, h], draw: 0.4 });
+  const p = await phone(b, { size: [w, h] });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 40000 });
   const inside = (sel) => p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }, sel);

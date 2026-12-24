@@ -1,7 +1,7 @@
 // What every test in a browser needs: a browser, phones, waiting for something, fingers, and a room full of people.
 // A test is  test(async (b) => { ... })  where b is the browser: see tests/scroll.e2e.cjs for a small one. It fails when something
 // goes wrong in a page too, and then it tells what was on every screen. For a new game, start with tests/players.cjs.
-// BASE=<address> plays somewhere else than on http://localhost:8123/. `room` needs a PeerServer on port 9000 as well (tests/run.mjs starts both).
+// TELL=1 tells that also when all is well. BASE=<address> plays somewhere else than on http://localhost:8123/. `room` needs a PeerServer on port 9000 as well (tests/run.mjs starts both).
 const path = require('node:path'), assert = require('node:assert/strict'), { chromium } = require('playwright'), light = require('./light.cjs');
 
 const BASE = process.env.BASE || 'http://localhost:8123/', ROOM = BASE + '?peer=127.0.0.1:9000';
@@ -14,11 +14,13 @@ const wrong = (m) => /resync/.test(m.text()) || (m.type() === 'error' && /Error|
 async function until(what, fn, ms = 45000) { const from = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - from > ms) throw new Error('timed out: ' + what); await sleep(120); } }
 /** A chromium without a graphics chip, in which two pages can find each other. */
 const launch = (more = []) => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', ...more] });
+/** Keeps an eye on the computer. The games count at most a tenth of a second for each picture: with less than ten a second, a page falls behind on the referee. */
+const PACE = () => { const o = (window.__pace = { from: performance.now(), last: performance.now(), steps: 0, lost: 0, worst: 0 }), go = () => { const t = performance.now(), d = t - o.last; o.last = t; o.steps++; o.lost += Math.max(0, d - 100); o.worst = Math.max(o.worst, d); requestAnimationFrame(go); }; requestAnimationFrame(go); };
 /** A phone. size: [360, 740]. draw: the share of its time for drawing, or [share, least time between two pictures], see light.cjs; 0 for as much as it likes. odd: which messages are wrong. Anything else goes to Playwright. */
-async function phone(b, { size = [360, 740], draw = 0.5, odd = wrong, name = 'phone', ...more } = {}) {
+async function phone(b, { size = [360, 740], draw = [0.3, 200], odd = wrong, name = 'phone', ...more } = {}) {
   const p = await (await b.newContext({ viewport: { width: +size[0], height: +size[1] }, hasTouch: true, isMobile: true, ...more })).newPage(); p.nick = name; pages.push(p);
   p.on('pageerror', (e) => errs.push(p.nick + ': ' + (e.stack || e))); p.on('console', (m) => { if (odd(m)) errs.push(p.nick + ': ' + m.text().slice(0, 900)); });
-  if (draw) await p.addInitScript(light(...[draw].flat())); return p;
+  await p.addInitScript(PACE); if (draw) await p.addInitScript(light(...[draw].flat())); return p;
 }
 /** A phone on which the game is open, and somebody typed a name. */
 async function open(b, name, { url = BASE, ...o } = {}) { const p = await phone(b, { name, ...o }); await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p; }
@@ -48,13 +50,13 @@ const snapper = (folder, first = '') => async (p, name) => { if (folder) await p
 async function tell() {
   for (const p of pages) if (!p.isClosed()) console.error('on', p.nick + ':', await Promise.race([sleep(5000).then(() => 'no answer'), p.evaluate(() => {
     const w = window.__game, g = w && w.game, id = (x) => document.getElementById(x); if (!g) return location.href; const S = g.S, seen = (e) => e && !e.hidden && e.textContent;
-    return JSON.stringify({ screens: [...document.querySelectorAll('.screen, .veil')].filter((e) => !e.hidden).map((e) => e.id).join(), game: document.body.dataset.game, demo: !!g.demo, phase: g.phase, stage: g.stage, n: S && (S.n ?? S.h), clock: S && g.clock ? Math.round(g.clock()) : undefined, link: seen(id('link')) || undefined, status: seen(id('status')) || undefined });
+    return JSON.stringify({ screens: [...document.querySelectorAll('.screen, .veil')].filter((e) => !e.hidden).map((e) => e.id).join(), game: document.body.dataset.game, demo: !!g.demo, phase: g.phase, stage: g.stage, n: S && (S.n ?? S.h), clock: S && g.clock ? Math.round(g.clock()) : undefined, link: seen(id('link')) || undefined, status: seen(id('status')) || undefined, ...(({ from, steps, lost, worst }) => ({ 'steps a second': Math.round((steps / (performance.now() - from)) * 1000), 'seconds lost': +(lost / 1000).toFixed(1), 'longest standstill': +(worst / 1000).toFixed(1) }))(window.__pace) });
   }).catch((e) => String(e).slice(0, 200))]));
 }
 /** The whole test, from starting the browser to the last word. */
 async function test(play, args = []) {
   const name = path.basename(process.argv[1]).split('.')[0]; let b;
-  try { b = await launch(args); await play(b); assert.deepEqual(errs, []); console.log('ALL OK', name, process.argv.slice(2).join(' ')); }
+  try { b = await launch(args); await play(b); assert.deepEqual(errs, []); if (process.env.TELL) await tell(); console.log('ALL OK', name, process.argv.slice(2).join(' ')); }
   catch (e) { console.error('FAIL', String((e && e.stack) || e).slice(0, 1800)); for (const x of errs) console.error('in a page:', x); await tell().catch(() => {}); process.exitCode = 1; }
   if (b) await Promise.race([b.close(), sleep(10000)]); process.exit();
 }
