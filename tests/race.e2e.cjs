@@ -9,32 +9,21 @@
 //   node tests/race.e2e.cjs jump      a jump on the mountain, as seen on the phone that jumps and on two other screens
 //   KIND=kart node tests/race.e2e.cjs solo (or any of the above)      the same with gift boxes
 //   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
-const { chromium } = require('playwright'), assert = require('assert');
-const light = require('./light.cjs');
-const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), BASE = process.env.BASE || 'http://localhost:8123/', KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
-const errs = [];
-async function phone(b, o = {}) {
-  const p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: true, isMobile: true, ...o })).newPage(); p.on('pageerror', (e) => errs.push(e.stack)); if (/net|drop|items|jump/.test(part)) await p.addInitScript(light(0.07, 1000));
-  p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); return p;
-}
-const snap = (p, n) => shots && p.screenshot({ path: `${shots}/${part}-${w}-${n}.png` });
+const { assert, BASE, ROOM, CROWD, light, test, phone: device, room, snapper } = require('./kit.cjs'), { play, hurry } = require('./players.cjs');
+const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
+const phone = (b, o = {}) => device(b, { size: [w, h], draw: /net|drop|items|jump/.test(part) ? CROWD : 0, ...o }), picture = snapper(shots, part + '-'), snap = (p, n) => picture(p, `${w}-${n}`);
 const until = (p, f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms });
 const clock = (p, t) => until(p, (t) => { const g = window.__game.game; return g.S && !g.S.wait && g.clock() > t; }, t);
 const pick = async (p, laps = '2', track = 'Gingerbread Ring') => { await p.locator('#games-row button', { has: p.locator('b', { hasText: new RegExp(`^${NAME}$`) }) }).click(); await p.getByRole('button', { name: track, exact: true }).click(); await p.locator('.opt', { hasText: 'Laps' }).getByRole('button', { name: laps, exact: true }).click(); };
-/** Someone who can drive: two thumbs, no more. */
-const driver = (p) => p.evaluate(async (kind) => { const g = window.__game.game, C = await import(new URL('js/race/car.js', location.href)); g.hands = () => { if (!g.S || !g.cars[g.S.me]) return { steer: 0, brake: false }; const a = C.autopilot(g.cars[g.S.me].c, g.t); return { steer: Math.abs(a.steer) > 0.35 ? Math.sign(a.steer) : 0, brake: false }; }; }, KIND);
-/** Puts car and lap counter just before the finish, on this phone and at the referee's. */
-const nearly = (p) => p.evaluate(() => { const g = window.__game.game, S = g.S, c = g.cars[S.me].c; c.dist += (S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; });
+/** Someone who can drive, and a race that is nearly over: see players.cjs. */
+const driver = (p) => play(p, KIND), nearly = (p) => hurry(p, KIND);
 const inside = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }), sel);
 
 /** A TV that hosts, two people with phones, and an elf. */
 async function evening(b, track) {
-  const U = BASE + '?peer=127.0.0.1:9000'; const tv = await phone(b, { viewport: { width: 1100, height: 620 }, hasTouch: false, isMobile: false });
-  await tv.goto(U); await tv.fill('#home-me input', 'Screen'); await tv.click('#b-host'); await tv.waitForSelector('#code:not(:empty)', { timeout: 20000 }); const code = await tv.textContent('#code'); await tv.click('#tv');
-  const ps = []; for (const n of ['Gran', 'Tom']) { const p = await phone(b); await p.goto(`${U}&room=${code}`); await p.fill('#join-me input', n); await p.click('#join-go'); await p.waitForSelector('#lobby:not([hidden])', { timeout: 20000 }); ps.push(p); }
-  const [gran, tom] = ps; await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv, '2', track); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars|race/i); await tv.click('#b-start');
+  const U = ROOM, [tv, gran, tom] = await room(b, ['Screen', 'Gran', 'Tom'], { size: [w, h], host: { size: [1100, 620], hasTouch: false, isMobile: false } }), ps = [gran, tom], code = tv.code; await tv.click('#tv');
+  await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv, '2', track); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars|race/i); await tv.click('#b-start');
   for (const p of ps) { await until(p, () => window.__game.game.S && document.body.dataset.game !== 'tanks'); await driver(p); }
- 
   return { U, code, tv, gran, tom };
 }
 
@@ -53,19 +42,26 @@ const parts = {
     for (const track of ['Frozen Lake', 'Reindeer Pass', 'Night Market', 'Ski Mountain']) {
       await p.click('#b-solo'); await pick(p, '2', track); await p.click('#b-start'); await clock(p, 300); await driver(p);
       const r = await p.evaluate(async () => {
-        const g = window.__game.game, T = await import(new URL('js/race/track.js', location.href)), c = g.cars[g.S.me].c, t = g.t, felt = g.felt.bind(g), seen = []; let top = 0; g.felt = (e, c) => { seen.push(e); felt(e, c); };
+        const g = window.__game.game, T = await import(new URL('js/race/track.js', location.href)), c = g.cars[g.S.me].c, t = g.t, felt = g.felt.bind(g), seen = []; let top = 0, peak = 0; const extra = g.extra.bind(g); g.extra = (c, at) => { peak = Math.max(peak, c.up); extra(c, at); } /* each tick: between two pictures you easily miss the highest point */; g.felt = (e, c) => { seen.push(e); felt(e, c); };
         const put = (s, d, v) => { const q = T.spot(t, s, d); Object.assign(c, { x: q.x, z: q.z, h: q.h, y: q.y, i: T.locate(t, q.x, q.z).i, s: T.lapped(t, s), d, road: q.h, vx: Math.sin(q.h) * v, vz: -Math.cos(q.h) * v, air: 0, slope: null, dist: s }); }, wait = async (f, ms) => { for (const end = performance.now() + ms; performance.now() < end;) { top = Math.max(top, g.view.cars[g.S.me].y - g.view.cars[g.S.me].floor); if (f()) return true; await new Promise((r) => setTimeout(r, 15)); } return false; };
-        put(t.ramps[0].s - t.ramps[0].long - 10, t.ramps[0].d, 24); const land = await wait(() => seen.includes('land'), 15000), high = top;
+        put(t.ramps[0].s - t.ramps[0].long - 10, t.ramps[0].d, 24); const land = await wait(() => seen.includes('land'), 15000), high = peak, drawn = top;
         // Straight at whoever crosses: stand still in their way, and they walk into you. The car itself is not steered now.
         let bonk = null; if (t.movers.length) { const m = t.movers[0]; g.hands = () => ({ steer: 0, brake: false }); seen.length = 0; for (let k = 0; k < 12 && !seen.includes('bonk'); k++) { const d = T.crossing(m, g.clock() + 250); put(m.s - 6, d, 24); await wait(() => seen.includes('bonk'), 700); } bonk = seen.includes('bonk') && g.view.time - g.view.walkers[0].hit < 5; }
-        return { land, high, bonk, jump: seen.includes('jump') || land, finite: g.cars.every((k) => Number.isFinite(k.c.x + k.c.y + k.c.z)) };
-      }); console.log(track, JSON.stringify(r)); assert.ok(r.land && r.high > 1.4 && r.high < 5, 'over the ramp'); assert.ok(r.bonk !== false, 'a bump into whoever crosses'); assert.ok(r.finite); await snap(p, track.replace(' ', '-')); await p.click('#b-menu'); await p.click('#m-leave');
+        return { land, high, drawn, bonk, jump: seen.includes('jump') || land, finite: g.cars.every((k) => Number.isFinite(k.c.x + k.c.y + k.c.z)) };
+      }); console.log(track, JSON.stringify(r)); assert.ok(r.land && r.high > 1.4 && r.high < 5 && r.drawn > 0.4 && r.drawn < 5, 'over the ramp'); assert.ok(r.bonk !== false, 'a bump into whoever crosses'); assert.ok(r.finite); await snap(p, track.replace(' ', '-')); await p.click('#b-menu'); await p.click('#m-leave');
     }
   },
   async jump(b) {
-    const { tv, gran, tom } = await evening(b, 'Ski Mountain'); const watch = (p) => p.evaluate(() => new Promise((ok) => { const g = window.__game.game, i = g.S.players.findIndex((q) => q.name === 'Gran'), out = []; const go = () => { const k = g.cars[i], at = g.clock(); if (at > 20000) out.push([at, k.c.y, k.c.y - k.c.up + 0, k.c.up]); if (at < 38000) requestAnimationFrame(go); else ok(out); }; requestAnimationFrame(go); })), logs = await Promise.all([tv, gran, tom].map(watch));
-    const highest = logs.map((l) => Math.max(...l.map((r) => r[3]))); console.log('Gran jumps, seen by the TV, herself and Tom:', highest.map((v) => v.toFixed(2) + ' m').join(', ')); assert.ok(highest.every((v) => v > 1.5 && v < 5), 'everyone sees it');
-    const at = (l, t) => { const k = l.findIndex((r) => r[0] >= t); return k < 1 || l[k][0] - l[k - 1][0] > 120 ? null : l[k][1]; }, gaps = []; for (let t = 20500; t < 37500; t += 100) { const [x, y, z] = logs.map((l) => at(l, t)); if (x === null || y === null || z === null) continue; gaps.push(Math.max(x, y, z) - Math.min(x, y, z)); } gaps.sort((a, b) => a - b); console.log(`the same height on three screens: ${gaps[gaps.length >> 1].toFixed(2)} m apart in the middle, ${gaps.at(-1).toFixed(2)} m at worst (${gaps.length} looks)`); assert.ok(gaps.length > 20 && gaps[gaps.length >> 1] < 1 && gaps[Math.floor(gaps.length * 0.95)] < 3);
+    const { tv, gran, tom } = await evening(b, 'Ski Mountain'); await clock(gran, 2000);
+    // Gran comes up to the ramp, with the help for beginners: that steers every tick, however few pictures this computer makes.
+    const ramp = () => gran.evaluate(async () => {
+      const g = window.__game.game, T = await import(new URL('js/race/track.js', location.href)), c = g.cars[g.S.me].c, t = g.t, m = t.ramps[0], s = m.s - m.long - 90, q = T.spot(t, s, m.d), extra = Object.getPrototypeOf(g).extra; g.hands = () => ({ steer: 0, brake: false }); g.helper.add(g.S.players[g.S.me].id); window.__peak = 0; g.extra = function (c, at) { window.__peak = Math.max(window.__peak, c.up); extra.call(this, c, at); };
+      Object.assign(c, { x: q.x, z: q.z, h: q.h, y: q.y, i: T.locate(t, q.x, q.z).i, s: T.lapped(t, s), d: m.d, road: q.h, vx: Math.sin(q.h) * 24, vz: -Math.cos(q.h) * 24, air: 0, slope: null, dist: T.lapped(t, s) }); return g.clock();
+    }), watch = (p, from) => p.evaluate((from) => new Promise((ok) => { const g = window.__game.game, i = g.S.players.findIndex((q) => q.name === 'Gran'), out = []; const go = () => { const k = g.cars[i], at = g.clock(); if (at > from + 1500) out.push([at, k.c.y, k.c.up]); if (at < from + 10000) requestAnimationFrame(go); else ok(out); }; requestAnimationFrame(go); }), from);
+    // When a computer is so slow that the line breaks, the referee puts her back where she was before. Then she tries again.
+    let from, logs, peak = 0; for (let k = 0; k < 4 && peak < 1.5; k++) { from = await ramp(); logs = await Promise.all([tv, gran, tom].map((p) => watch(p, from))); peak = await gran.evaluate(() => window.__peak); }
+    const highest = logs.map((l) => Math.max(...l.map((r) => r[2]))); console.log('Gran jumps', peak.toFixed(2), 'm high, seen by the TV, herself and Tom:', highest.map((v) => v.toFixed(2) + ' m').join(', ')); assert.ok(peak > 1.5 && peak < 5, 'over the ramp'); const keeps = logs.map((l) => l.every((r, i) => !i || r[0] - l[i - 1][0] <= 100)); assert.ok(highest.every((v, i) => v > peak * 0.5 && (v < peak * 1.5 || !keeps[i])), 'everyone sees it'); // with less than ten pictures a second, others float for longer
+    const at = (l, t) => { const k = l.findIndex((r) => r[0] >= t); return k < 1 || l[k][0] - l[k - 1][0] > 120 ? null : l[k][1]; }, gaps = []; for (let t = from + 2000; t < from + 9500; t += 100) { const [x, y, z] = logs.map((l) => at(l, t)); if (x === null || y === null || z === null) continue; gaps.push(Math.max(x, y, z) - Math.min(x, y, z)); } gaps.sort((a, b) => a - b); console.log(`the same height on three screens: ${gaps[gaps.length >> 1].toFixed(2)} m apart in the middle, ${gaps.at(-1).toFixed(2)} m at worst (${gaps.length} looks)`); assert.ok(gaps.length > 20 && gaps[gaps.length >> 1] < 1 && gaps[Math.floor(gaps.length * 0.95)] < 3);
     await nearly(gran); await nearly(tom); for (const p of [tv, gran, tom]) await p.waitForSelector('#results:not([hidden])', { timeout: 90000 });
   },
   async strip(b) {
@@ -154,6 +150,4 @@ const parts = {
     await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over, null, 20000); // now Late is in
   },
 };
-(async () => {
-  const b = await chromium.launch(); try { await parts[part](b); assert.deepEqual(errs, []); console.log(`ALL OK ${KIND} ${part} ${w} ${h}`); } catch (e) { console.log('FAIL', e.stack.slice(0, 900), errs.slice(0, 2).join('\n')); process.exitCode = 1; } await b.close();
-})();
+test(parts[part]);

@@ -1,12 +1,9 @@
 // The shot of the match, the Family Cup and its podium. Needs a static server on 8123.
 // Run: node tests/film.e2e.cjs replay|cup [width,height] [folder for screenshots]
-const { chromium } = require('playwright');
-const assert = require('node:assert/strict');
+const { assert, BASE, test, phone, wrong } = require('./kit.cjs');
 const part = process.argv[2] || 'replay', [w, h] = (process.argv[3] || '360,740').split(',').map(Number), shots = process.argv[4], tag = (w < h ? 'p' : 'l') + '-film-' + part;
-(async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = []; await p.addInitScript(require('./light.cjs')(0.4));
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); p.on('console', (m) => { if (/resync|no replay/.test(m.text())) errs.push(m.text()); });
+test(async (b) => {
+  const p = await phone(b, { size: [w, h], draw: 0.4, odd: (m) => /no replay/.test(m.text()) || wrong(m) });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
   const film = (f, ms = 40000) => p.waitForFunction(f, null, { timeout: ms, polling: 50 });
   const at = (s) => film(`(() => { const g = window.__game.game; return g.phase === 'aim' && g.stage === '${s}' && performance.now() > g.readyAt; })()`);
@@ -14,7 +11,7 @@ const part = process.argv[2] || 'replay', [w, h] = (process.argv[3] || '360,740'
   const tidy = async () => assert.deepEqual(await p.evaluate(() => { const box = document.querySelector('#results .sheet').getBoundingClientRect(); return [...document.querySelectorAll('#results :is(li, li *, section, button)')].filter((e) => e.offsetParent && e.getBoundingClientRect().width).filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.left || r.right > box.right; }).map((e) => e.outerHTML.slice(0, 80)); }), [], 'results stay inside their card');
   // Makes this the last turn of the match, with everyone close enough to hit something.
   const last = () => p.evaluate(() => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host.S]) { S.round = S.cfg.rounds; if (S.cfg.turns) S.turn = S.players.length - 1; S.crates = []; S.players.forEach((q, i) => { q.x = i * 5 - 7; q.z = 4 + (i % 2) * 5; q.hand = ['coal', 'bauble']; q.score = 90 - i * 20; }); } g.view.refresh(); });
-  await p.goto('http://localhost:8123/'); await p.fill('#home-me input', 'Gran');
+  await p.goto(BASE); await p.fill('#home-me input', 'Gran');
 
   if (part === 'replay') {
     await p.click('#b-solo'); assert.equal(await p.locator('#settings', { hasText: 'Family Cup' }).count(), 0, 'no cup against elves only');
@@ -56,5 +53,4 @@ const part = process.argv[2] || 'replay', [w, h] = (process.argv[3] || '360,740'
     await p.locator('#f-skip').tap(); await p.waitForSelector('#results:not([hidden])'); const end = await rows(); assert.equal(end.length, 4, 'tom and Tom are the same person: ' + end.join()); assert.match(await p.textContent('#res-cup'), /counted double/); assert.equal(await p.textContent('#b-again'), 'Start a new cup'); await p.waitForTimeout(300); await snap('6'); await tidy(); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('mat-cup')).done), true, 'kept, in case the page reloads now');
     await p.locator('#b-again').click(); await film('window.__game.game.phase !== "over"'); assert.equal(await p.evaluate(() => window.__game.game.view.leaders.size), 0); console.log('ok podium:', end.join(', '));
   }
-  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK film', part, w, h);
-})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
+});

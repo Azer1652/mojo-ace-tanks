@@ -1,15 +1,12 @@
 // The first-round guide on a shared phone: everyone gets their own, Skip ends it
 // for one person only, and half-finished ones carry on. Needs a static server on
 // 8123 and Playwright. Run: node tests/guide.e2e.cjs [folder for screenshots]
-const { chromium } = require('playwright');
-const assert = require('node:assert/strict');
+const { assert, BASE, test, phone } = require('./kit.cjs');
 const shots = process.argv[2];
-(async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: 240, height: 480 }, hasTouch: true, isMobile: true })).newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); });
+test(async (b) => {
+  const p = await phone(b, { size: [240, 480] });
   const hit = (id) => p.evaluate((id) => document.getElementById(id).click(), id);
-  await p.goto('http://localhost:8123/'); await p.fill('#home-me input', 'Arthur'); await hit('b-pass'); await p.fill('#local-name', 'Gran'); await hit('local-add'); await hit('b-start');
+  await p.goto(BASE); await p.fill('#home-me input', 'Arthur'); await hit('b-pass'); await p.fill('#local-name', 'Gran'); await hit('local-add'); await hit('b-start');
   // Takes the phone when it is handed over and drives nowhere.
   const turn = async (name) => {
     await p.waitForFunction((n) => !document.getElementById('pass').hidden && document.getElementById('pass-name').textContent === n, name, { timeout: 30000 }); await hit('pass-go');
@@ -28,5 +25,4 @@ const shots = process.argv[2];
   await turn('Arthur'); assert.equal(await text(), null, 'skipped for good');
   await hit('how-guide'); assert.match(await text(), /one finger/, 'back on request'); await hit('g-skip'); await hit('fire');
   await turn('Gran'); assert.match(await text(), /arrow/, 'carries on at the second gesture');
-  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK guide');
-})().catch((e) => { console.error('FAIL', e.message.slice(0, 600)); process.exit(1); });
+});

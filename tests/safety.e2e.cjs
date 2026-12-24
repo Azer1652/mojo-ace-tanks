@@ -1,12 +1,12 @@
 // The things that spoil an evening: a broken screen, a lost picture, the back
 // button, an old browser. Needs a static server on 8123 and a PeerServer on 9000.
 // Run: node tests/safety.e2e.cjs check|heal|gpu|back|old|soak
-const { chromium } = require('playwright');
-const assert = require('node:assert/strict');
-const part = process.argv[2] || 'check', HOME = 'http://localhost:8123/?peer=localhost:9000', args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'];
-(async () => {
-  const b = await chromium.launch({ args: part === 'old' ? [...args, '--disable-3d-apis'] : [...args, '--js-flags=--expose-gc'] }), errs = [];
-  const open = async (o = {}) => { const c = await b.newContext({ viewport: { width: 320, height: 560 }, hasTouch: true, isMobile: true, ...o }), p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); return p; };
+const { assert, ROOM: HOME, errs, test, phone } = require('./kit.cjs');
+const part = process.argv[2] || 'check';
+// three.js itself complains about a lost picture, and that is one of the things we do to it here.
+const odd = (m) => m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text());
+test(async (b) => {
+  const open = async (o = {}) => { const p = await phone(b, { size: [320, 560], odd, ...o }); p.setDefaultTimeout(30000); return p; };
   const wait = (p, f, ms = 60000) => p.waitForFunction(f, null, { timeout: ms, polling: 60 });
   const at = (p, s) => wait(p, `(() => { const g = window.__game.game; return g.phase === 'aim' && g.stage === '${s}' && performance.now() > g.readyAt; })()`);
   const solo = async (p, url = HOME) => { await p.goto(url); await p.fill('#home-me input', 'Gran'); await p.click('#b-solo'); for (let k = 0; k < 2; k++) await p.locator('#roster .x').first().click(); await p.click('#b-start'); await at(p, 'move'); };
@@ -70,5 +70,4 @@ const part = process.argv[2] || 'check', HOME = 'http://localhost:8123/?peer=loc
     console.log(seen.map((s) => JSON.stringify(s)).join('\n')); const a = seen[2], z = seen.at(-1);
     for (const k of ['geo', 'tex', 'prog', 'dom']) assert.ok(z[k] <= a[k] + (k === 'dom' ? 12 : 3), `${k} grows: ${a[k]} to ${z[k]}`); assert.ok(z.heap < a.heap + 25, 'memory grows');
   }
-  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK safety', part);
-})().catch((e) => { console.error('FAIL', e.message.slice(0, 1500)); process.exit(1); });
+}, [part === 'old' ? '--disable-3d-apis' : '--js-flags=--expose-gc']);

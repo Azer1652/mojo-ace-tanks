@@ -196,10 +196,21 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/engine.e2e.cjs` | Builds every world of every game over and over in one browser. The iPhone's engine broke on that. |
 | `tests/scroll.e2e.cjs` | One finger scrolls every screen that is longer than the phone. |
 | `tests/mishap.e2e.cjs` | Something breaks while a game is being built. It must start all the same. |
+| `tests/game.e2e.cjs` | The usual tests for any game: alone, on a shared phone, and on several devices. See below. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.
+
+### Tests for a new minigame
+
+A game that can be played by a robot gets its usual tests for free. That takes three things:
+
+1. **`tests/players.cjs`**: one entry that says how to play it: which settings make a short match, how to take a turn, and how to jump to just before the end.
+2. **`tests/list.mjs`**: the lines `game <name> alone`, `game <name> shared` and `game <name> phones`, with `webkit`, `relay`, `live` and the evenings like the other games have.
+3. Its own rules in a `.test.mjs`, and a bot, so that `tests/chaos.mjs` can play whole evenings of it.
+
+`tests/game.e2e.cjs` then tries every setting, plays upright and sideways, reloads the page halfway, passes one phone round, and plays with a TV and two phones of which one drops out. `node tests/game.e2e.cjs <name> alone <folder>` also takes pictures. Whatever is special about the game goes into a test of its own; `tests/kit.cjs` has phones, rooms and fingers for that.
 
 ### On GitHub
 
@@ -207,7 +218,7 @@ The headers of the `.e2e.cjs` files say what they need.
 
 - **Before something goes live, run everything:** Actions, *Check everything*, *Run workflow* on the branch, or `gh api -X POST repos/{owner}/{repo}/actions/workflows/check.yml/dispatches -f ref=<branch>`. The last line, *Ready to go live?*, then says so.
 - **A test that fails is done again at once.** Well the second time is a hiccup: it does not stop anything, but it is shown with a warning, and somebody has to find out why before it goes live.
-- **The work is divided over some twenty computers,** with the times in `tests/list.mjs`. A new test needs a line there. When a test takes much longer than its line says, the run mentions it, and `node tests/run.mjs --learn <log>` takes over the new times.
+- **The work is divided over twenty computers,** all that GitHub lends us at the same time, by how long each test takes: `tests/seconds.json`. When a test has become much slower, the run mentions it, and `node tests/run.mjs --learn <log>` takes over the new times.
 - Every morning in December everything runs against the live game. Safari on a Mac and on an iPhone only join in when someone ticks the box at *Run workflow*.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL). Instruments in `sounds/`: FluidR3 GM soundfont by Frank Wen (MIT, see `sounds/LICENSE.txt`). The carols are traditional.

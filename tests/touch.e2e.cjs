@@ -1,17 +1,14 @@
 // Real touch gestures on a phone-sized browser. Needs a static server on 8123
 // and Playwright. Run: node tests/touch.e2e.cjs [width,height] [folder for screenshots]
-const { chromium } = require('playwright');
-const assert = require('node:assert/strict');
+const { assert, BASE, test, phone, touch } = require('./kit.cjs');
 const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = process.argv[3], tag = w < h ? 'p' : 'l';
-(async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = [];
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); });
+test(async (b) => {
+  const p = await phone(b, { size: [w, h] });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
-  await p.goto('http://localhost:8123/'); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await p.click('#b-start');
+  await p.goto(BASE); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await p.click('#b-start');
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 30000 });
   const get = () => p.evaluate(() => { const { game: g, view: v } = window.__game, c = g.cur; return { x: c.x, z: c.z, yaw: c.yaw, pitch: c.pitch, power: c.power, eye: { ...g.eye }, zoom: v.zoom, hand: g.S.players[c.i].hand.length, crates: g.S.crates.length }; });
-  const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const T = (type, pts) => touch(p, type, pts);
   const drag = async (from, to, steps = 8, ms = 25) => { await T('touchStart', from); for (let k = 1; k <= steps; k++) { await T('touchMove', from.map(([x, y], i) => [x + ((to[i][0] - x) * k) / steps, y + ((to[i][1] - y) * k) / steps])); await p.waitForTimeout(ms); } await T('touchEnd', []); };
   const box = async (s) => { const r = await p.locator(s).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2, r]; };
 
@@ -67,6 +64,5 @@ const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = pr
   await p.waitForTimeout(1200); assert.equal(await p.locator('.tag.lined').count(), 1); await p.locator('#b-view').tap(); await p.waitForTimeout(1600); await snap('map2'); await p.locator('#b-view').tap(); await p.waitForTimeout(1200); await snap('lined');
   console.log('ok side view');
   const out = await p.evaluate(() => [...document.querySelectorAll('#hud *')].filter((e) => e.offsetParent && !e.closest('#hand') && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().bottom > innerHeight + 1)).map((e) => e.id || e.className));
-  assert.deepEqual(out, [], 'everything on screen'); assert.deepEqual(errs, []);
-  await b.close(); console.log('ALL OK touch', w, h);
-})().catch((e) => { console.error('FAIL', w, h, e.message.slice(0, 700)); process.exit(1); });
+  assert.deepEqual(out, [], 'everything on screen');
+});

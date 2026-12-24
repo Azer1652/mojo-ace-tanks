@@ -4,7 +4,7 @@
 // GAMES=check,tanks,race,kart,golf   only these, where 'check' is the check page in each kind of browser. Without it: everything.
 // With RELAY=1 and tests/relay.cjs as the web server, webkit (see tests/safari.cjs) can take part too.
 // Browsers: chromium, firefox and, on a Mac, safari or iphone (Safari in a simulator; one of these at a time)
-const pw = require('playwright'), safari = require('./safari.cjs');
+const pw = require('playwright'), safari = require('./safari.cjs'), { PLAYERS, choose, inside, play, going, hurry, stop, results } = require('./players.cjs');
 const assert = require('node:assert/strict');
 const GAMES = (process.env.GAMES || 'check,tanks,race,kart,golf').split(',');
 const [base = 'http://localhost:8123/', ...kinds] = process.argv.slice(2), QUERY = process.env.QUERY || ''; // QUERY='?peer=127.0.0.1:9000' for a server of your own
@@ -63,27 +63,15 @@ const seats = []; // out here: whatever goes wrong, they get closed
     await Promise.all(all.map((p) => until(p.nick + ' at the end', async () => { const s = await st(p); if (s.n === 3) return true; await nudge(p, s); return false; }, 120000))); const end = await Promise.all(all.map(st)); for (const s of end) assert.equal(s.players, end[0].players);
   }
   // And then the other games, in the same room.
-  const click = (p, sel, text) => p.evaluate(([q, t]) => { const b = [...document.querySelectorAll(q)].find((e) => e.offsetParent && (t === null || (e.querySelector('b') || e).textContent === t)); if (b) b.click(); return !!b; }, [sel, text === undefined ? null : text]);
-  const list = (p) => p.evaluate(() => [...document.querySelectorAll('#res-list li')].map((e) => e.textContent).join(' | '));
-  for (const [kind, name, opt, val] of [['race', 'Race', 'Laps', '2'], ['kart', 'Kart race', 'Laps', '2'], ['golf', 'Mini golf', 'Holes', '3']].filter(([k]) => GAMES.includes(k))) {
+  for (const kind of Object.keys(PLAYERS).filter((k) => k !== 'tanks' && GAMES.includes(k))) {
     await host.evaluate(() => { window.__game.ses.host.toLobby(); }); await Promise.all(all.map((p) => until(p.nick + ' back in the lobby', () => p.evaluate(() => !document.getElementById('lobby').hidden))));
-    await until(name + ' can be picked', () => click(host, '#games-row button', name)); await until(`${opt}: ${val}`, () => host.evaluate(([o, v]) => { const w = [...document.querySelectorAll('.opt')].find((e) => e.textContent.startsWith(o)), b = w && [...w.querySelectorAll('button')].find((e) => e.textContent === v); if (b) b.click(); return !!b; }, [opt, val]));
-    await click(host, '#b-start'); const t = Date.now();
-    await Promise.all(all.map((p) => until(`${p.nick} is in the ${name}`, () => p.evaluate((k) => { const g = window.__game.game; return document.body.dataset.game === k && !g.demo && !!g.S; }, kind), 120000)));
-    if (kind === 'golf') {
-      // Everyone putts like a clever elf, by the same road as a finger does.
-      for (const p of all) await p.evaluate(() => { Promise.all(['js/golf/bot.js', 'js/golf/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { window.__putts = 0; window.__golfer = setInterval(() => {
-        const g = window.__game.game; if (!g.C || !g.S || !g.can || !g.can() || g.view.course !== g.C) return; const ball = g.balls.get(g.turn), hit = B.decide(g.C, ball, 'hard', R.cupOf(g.who(g.turn).boost), Math.ceil(g.now()) + 5), v = Math.hypot(hit.vx, hit.vz); let lo = 0, hi = 1; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (R.speedOf(m) < v) lo = m; else hi = m; }
-        g.aim = { yaw: Math.atan2(hit.vx, hit.vz), pull: lo }; g.shoot(); window.__putts++; }, 900); }); });
-    } else {
-      for (const p of all) await p.evaluate(() => { import(new URL('js/race/car.js', location.href)).then((C) => { const g = window.__game.game; g.hands = () => { if (!g.S || !g.cars[g.S.me]) return { steer: 0, brake: false }; const a = C.autopilot(g.cars[g.S.me].c, g.t); return { steer: Math.abs(a.steer) > 0.35 ? Math.sign(a.steer) : 0, brake: !!a.brake }; }; }); });
-      await Promise.all(all.map((p) => until(`${p.nick} sees everyone race`, () => p.evaluate((n) => { const g = window.__game.game; return g.S && g.cars.length >= n && g.view.cars.length === g.cars.length && g.cars.every((k) => k.c.dist > 60 || k.done); }, all.length), 150000)));
-      // The rest of the laps would only take time: put each car just before the finish, on its own device.
-      for (const p of all) await p.evaluate(() => { const g = window.__game.game, S = g.S, c = g.cars[S.me].c; c.dist += (S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; });
-    }
-    await Promise.all(all.map((p) => until(`${p.nick} sees the results of the ${name}`, () => p.evaluate(() => !document.getElementById('results').hidden && document.querySelectorAll('#res-list li').length > 0), 260000)));
-    await sleep(1500); const ends = await Promise.all(all.map(list)); for (const e of ends) assert.equal(e, ends[0], `the same results in the ${name}`); for (const p of all) await p.evaluate(() => { clearInterval(window.__golfer); });
-    console.log('ok', name, 'played by', kinds.join(' + '), 'in', ((Date.now() - t) / 1000).toFixed(0), 's:', ends[0].slice(0, 160));
+    const { Track, ...set } = PLAYERS[kind].set; await choose(host, kind, until, set); await host.click('#b-start'); const t = Date.now(); // on any track
+    await Promise.all(all.map((p) => until(`${p.nick} is in the ${kind}`, () => inside(p, kind), 120000))); for (const p of all) await play(p, kind);
+    await Promise.all(all.map((p) => until(`${p.nick} sees everyone play`, () => going(p, kind), 150000)));
+    if (kind !== 'golf') for (const p of all) await hurry(p, kind); // the rest of the laps would only take time, but every hole is another one
+    await Promise.all(all.map((p) => until(`${p.nick} sees the results of the ${kind}`, () => results(p), 260000)));
+    await sleep(1500); const ends = await Promise.all(all.map(results)); for (const e of ends) assert.equal(e, ends[0], `the same results in the ${kind}`); for (const p of all) await stop(p);
+    console.log('ok', kind, 'played by', kinds.join(' + '), 'in', ((Date.now() - t) / 1000).toFixed(0), 's:', ends[0].slice(0, 160));
   }
   for (const { p } of seats) if (p.errors) errs.push(...await p.errors());
   assert.deepEqual(errs, []); for (const { b } of seats) await b.close(); console.log('ALL OK live', kinds.join(' '), GAMES.join(' '));

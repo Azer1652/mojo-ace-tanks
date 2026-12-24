@@ -1,0 +1,53 @@
+// Someone who can play each game. With this, a game gets all of the usual tests: alone, on one shared phone, on several phones
+// (tests/game.e2e.cjs), in Safari's engine (tests/webkit.e2e.cjs), and between different browsers (tests/live.e2e.cjs).
+//
+// A new game needs one entry here, under its name in js/games.js, and its lines in tests/list.mjs. Every function runs inside the page:
+//   set     what to choose in the lobby for a short match: { label: button }
+//   play    from now on this device plays by itself, by the same road as a finger. Whatever it repeats goes into window.__hand.
+//   going   is everyone really playing?
+//   who     whose turn is it on this device? A name, or nothing.
+//   hurry   (if a match takes long) jump to just before the end. Runs on each device, also on the one with the referee.
+const PLAYERS = {
+  tanks: {
+    set: { Goal: 'Most points', Rounds: '5', 'Time to aim': 'No limit' },
+    play: () => { window.__hand = setInterval(() => { const g = window.__game.game; if (g.cur && g.phase === 'aim' && performance.now() > g.readyAt) document.getElementById('fire').click(); }, 400); },
+    going: () => window.__game.game.S.n >= 1,
+    who: () => { const g = window.__game.game; return g.cur && g.S.players[g.cur.i].name; },
+    hurry: () => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host && ses.host.S]) if (S) S.cfg.rounds = 3; },
+  },
+  race: {
+    set: { Track: 'Gingerbread Ring', Laps: '2' },
+    /** Two thumbs, no more. */
+    play: () => import(new URL('js/race/car.js', location.href)).then((C) => { const g = window.__game.game; g.hands = () => { if (!g.S || !g.cars[g.S.me]) return { steer: 0, brake: false }; const a = C.autopilot(g.cars[g.S.me].c, g.t); return { steer: Math.abs(a.steer) > 0.35 ? Math.sign(a.steer) : 0, brake: !!a.brake }; }; }),
+    going: () => { const g = window.__game.game; return g.view.cars.length === g.cars.length && g.cars.every((k) => !k.on || k.c.dist > 60 || k.done); },
+    who: () => { const S = window.__game.game.S; return S.players[S.me] && !S.wait && S.players[S.me].name; },
+    hurry: () => { const g = window.__game.game, S = g.S, c = g.cars[S.me] && g.cars[S.me].c; if (!c) return; c.dist += Math.max(0, S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; },
+  },
+  golf: {
+    set: { Holes: '3' },
+    /** Putts like a clever elf. */
+    play: () => Promise.all(['js/golf/bot.js', 'js/golf/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { window.__hand = setInterval(() => {
+      const g = window.__game.game; if (!g.C || !g.S || !g.can || !g.can() || g.view.course !== g.C) return; const hit = B.decide(g.C, g.balls.get(g.turn), 'hard', R.cupOf(g.who(g.turn).boost), Math.ceil(g.now()) + 5), v = Math.hypot(hit.vx, hit.vz); let lo = 0, hi = 1; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (R.speedOf(m) < v) lo = m; else hi = m; }
+      g.aim = { yaw: Math.atan2(hit.vx, hit.vz), pull: lo }; g.shoot(); }, 700); }),
+    going: () => window.__game.game.S.h >= 1,
+    who: () => { const g = window.__game.game; return g.turn && g.who(g.turn) && g.who(g.turn).name; },
+    hurry: () => { const h = window.__game.ses.host; if (h) h.M.holes.length = Math.min(h.M.holes.length, h.M.h + 1); },
+  },
+};
+PLAYERS.kart = PLAYERS.race;
+
+/** In the lobby of the host: this game, and a short match. Also for Safari, which cannot do as much as Playwright. */
+async function choose(p, kind, until, set = PLAYERS[kind].set) {
+  await until(kind + ' can be chosen', () => p.evaluate(async (k) => {
+    const h = window.__game.ses.host; if (h.set.game === k) return true; const { GAMES } = await import(new URL('js/games.js', location.href)), b = [...document.querySelectorAll('#games-row button')].find((e) => e.offsetParent && (e.querySelector('b') || e).textContent === GAMES[k].name); if (b) b.click(); return false;
+  }, kind));
+  for (const label in set) await p.evaluate(([l, v]) => { const w = [...document.querySelectorAll('#settings .opt')].find((e) => e.textContent.startsWith(l)), b = w && [...w.querySelectorAll('button')].find((e) => e.textContent === v); if (b) b.click(); return !!b; }, [label, set[label]]); // not every setting is there for someone alone
+}
+/** This device is in the match. */
+const inside = (p, kind) => p.evaluate((k) => { const g = window.__game.game; return document.body.dataset.game === k && !g.demo && !!g.S; }, kind);
+/** Starts playing on this device, or takes over again after a new page or another driver. */
+const play = async (p, kind) => { await p.evaluate(() => { clearInterval(window.__hand); }); await p.evaluate(PLAYERS[kind].play); };
+const going = (p, kind) => p.evaluate(PLAYERS[kind].going), who = (p, kind) => p.evaluate(PLAYERS[kind].who), hurry = (p, kind) => PLAYERS[kind].hurry && p.evaluate(PLAYERS[kind].hurry), stop = (p) => p.evaluate(() => { clearInterval(window.__hand); });
+/** The results, as they can be read. Nothing while there are none. */
+const results = (p) => p.evaluate(() => (document.getElementById('results').hidden ? '' : [...document.querySelectorAll('#res-list li')].map((e) => e.textContent).join(' | ')));
+module.exports = { PLAYERS, choose, inside, play, going, who, hurry, stop, results };

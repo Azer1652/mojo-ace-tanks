@@ -36,11 +36,11 @@ export function choose(files) {
 }
 
 // ---------- who does what ----------
-const TARGET = 230, MOST = 19; // seconds of work for one computer; GitHub lends us twenty at a time
-/** Fair shares: the longest test first, and always to whoever has the least to do. */
+const TARGET = 230, MOST = 20; // seconds of work for one computer, and how many of them GitHub lends us at the same time
+/** Fair shares: one more computer for whichever kind has the most to do, until it is enough or there are no more. Then the longest test first, always to whoever has the least to do. */
 export function divide(tests) {
-  const out = [], kinds = Object.keys(KINDS).map((kind) => { const l = tests.filter((t) => t.kind === kind).sort((a, b) => b.secs - a.secs); return { kind, l, n: Math.ceil(Math.max(l.reduce((a, t) => a + t.secs, 0) / KINDS[kind], l.length ? l[0].secs : 0) / TARGET) }; });
-  while (kinds.reduce((a, k) => a + k.n, 0) > MOST) kinds.reduce((a, k) => (k.n > a.n ? k : a)).n--;
+  const out = [], kinds = Object.keys(KINDS).map((kind) => { const l = tests.filter((t) => t.kind === kind).sort((a, b) => b.secs - a.secs); return { kind, l, n: 1, all: l.reduce((a, t) => a + t.secs, 0) / KINDS[kind] }; }).filter((k) => k.l.length);
+  for (let n = kinds.length; n < MOST; n++) { const k = kinds.reduce((a, q) => (q.all / q.n > a.all / a.n ? q : a)); if (k.all / k.n <= TARGET) break; k.n++; }
   for (const { kind, l, n } of kinds) { const share = Array.from({ length: n }, () => ({ secs: 0, tests: [] })); for (const t of l) { const s = share.reduce((a, q) => (q.secs < a.secs ? q : a)); s.secs += t.secs; s.tests.push(t.name); } share.forEach((s, k) => out.push({ kind, name: `${kind} ${k + 1} of ${n}`, tests: s.tests.join(';'), secs: Math.round(s.secs / KINDS[kind]) })); }
   return out;
 }

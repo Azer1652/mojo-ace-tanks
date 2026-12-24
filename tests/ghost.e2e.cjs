@@ -1,18 +1,15 @@
 // Ghosts and talking tanks in a real browser. Needs a static server on 8123.
 // Run: node tests/ghost.e2e.cjs solo|shared [width,height] [folder for screenshots]
-const { chromium } = require('playwright');
-const assert = require('node:assert/strict');
+const { assert, BASE, test, phone } = require('./kit.cjs');
 const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').split(',').map(Number), shots = process.argv[4], tag = (w < h ? 'p' : 'l') + '-gh-' + part;
-(async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = []; await p.addInitScript(require('./light.cjs')(0.4));
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); p.on('console', (m) => { if (/resync/.test(m.text())) errs.push(m.text()); });
+test(async (b) => {
+  const p = await phone(b, { size: [w, h], draw: 0.4 });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 40000 });
   const inside = (sel) => p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }, sel);
   // Knocks players out on both copies of the match, as if it happened last round.
   const knock = (names) => p.evaluate((names) => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host.S]) for (const q of S.players) if (names.includes(q.name)) Object.assign(q, { alive: false, hp: 0, out: 1 }); g.chips(); }, names);
-  await p.goto('http://localhost:8123/'); await p.fill('#home-me input', 'Arthur');
+  await p.goto(BASE); await p.fill('#home-me input', 'Arthur');
   // Remember everything the tanks say, and to whom the ghosts do what.
   await p.evaluate(() => { window.heard = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.className && /bubble|toast/.test(n.className)) window.heard.push(n.className.split(' ')[0] + ':' + n.textContent); }))).observe(document.body, { childList: true, subtree: true }); });
 
@@ -57,5 +54,4 @@ const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').
     order.push(await pass()); await p.locator('#ghost button', { hasText: 'Skip' }).tap(); order.push(await pass());
     assert.deepEqual(order, ['Arthur', 'Gran 👻', 'Tom', 'Gran 👻', 'Arthur']); console.log('ok shared phone:', order.join(', '));
   }
-  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK ghost', part, w, h);
-})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
+});

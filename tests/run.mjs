@@ -10,18 +10,20 @@ import { createConnection } from 'node:net';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { TESTS, KINDS, QUICK } from './list.mjs';
-import { choose, changed } from './plan.mjs';
+import { TESTS, KINDS, QUICK, SECONDS } from './list.mjs';
+import { choose, changed, GAMES } from './plan.mjs';
 
 const args = process.argv.slice(2), ROOT = fileURLToPath(new URL('..', import.meta.url)), GITHUB = !!process.env.GITHUB_ACTIONS; process.chdir(ROOT);
 if (args[0] === '--learn') {
-  let list = readFileSync('tests/list.mjs', 'utf8'); const took = {}; for (const f of args.slice(1)) for (const [, s, n] of readFileSync(f, 'utf8').matchAll(/ok +(\d+) s  (.+?) *$/gm)) took[n] = Math.max(took[n] || 0, +s);
-  for (const n in took) list = list.replace(new RegExp(`(['"]?)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1: \\d+`), (m) => m.replace(/\d+$/, took[n])); writeFileSync('tests/list.mjs', list); console.log('took over', Object.keys(took).length, 'times'); process.exit();
+const took = {}; for (const f of args.slice(1)) for (const [, s, n] of readFileSync(f, 'utf8').matchAll(/ok +(\d+) s  (.+?) *$/gm)) (took[n] ||= []).push(+s);
+  // Halfway to the new time: some computers are twice as fast as others.
+  const mean = (l) => l.reduce((a, b) => a + b) / l.length, now = TESTS.map(({ name: n }) => [n, Math.round(!took[n] ? SECONDS[n] || 60 : SECONDS[n] ? (SECONDS[n] + mean(took[n])) / 2 : mean(took[n]))]).sort(([a], [b]) => (a < b ? -1 : 1));
+  writeFileSync('tests/seconds.json', JSON.stringify(Object.fromEntries(now), null, 1) + '\n'); console.log('took over', Object.keys(took).length, 'times'); process.exit();
 }
 
 let todo;
 if (args[0] === '--quick') {
-  let mine; try { mine = changed('@{upstream}'); } catch { mine = changed('origin/main'); } const c = choose(mine), names = c.all ? QUICK.all : c.what.flatMap((w) => QUICK[w] || TESTS.filter((t) => t.kind === 'browser' && w === 'test:' + t.name.split(' ')[0].replace('kart', 'race')).slice(0, 1).map((t) => t.name)); todo = ['rules', ...new Set(names)].map((n) => TESTS.find((t) => t.name === n));
+  let mine; try { mine = changed('@{upstream}'); } catch { mine = changed('origin/main'); } const c = choose(mine), names = c.all ? QUICK.all : c.what.flatMap((w) => QUICK[w] || (GAMES.includes(w) && [`game ${w} alone`]) || TESTS.filter((t) => t.kind === 'browser' && w === 'test:' + t.name.split(' ')[0].replace('kart', 'race')).slice(0, 1).map((t) => t.name)); todo = ['rules', ...new Set(names)].map((n) => TESTS.find((t) => t.name === n));
 } else {
   const want = args.flatMap((a) => a.split(';')).filter(Boolean), of = (w) => { const exact = TESTS.filter((t) => t.name === w); return exact.length ? exact : TESTS.filter((t) => (KINDS[w] ? t.kind === w : t.name === w || t.name.startsWith(w + ' '))); };
   for (const w of want) if (!of(w).length) { console.error(`There is no test "${w}". See tests/list.mjs.`); process.exit(2); }

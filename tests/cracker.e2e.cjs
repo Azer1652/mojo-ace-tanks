@@ -1,16 +1,13 @@
 // Boosting a player in the lobby, then pulling a cracker in a real browser.
 // Needs a static server on 8123. Run: node tests/cracker.e2e.cjs [width,height] [folder for screenshots]
 // SLOW=1 plays a phone that lags behind the host.
-const { chromium } = require('playwright');
-const assert = require('node:assert/strict');
+const { assert, BASE, test, phone } = require('./kit.cjs');
 const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = process.argv[3], tag = w < h ? 'p' : 'l';
-(async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = []; if (!process.env.SLOW) await p.addInitScript(require('./light.cjs')(0.4));
-  p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); });
+test(async (b) => {
+  const p = await phone(b, { size: [w, h], draw: process.env.SLOW ? 0 : 0.4 });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-ck-${n}.png` }); };
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 45000 });
-  await p.goto('http://localhost:8123/'); await p.evaluate(() => localStorage.setItem('mat-guide', '["Arthur"]')); await p.reload();
+  await p.goto(BASE); await p.evaluate(() => localStorage.setItem('mat-guide', '["Arthur"]')); await p.reload();
   await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo');
 
   const boost = p.locator('#roster .boost'); assert.equal(await boost.count(), 1, 'people only, elves have a difficulty');
@@ -33,7 +30,7 @@ const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = pr
   await p.waitForFunction((slow) => !document.getElementById('cracker').hidden || (slow && window.seen.banner.includes('Moon')), !!process.env.SLOW, { timeout: 60000 }); await snap('pull');
   if (process.env.SLOW) {
     await at('move'); const s = await p.evaluate(() => window.seen); assert.equal(s.clash, 0); assert.match(s.banner, /Moon gravity/);
-    console.log('ok slow phone: cracker cut short, rule shown as banner'); assert.deepEqual(errs, []); return b.close();
+    console.log('ok slow phone: cracker cut short, rule shown as banner'); return;
   }
   await p.waitForSelector('#cracker.answer', { timeout: 15000 }); await p.waitForTimeout(500);
   const joke = await p.evaluate(() => [document.getElementById('ck-q').textContent, document.getElementById('ck-a').textContent]); assert.ok(joke[0].length > 10 && joke[1].length > 4);
@@ -51,5 +48,4 @@ const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = pr
   await p.locator('#fire').tap(); await at('aim'); assert.match(await p.locator('#toasts').textContent(), /Moon gravity/); await snap('aim');
   await p.waitForTimeout(3400); await p.locator('#round').tap(); assert.match(await p.locator('#toasts').textContent(), /Moon gravity/, 'tap to read it again');
   console.log('ok cracker');
-  assert.deepEqual(errs, []); await b.close(); console.log('ALL OK cracker', w, h);
-})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
+});

@@ -1,11 +1,12 @@
 // One finger has to scroll every screen that is longer than the phone, upright and sideways.
 // Needs the static server on 8123. Run: node tests/scroll.e2e.cjs
-const { chromium } = require('playwright'), BASE = process.argv[2] || 'http://localhost:8123/';
-let stuck = 0;
-(async () => { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  for (const [w, h] of [[360, 640], [740, 360]]) { const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), c = await p.context().newCDPSession(p);
+const { assert, BASE, test, phone, swipe: finger } = require('./kit.cjs');
+const stuck = [];
+test(async (b) => {
+  for (const [w, h] of [[360, 640], [740, 360]]) { const p = await phone(b, { size: [w, h], name: w + '' });
     const swipe = async (what, sel) => { const at = () => p.evaluate((sel) => { const e = sel ? document.querySelector(sel) : document.scrollingElement; return [Math.round(e.scrollTop), e.scrollHeight - e.clientHeight]; }, sel); const [a, room] = await at(); if (room < 5) return console.log(w, what, 'fits, nothing to scroll');
-      const d = Math.round(h * 0.45); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: w / 2, y: h * 0.75 }] }); for (let k = 1; k <= 12; k++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: w / 2, y: h * 0.75 - (d * k) / 12 }] }); await p.waitForTimeout(16); } await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(400); const [z] = await at(); console.log(w, what, `room ${room}, one finger moved it ${z - a}`, z - a > Math.min(room, d) * 0.5 ? 'ok' : (stuck++, 'STUCK')); };
+      const d = Math.round(h * 0.45); await finger(p, [w / 2, h * 0.75], [w / 2, h * 0.75 - d]); await p.waitForTimeout(400); const [z] = await at(); console.log(w, what, `room ${room}, one finger moved it ${z - a}`, z - a > Math.min(room, d) * 0.5 ? 'ok' : (stuck.push(`${what} (${w} wide)`), 'STUCK')); };
     await p.goto(BASE + 'check.html'); await p.waitForSelector('#list li'); await swipe('check page'); await p.goto(BASE); await p.fill('#home-me input', 'Ann'); await swipe('home', '#home'); await p.click('#b-how'); await p.waitForTimeout(300); await swipe('how to play', '#how'); await p.evaluate(() => { document.getElementById('how').hidden = true; });
     await p.click('#b-solo'); await p.waitForTimeout(400); for (const n of ['Tanks', 'Mini golf']) { await p.locator('#games-row button', { has: p.locator('b', { hasText: new RegExp(`^${n}$`) }) }).click(); await p.waitForTimeout(200); await swipe('lobby ' + n, '#lobby'); } await p.click('#b-start'); await p.waitForTimeout(1500); await p.click('#b-menu'); await p.waitForTimeout(300); await swipe('menu', '#menu'); await p.context().close(); }
-  await b.close(); console.log(stuck ? 'FAIL' : 'ALL OK scroll'); process.exit(stuck ? 1 : 0); })().catch((e) => { console.log('FAIL', e.message.slice(0, 300)); process.exit(1); });
+  assert.deepEqual(stuck, [], 'these do not scroll with one finger');
+});

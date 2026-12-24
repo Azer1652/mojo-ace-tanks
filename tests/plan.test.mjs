@@ -12,12 +12,13 @@ test('no test is forgotten', () => {
   for (const f of readdirSync(new URL('.', import.meta.url))) { const m = f.match(/^(.+)\.e2e\.cjs$/); if (m && m[1] !== 'engine' /* only for Macs */) assert.ok(files.has(m[1]), `${f} is not in tests/list.mjs`); }
   for (const t of TESTS) { assert.ok(KINDS[t.kind] && t.secs > 0, t.name); for (const g of t.about) assert.ok(g === 'check' || GAMES.includes(g), t.name); }
   for (const g of GAMES) for (const kind of Object.keys(KINDS)) assert.ok(TESTS.some((t) => t.kind === kind && t.about.includes(g)), `${g} has no test of the kind "${kind}"`);
+  for (const g of GAMES) if (!['tanks', 'race', 'kart', 'golf'].includes(g)) for (const part of ['alone', 'shared', 'phones']) assert.ok(TESTS.some((t) => t.name === `game ${g} ${part}`), `${g} needs its usual tests: see tests/players.cjs`);
   for (const l of Object.values(QUICK)) for (const n of l) assert.ok(TESTS.some((t) => t.name === n), n);
 });
 
 test('everything is done once, in fair shares', () => {
   for (const tests of [TESTS, choose(['js/golf/view.js']).tests, choose(['README.md']).tests]) {
-    const share = divide(tests); assert.deepEqual(share.flatMap((s) => s.tests.split(';')).sort(), tests.map((t) => t.name).sort()); assert.ok(share.length <= 19, 'more computers than GitHub lends');
+    const share = divide(tests); assert.deepEqual(share.flatMap((s) => s.tests.split(';')).sort(), tests.map((t) => t.name).sort()); assert.ok(share.length <= 20, 'more computers than GitHub lends');
     for (const s of share) for (const n of s.tests.split(';')) assert.equal(TESTS.find((t) => t.name === n).kind, s.kind);
   }
   assert.ok(Math.max(...divide(TESTS).map((s) => s.secs)) < 330, 'the longest share takes too long: more tests than twenty computers can do in time');

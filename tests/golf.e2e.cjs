@@ -2,24 +2,12 @@
 // Playwright, and for `net` and `tv` also a PeerServer on 9000.
 // Run: node tests/golf.e2e.cjs solo|shared|net|tv [width,height] [folder for screenshots]
 // or with three holes, an easy, a middling and a hard one, to play just those: node tests/golf.e2e.cjs bowl,leap,loop
-// PORT chooses the static server (8123).
-const { chromium } = require('playwright');
-const share = require('./light.cjs');
-const assert = require('node:assert/strict');
+const { assert, BASE, ROOM, CROWD, errs, test, open: phone, touch, snapper } = require('./kit.cjs'), kit = require('./kit.cjs');
 const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || (part === 'net' || part === 'tv' ? '320,568' : '360,740')).split(',').map(Number), shots = process.argv[4];
-const BASE = `http://localhost:${process.env.PORT || 8123}/`, URL_ = BASE + '?peer=localhost:9000';
-const until = async (what, fn, ms = 40000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await new Promise((r) => setTimeout(r, 100)); } };
-const errs = [];
-(async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
-  const open = async (name, url = BASE) => {
-    const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(); p.nick = name;
-    await p.addInitScript(part === 'net' || part === 'tv' ? share(0.07, 1000) : share(0.5));
-    p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error|THREE/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()))) errs.push(name + ': ' + m.text().slice(0, 700)); });
-    p.cdp = await p.context().newCDPSession(p); await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
-  };
-  const snap = async (p, n) => { if (shots) await p.screenshot({ path: `${shots}/${part}-${n}-${w}.png` }); };
-  const T = (p, type, pts) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+const until = (what, fn, ms = 40000) => kit.until(what, fn, ms), URL_ = ROOM;
+test(async (b) => {
+  const open = (name, url = BASE) => phone(b, name, { url, size: [w, h], draw: part === 'net' || part === 'tv' ? CROWD : 0.5 });
+  const picture = snapper(shots, part + '-'), snap = (p, n) => picture(p, `${n}-${w}`), T = touch;
   const golf = async (p, holes = 3) => { await p.locator('#games-row button', { hasText: 'Mini golf' }).click(); await p.locator('#settings button', { hasText: new RegExp(`^${holes}$`) }).click(); };
   const st = (p) => p.evaluate(() => { const { game: g, ses, demo } = window.__game; return { can: !!g.C && !!g.S && g.can(), demo: !!demo || g.demo, golf: !!g.C, phase: g.S && g.S.phase, h: g.S && g.S.h, turn: g.turn, aim: g.aim, yaw: g.view.yaw, zoom: g.view.zoom, mine: g.S && g.mine ? g.mine().map((q) => q.id) : [], balls: g.C ? [...g.balls].map(([id, q]) => [id, q.x, q.z, q.n, q.in, q.roll]) : [], scores: g.S && g.S.scores, host: ses && ses.host && ses.host.M ? Object.entries(ses.host.M.balls).map(([id, q]) => [id, q.x, q.z, q.n, q.in, false]) : null, seen: g.view.course && g.S ? g.view.course.id === g.S.holes[g.S.h] : null, card: g.card ? !g.card.hidden : false, results: !document.getElementById('results').hidden, roster: ses && ses.last && ses.last.roster.length }; });
   /** Nothing on the screen may cover anything else, or stick out. */
@@ -129,5 +117,4 @@ const errs = [];
     await bob.context().close(); const left = [...players.filter((p) => p !== bob), zoe]; for (let k = 1; k < 3; k++) { await Promise.all(left.map((p) => finish(p, 'hard'))); if (k < 2) { await Promise.all(left.map((p) => until(p.nick + ' card', async () => (await st(p)).card, 60000))); await Promise.all(left.map((p) => p.locator('.gf-foot button').tap())); await until('hole 3', async () => (await st(host)).h === 2); } }
     await Promise.all([host, ann, zoe].map((p) => until(p.nick + ' sees the results', async () => (await st(p)).results, 60000))); const lists = await Promise.all([host, ann, zoe].map((p) => p.textContent('#res-list'))); assert.equal(lists[0], lists[1]); assert.equal(lists[1], lists[2]); await snap(host, 'results'); console.log('ok results', lists[0]);
   }
-  assert.deepEqual(errs, []); console.log('PASS', part); await b.close();
-})().catch((e) => { console.error(e, errs.slice(0, 5)); process.exit(1); });
+});
