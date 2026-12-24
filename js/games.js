@@ -29,9 +29,11 @@ import { TRICKS } from './box/tricks.js';
 import { Yule } from './yule/host.js';
 import { Shooter } from './yule/play.js';
 import { View as YuleView } from './yule/view.js';
+import { LEVELS } from './yule/levels.js';
 
 const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
+const levels = ['level', 'Start at', Object.entries(LEVELS).map(([k, l], i) => [k, `${i + 1}. ${l.name}`])];
 export const GAMES = {
   tanks: {
     name: 'Tanks', icon: '💥', blurb: 'Drive, aim and bounce shells off the glass.',
@@ -121,25 +123,31 @@ export const GAMES = {
       ['With a keyboard:', 'towards the other one is a jab, away is a block, up is a wallop, down is a dirty trick. Two players: W A S D against the arrow keys.']],
   },
   yule: {
-    name: 'Yule Nukem', icon: '🧨', blurb: 'The toys have gone mad! Clear out Santa’s workshop together, as in the nineties.',
+    name: 'Yule Nukem', icon: '🧨', blurb: 'The toys have gone mad! Nine levels, three bosses and five weapons, as in the nineties.',
     Referee: Yule, Play: Shooter, View: YuleView,
     need: 'Need a player', boost: 'harder hits and a thicker coat',
     help: ['Aim and shoot for me (for beginners)', 'Aim and shoot for them'],
     options: () => [
-      ['mood', 'The toys are', [['gentle', 'A bit cross'], ['lively', 'Mad'], ['wild', 'Raving mad']]],
-      ['from', 'Start', [['yard', 'At the front door'], ['king', 'Straight to the King']]],
+      ['mood', 'The toys are', [['gentle', 'A bit cross'], ['lively', 'Mad'], ['wild', 'Raving mad'], ['night', 'Silent Nightmare']]],
+      levels,
     ],
-    tips: ['Santa’s toys have gone mad. Fight your way through the workshop together, find the golden bauble, and crack the Nutcracker King. Nobody gets hurt: toys burst into wrapping paper, and you only get gift-wrapped.',
+    tips: ['Santa’s toys have gone mad. Fight your way through nine levels together, from the village to the robot factory. Your weapons come along to the next level. Nobody gets hurt: toys burst into wrapping paper, and you only get gift-wrapped.',
       ['Left thumb walks,', 'right thumb slides to turn. Aiming up and down goes by itself.'],
       ['The red button shoots.', 'You can go on turning with the thumb that holds it. The small button next to it takes another weapon.'],
-      ['Gift-wrapped?', 'A friend who stands next to you for a moment sets you free. Otherwise you start again at the last checkpoint.'],
+      ['Gift-wrapped?', 'A friend who stands next to you for a moment sets you free. Otherwise you start again at the last checkpoint. But if everybody is wrapped up at once, the toys come back too!'],
+      ['How do I get out?', 'Look for the chimney with EXIT on it. Gates need the golden or the red bauble, shutters open with a button on a wall. And every third level has a boss.'],
       ['Wind-up soldiers', 'lift their gun before they shoot. Step aside: a cork flies slowly.'],
       ['Jack-in-the-boxes', 'crouch before they jump. Keep your distance.'],
       ['Rubber ducks', 'run at you and burst. Shoot them while they stand next to other toys.'],
-      ['The candy cane shotgun', 'is best from close by. The pudding launcher takes a whole group at once.'],
+      ['Gingerbread men', 'come running with the whole tin at once. Keep walking backwards.'],
+      ['Snowmen', 'throw from far away, but hardly walk. Hide, wait, shoot.'],
+      ['Teddy bears', 'fire crackers that burst at your feet. Run sideways, and far.'],
+      ['Toy choppers', 'blink before they shoot, and fly over everything.'],
+      ['Tin knights', 'hold up a shield. Let them charge past you: then they are dizzy, and you can pop them.'],
+      ['Five weapons:', 'the snowball gun never runs out. The candy cane shotgun is best from close by. The pudding launcher takes a whole group at once. Fairy lights leap from toy to toy. And the Big Festive Bauble clears the room.'],
       ['Some walls are not what they seem.', 'Look for the odd one out, and push.'],
       ['Points', 'are for popped toys, presents, secrets and freed friends. Everybody finds their own things on the floor, so there is no need to race for them.'],
       ['Sharing one phone?', 'Everybody plays in turn, and carries on where the last one stopped.'],
-      ['With a keyboard:', 'W A S D walks, the mouse turns and shoots, or use the arrow keys and space. 1, 2 and 3 choose a weapon.']],
+      ['With a keyboard:', 'W A S D walks, the mouse turns and shoots, or use the arrow keys and space. 1 to 5 choose a weapon.']],
   },
 };

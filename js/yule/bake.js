@@ -20,12 +20,21 @@ const part = (name, m, paint) => new T.Mesh(toy('yu-' + name, paint), m);
 export const joint = (x, y, z, a = 0, b = 0, c = 0, ...in_) => { const g = new T.Group(); g.position.set(x, y, z); g.rotation.set(a, b, c); g.add(...in_); return g; };
 
 // Each figure: how wide and high one picture is, in dots and in metres, and its poses. A pose gives a group standing on y = 0 that looks towards -z.
+// `with`: who else comes when this one is about.
+const BEAR = 0xb87a3c, TED = 0x8a5a9a;
 const FIGURES = {
+  g: { w: 58, h: 70, size: 1.74, scale: 1.12, poses: { a: (m) => ginger(m, 0.75, 0.9), b: (m) => ginger(m, -0.75, -0.9), bite: (m) => ginger(m, 0.3, 2.3, 0.3), ow: (m) => ginger(m, 0.1, 0.4, -0.45) } },
+  n: { w: 74, h: 96, size: 2.5, scale: 1.12, poses: { a: (m) => snowman(m, 0.05), b: (m) => snowman(m, -0.05), aim: (m) => snowman(m, 0.02, 3.5, -0.18), pop: (m) => snowman(m, -0.02, 1.3, 0.24), ow: (m) => snowman(m, 0.1, 0.5, -0.35) } },
+  t: { w: 84, h: 98, size: 2.85, scale: 1.15, poses: { a: (m) => teddy(m, 0.4), b: (m) => teddy(m, -0.4), aim: (m) => teddy(m, 0.1, 'aim'), pop: (m) => teddy(m, 0.1, 'pop'), bite: (m) => teddy(m, 0.3, 'slap'), ow: (m) => teddy(m, 0.15, 'ow') } },
+  y: { w: 72, h: 46, size: 1.05, scale: 0.98, poses: { a: (m) => chopper(m, 0.2, 0.12), b: (m) => chopper(m, 0.95, 0.12), aim: (m) => chopper(m, 0.55, -0.1, true) } },
+  k: { w: 70, h: 78, size: 2.15, scale: 1.04, poses: { a: (m) => knight(m, 0.45, 0.9), b: (m) => knight(m, -0.45, 0.7), lift: (m) => knight(m, 0.2, 2.9), dash: (m) => knight(m, 0.7, 1.5, 0.35), dizzy: (m) => knight(m, 0.05, 0.25, -0.12, true), ow: (m) => knight(m, 0.15, 0.4, -0.3) } },
+  U: { w: 122, h: 128, size: 5.3, scale: 1.98, with: 'g', poses: { a: (m) => teddy(m, 0.4, '', TED), b: (m) => teddy(m, -0.4, '', TED), roar: (m) => teddy(m, 0, 'roar', TED), low: (m) => teddy(m, 0, 'low', TED), leap: (m) => teddy(m, 0.9, 'roar', TED), aim: (m) => teddy(m, 0.1, 'aim', TED) } },
+  M: { w: 122, h: 122, size: 5.1, scale: 1.06, with: 'y', poses: { a: (m) => robot(m, 0.35), b: (m) => robot(m, -0.35), spin: (m) => robot(m, 0, 1.55, 0.2, 0), fire: (m) => robot(m, 0, 1.57, 0.2, 0.5, 0.2), aim: (m) => robot(m, 0, 0.2, 2.6), up: (m) => robot(m, 1.1, 0.6, 0.6), roar: (m) => robot(m, 0, 2.2, 2.4, 0, 0.7) } },
   s: { w: 60, h: 68, size: 1.72, scale: 0.82, poses: {
     a: (m) => soldier(m, 0.55, 0.5), b: (m) => soldier(m, -0.55, 0.42), c: (m) => soldier(m, 0, 0.46), aim: (m) => soldier(m, 0.12, 1.5), pop: (m) => soldier(m, 0.12, 1.62, -0.14), ow: (m) => soldier(m, 0.2, 0.3, -0.35) } },
   j: { w: 64, h: 80, size: 2.2, scale: 0.78, poses: { shut: (m) => jack(m, 0, 0), low: (m) => jack(m, 0.3, 1.9), high: (m) => jack(m, 0.95, 2.1), bite: (m) => jack(m, 0.8, 2.1, 0.75), ow: (m) => jack(m, 0.35, 1.9, -0.6) } },
   d: { w: 36, h: 34, size: 0.86, scale: 0.98, poses: { a: (m) => duck(m, 0.16, 0), b: (m) => duck(m, -0.16, 0), quack: (m) => duck(m, 0, 0.7) } },
-  B: { w: 120, h: 120, size: 5, scale: 0.86, poses: { a: (m) => king(m, 0.42, 0.5), b: (m) => king(m, -0.42, 0.35), crack: (m) => king(m, 0.1, 0.7, -0.75, 0.7), up: (m) => king(m, 0.3, 2.75, -0.3, 0.3), down: (m) => king(m, -0.2, 0.75, -0.1, 0.4), roar: (m) => king(m, 0, 2.5, -0.8, 2.5) } },
+  B: { w: 120, h: 120, size: 5, scale: 0.86, with: 'd', poses: { a: (m) => king(m, 0.42, 0.5), b: (m) => king(m, -0.42, 0.35), crack: (m) => king(m, 0.1, 0.7, -0.75, 0.7), up: (m) => king(m, 0.3, 2.75, -0.3, 0.3), down: (m) => king(m, -0.2, 0.75, -0.1, 0.4), roar: (m) => king(m, 0, 2.5, -0.8, 2.5) } },
 };
 const HERO = { w: 52, h: 60, size: 1.9, scale: 1, poses: { a: 0.55, b: -0.55, c: 0 } };
 function soldier(m, step, arm, lean = 0) {
@@ -42,12 +51,36 @@ function king(m, step, arm, jaw = 0, left = -step) {
   const mace = part('king-mace', m), a = joint(0, -1.12, -0.05, arm > 2 ? -1.2 : arm > 0.6 && !jaw ? 0.3 : -0.2, 0, 0, mace);
   return joint(0, 1.17, 0, 0, 0, 0, joint(-0.38, 0, 0, step, 0, 0, part('king-leg', m)), joint(0.38, 0, 0, -step, 0, 0, part('king-leg', m)), part('king-body', m), joint(0, 1.36, 0, jaw ? 0.12 : 0, 0, 0, part('king-head', m), joint(0, 0.32, 0, jaw, 0, 0, part('king-jaw', m))), joint(0.98, 1.2, 0, arm, 0, 0.18, part('king-arm', m), a), joint(-0.98, 1.2, 0, left, 0, -0.22, part('king-arm', m)));
 }
+function ginger(m, step, arm, lean = 0) {
+  return joint(0, 0.42, 0, -lean, 0, step * 0.12, joint(-0.13, 0, 0, step, 0, -0.06, part('gin-leg', m)), joint(0.13, 0, 0, -step, 0, 0.06, part('gin-leg', m)), part('gin-body', m), joint(0.25, 0.36, 0, arm, 0, 0.5, part('gin-arm', m)), joint(-0.25, 0.36, 0, lean > 0 ? arm : -arm, 0, -0.5, part('gin-arm', m)));
+}
+function snowman(m, roll, arm = 0.5, lean = 0) {
+  const ball = part('sno-ball', m); ball.position.set(0.02, -0.62, -0.08); const throws = joint(0.4, 0.3, 0, arm, 0, 0.35, part('sno-arm', m)); if (arm > 3) throws.add(ball); else ball.geometry.dispose();
+  return joint(0, 0, 0, 0, 0, roll, part('sno-base', m), joint(0, 0.86, 0, -lean, 0, -roll * 2, part('sno-top', m), throws, joint(-0.4, 0.3, 0, arm > 1 ? 1.2 : 0.4, 0, -0.75, part('sno-arm', m))));
+}
+function teddy(m, step, how = '', color = BEAR) {
+  const big = color === TED, P = (n) => part('ted-' + n, m, color), lean = { slap: 0.2, ow: -0.3, low: 0.35, roar: -0.12 }[how] || 0, right = { aim: 1.45, pop: 1.6, slap: 2.3, roar: 2.7, low: -0.7, ow: 0.6 }[how] ?? -step * 0.7, left = { aim: 1.5, pop: 1.6, slap: 0.4, roar: 2.7, low: -0.7, ow: 0.6 }[how] ?? step * 0.7;
+  const head = joint(0, 0.82, 0, lean ? lean * 0.4 : 0, 0, how === 'ow' ? 0.2 : 0, P('head')), body = joint(0, 0, 0, -lean, 0, 0, P('body'), head, joint(0.46, 0.56, 0, right, 0, 0.32, P('arm')), joint(-0.46, 0.56, 0, left, 0, -0.32, P('arm')));
+  if (big) { const h = P('hat'), b = P('bow'); h.position.set(0.12, 0.72, 0); h.rotation.set(0, 0, -0.16); head.add(h); b.position.set(0, -0.06, -0.42); head.add(b); } if (!big || how === 'aim') body.add(joint(0.44, how === 'aim' || how === 'pop' ? 0.92 : 0.8, how === 'pop' ? 0.12 : 0, how === 'aim' || how === 'pop' ? 0 : 0.5, 0, 0, P('tube')));
+  return joint(0, how === 'low' ? 0.5 : 0.66, 0, 0, 0, 0, joint(-0.27, -0.12, 0, how === 'low' ? 0.8 : step, 0, -0.1, P('leg')), joint(0.27, -0.12, 0, how === 'low' ? 0.8 : -step, 0, 0.1, P('leg')), body);
+}
+const chopper = (m, spin, dip, lit) => joint(0, 0.04, 0, -dip, 0, 0, part('cho-body', m), joint(0, 0.71, 0, 0, spin, 0, part('cho-rotor', m)), ...(lit ? [joint(0, 0.52, -0.2, 0, 0, 0, part('cho-lamp', m))] : []));
+function knight(m, step, arm, lean = 0, open = false) {
+  const sword = part('kni-sword', m); sword.position.set(0, -0.4, 0); sword.rotation.x = arm > 2 ? -1.2 : arm > 1.2 ? -1.9 : -1.1; const shield = part('kni-shield', m); shield.position.set(0.06, -0.3, -0.16); shield.rotation.set(open ? 0.5 : -0.95, 0, 0);
+  return joint(0, 0.5, 0, 0, 0, 0, joint(-0.15, 0, 0, step, 0, 0, part('kni-leg', m)), joint(0.15, 0, 0, -step, 0, 0, part('kni-leg', m)), joint(0, 0, 0, -lean, 0, 0, part('kni-body', m), joint(0, 0.62, 0, open ? -0.3 : 0, 0, open ? 0.45 : 0, part('kni-head', m)), joint(0.36, 0.5, 0, arm, 0, 0.12, part('kni-arm', m), sword), joint(open ? -0.4 : -0.24, 0.48, open ? 0 : -0.1, open ? 0.1 : 0.95, 0, open ? -0.5 : 0.25, part('kni-arm', m), shield)));
+}
+const RED_BOT = 0xc0242c;
+function robot(m, step, gun = 0.35, arm = -step * 0.5, spin = 0, jaw = 0) {
+  const P = (n) => part('bot-' + n, m, RED_BOT); return joint(0, 1.18, 0, 0, 0, 0, joint(-0.48, 0, 0, step, 0, 0, P('leg')), joint(0.48, 0, 0, -step * 0.8, 0, 0, P('leg')), joint(0, 0.05, 0, 0, 0, 0, P('body'), joint(0, 1.6, 0, jaw ? 0.1 : 0, 0, 0, P('head'), joint(0, 0.06, 0, -jaw, 0, 0, P('jaw'))), joint(-1.08, 1.2, 0, gun, 0, -0.12, joint(0, 0, 0, 0, spin, 0, P('gun'))), joint(1.08, 1.2, 0, arm, 0, 0.14, P('arm'))));
+}
 function hero(m, step, color, hat, gun) {
   const h = new T.Mesh(toy('hat-' + (HATS[hat % 8] || 'santa'), color), m); h.scale.setScalar(0.37); const g = part(gun, m); g.scale.setScalar(0.62); g.position.set(0.14, 0.2, -0.46);
   return joint(0, 0.5, 0, 0, 0, 0, joint(-0.17, 0, 0, step, 0, 0, part('hero-leg', m, color)), joint(0.17, 0, 0, -step, 0, 0, part('hero-leg', m, color)), part('hero-body', m, color), joint(0, 0.62, 0, 0, 0, 0, part('hero-head', m, color), joint(0, 0.4, 0, 0, 0, 0, h)), joint(0.36, 0.46, 0, 1.2, 0, -0.42, part('hero-arm', m, color)), joint(-0.36, 0.46, 0, 1.25, 0, 0.75, part('hero-arm', m, color)), g);
 }
-const ITEMS = { m: ['pie', 1.25, 0.5], h: ['cocoa', 1, 0], w: ['jumper', 1, 0.2], a: ['ice', 1, 0.5], c: ['canes', 0.95, 0.3], p: ['puds', 1, 0], S: ['cane', 0.62, 1.35], L: ['pud', 0.72, 1.35], K: ['gold', 1.05, 0], $: ['', 1, 0.5] };
+const ITEMS = { m: ['pie', 1.25, 0.5], h: ['cocoa', 1, 0], w: ['jumper', 1, 0.2], a: ['ice', 1, 0.5], c: ['canes', 0.95, 0.3], p: ['puds', 1, 0], S: ['cane', 0.62, 1.35], L: ['pud', 0.72, 1.35], F: ['light', 0.72, 1.35], Z: ['big', 0.66, 1.35], f: ['battery', 1.15, 0.3], z: ['bigball', 1.1, 0], K: ['gold', 1.05, 0], J: ['redball', 1.05, 0], $: ['', 1, 0.5] };
 
+/** Things that only stand there: which model, and how many dots high its picture is. */
+export const PROPS = { xmas: ['xmas', 200], tree: ['tree', 110], snowman: ['snowman', 74], lolly: ['lolly', 72], exit: ['yu-exit', 92], post: ['yu-post', 118], mailbox: ['yu-mailbox', 64], sack: ['yu-sack', 52], blocks: ['yu-blocks', 48], barrel: ['yu-barrel', 44], crystal: ['yu-crystal', 78], balloons: ['yu-balloons', 96], coil: ['yu-coil', 96] };
 /** The album all small pictures are stuck in. Rows of pictures of about the same height. */
 export class Album {
   constructor(r, w = 1024, h = 2048) {
@@ -69,11 +102,11 @@ export class Album {
   }
   /** All sides of one figure. Of the back half, one side is the other in a mirror. */
   figure(key, F, poses) { const list = []; for (const [pose, make] of Object.entries(poses)) { const g = make(this.m); g.scale.setScalar(F.scale); g.position.multiplyScalar(F.scale); const o = new T.Group(); o.add(g); for (let k = 0; k < 5; k++) list.push([`${key}-${pose}-${k}`, o, k]); } this.shoot(list, F.w, F.h, F.size); }
-  /** Everything that is the same every night. */
-  all() {
-    for (const [k, F] of Object.entries(FIGURES)) this.figure(k, F, F.poses);
-    const goods = Object.entries(ITEMS).map(([k, [name, s, turn]]) => { const g = k === '$' ? new T.Mesh(toy('present2'), this.m) : part(name, this.m, 0x3a78d8); if (k === '$') s = 0.42; g.scale.setScalar(s); g.rotation.y = turn; const o = new T.Group(); g.position.y = k === 'S' || k === 'L' ? 0.28 : 0.02; o.add(g); return ['item-' + k, o, 0]; }); this.shoot(goods, 48, 40, 0.98, 0.32);
-    const big = (name, h) => { const g = new T.Mesh(toy(name, 0xd22a2c), this.m), o = new T.Group(); g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox, tall = b.max.y * 1.08, w = Math.ceil((h * Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 1.12) / tall); o.add(g); this.shoot([['big-' + name, o, 0.4]], w, h, tall, 0.08); }; big('xmas', 200); big('tree', 110); big('snowman', 74); big('lolly', 72);
+  /** Everything one level needs. kinds: the letters of its toys. props: what stands about. */
+  all(kinds, props) {
+    this.d.fill(0); this.at = {}; this.x = this.y = this.high = 0; for (const [k, F] of Object.entries(FIGURES)) if (kinds.has(k)) this.figure(k, F, F.poses);
+    const goods = Object.entries(ITEMS).map(([k, [name, s, turn]]) => { const g = k === '$' ? new T.Mesh(toy('present2'), this.m) : part(name, this.m, 0x3a78d8); if (k === '$') s = 0.42; g.scale.setScalar(s); g.rotation.y = turn; const o = new T.Group(); g.position.y = /[SLFZ]/.test(k) ? 0.28 : 0.02; o.add(g); return ['item-' + k, o, 0]; }); this.shoot(goods, 48, 40, 0.98, 0.32);
+    const big = (name, h) => { const g = new T.Mesh(toy(PROPS[name][0], 0xd22a2c), this.m), o = new T.Group(); g.geometry.computeBoundingBox(); const b = g.geometry.boundingBox, tall = b.max.y * 1.08, w = Math.ceil((h * Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 1.12) / tall); o.add(g); this.shoot([['big-' + name, o, name === 'exit' ? 0 : 0.4]], w, h, tall, 0.08); this.at['big-' + name].m = tall / h; }; for (const k of props) big(k, PROPS[k][1]);
     for (const [k, F] of Object.entries(SMALL)) this.stick(k, F()); for (const [k, n, size, hot, seed] of [['fire', 7, 48, FIRE, 2], ['custard', 7, 56, CUSTARD, 3], ['puff', 5, 40, PUFF, 4], ['splat', 4, 18, BLUE, 5]]) bang(n, size, hot, seed).forEach((p, i) => this.stick(k + i, p));
     this.mark = [this.x, this.y, this.high]; this.tex.needsUpdate = true;
   }
@@ -84,4 +117,6 @@ export class Album {
 }
 /** Which picture shows somebody who looks towards a, seen from (x, y)? → [name, mirrored] */
 export function sideOf(f, a, x, y) { let k = Math.round((Math.atan2(y - f.y, x - f.x) - a) / (Math.PI / 4)) % 8; if (k < 0) k += 8; return k > 4 ? [8 - k, true] : [k, false]; }
+/** How big an album has to be for these toys and eight players. */
+export const roomFor = (kinds) => { let n = 560000; for (const k of kinds) { const F = FIGURES[k]; if (F) n += (F.w + 1) * (F.h + 1) * Object.keys(F.poses).length * 5 * 1.06; } return n > 1024 * 2048 * 0.93 ? 2048 : 1024; };
 export { FIGURES, HERO, part };

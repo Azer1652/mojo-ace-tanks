@@ -1,4 +1,4 @@
-// The workshop as a picture: every wall, floor and door from level.js as flat squares with a painted tile
+// A level as a picture: every wall, floor and door from level.js as flat squares with a painted tile
 // on them, and one small map of how light it is everywhere. Shaders in the way it was done in 1993:
 // no smooth corners, light in steps, and colours made of dots.
 import * as T from '../../vendor/three.min.js';
@@ -7,34 +7,41 @@ import { ray, shut } from './world.js';
 import { dice } from './paint.js';
 
 export const FINE = 4; // dots of light along one square
-export const HIGH = { door: 2.8, gold: 4, secret: 4 }, YARD = 4; // how high doors are, and the walls outside
+export const HIGH = { door: 2.8, gold: 4, red: 4, shutter: 3, secret: 2.8, closet: 2.8 }, YARD = 4; // how high doors are, and the walls outside
+const SINKS = { secret: 1, closet: 1 }; // these are a piece of wall that goes down into the floor
 
-/** For each part: the walls from the floor up (a list: one of these, for a change), the floor, what you climb on, its sides, and the ceiling. */
+/** For each kind of place: the walls from the floor up (a list: one of these, for a change; two lists of the same length belong together), the floor, what you climb on, its sides, the ceiling, the wall that hides a secret, and how light it is of itself. box: what you hide behind there: its sides and its top. */
 const LOOK = {
-  velvet: { rows: [['velvet', 'velvet', 'velvetArt'], ['velvetUp', 'velvetWin'], ['velvetUp'], ['velvetTop']], floor: 'marble', up: 'marble', side: 'step', roof: 'coffer', crack: 'velvet' },
-  gifts: { rows: [['gifts', 'gifts', 'crates', 'gifts', 'list'], ['giftsUp', 'giftsUp', 'crates']], floor: 'boards', up: 'lid', side: 'step', roof: 'beams', crack: 'gifts' },
-  ginger: { rows: [['ginger', 'jars', 'ginger', 'oven'], ['gingerTop']], floor: 'tiles', up: 'lid', side: 'step', roof: 'cream', crack: 'gingerCrack' },
-  bath: { rows: [['bath', 'porthole', 'bath', 'pipes'], ['bathTop']], floor: 'water', up: 'rim', side: 'rim', roof: 'cream', crack: 'bathCrack' },
-  planks: { rows: [['planks', 'gears', 'planks', 'panel', 'toys'], ['planksUp'], ['planksTop']], floor: 'boards', up: 'steel', side: 'step', roof: 'beams', crack: 'planks' },
-  bricks: { rows: [['bricks', 'bricks', 'bricksWin', 'bricks', 'poster'], ['bricksTop']], floor: 'snow', up: 'snow', side: 'step', roof: null, crack: 'bricks' },
+  velvet: { rows: [['velvet', 'velvet', 'velvetArt'], ['velvetUp', 'velvetWin'], ['velvetUp'], ['velvetTop']], floor: 'marble', up: 'marble', side: 'step', roof: 'coffer', crack: 'velvet', dim: [0.5, 0.43, 0.46] },
+  gifts: { rows: [['gifts', 'gifts', 'crates', 'gifts', 'list'], ['giftsUp', 'giftsUp', 'crates']], floor: 'boards', up: 'lid', side: 'step', roof: 'beams', crack: 'gifts', dim: [0.42, 0.36, 0.42] },
+  ginger: { rows: [['ginger', 'jars', 'ginger', 'oven'], ['gingerTop']], floor: 'tiles', up: 'lid', side: 'step', roof: 'cream', crack: 'gingerCrack', dim: [0.54, 0.45, 0.42] },
+  bath: { rows: [['bath', 'porthole', 'bath', 'pipes'], ['bathTop']], floor: 'water', up: 'rim', side: 'rim', roof: 'cream', crack: 'bathCrack', dim: [0.42, 0.52, 0.58] },
+  planks: { rows: [['planks', 'gears', 'planks', 'panel', 'toys'], ['planksUp'], ['planksTop']], floor: 'boards', up: 'steel', side: 'step', roof: 'beams', crack: 'planks', dim: [0.44, 0.4, 0.45] },
+  bricks: { rows: [['bricks', 'bricks', 'bricksWin', 'bricks', 'poster'], ['bricksTop']], floor: 'snow', up: 'snow', side: 'step', roof: 'beams', crack: 'bricks', dim: [0.5, 0.56, 0.84], high: ['bricks', 'bricks', 'bricksWin'] },
+  timber: { rows: [['timber', 'timberWin', 'timber', 'timberShop', 'timberWin', 'timberDoor'], ['timberTop']], floor: 'cobble', up: 'snow', side: 'bricks', roof: 'beams', crack: 'timberCrack', dim: [0.46, 0.52, 0.8], high: ['timber', 'timberWin'] },
+  post: { rows: [['post', 'postWall', 'postStamp', 'post', 'postDesk'], ['postUp'], ['postUp', 'postTop', 'postTop', 'postUp', 'postTop']], floor: 'lino', up: 'lid', side: 'step', roof: 'cream', crack: 'postCrack', dim: [0.46, 0.44, 0.4], box: ['crates', 'lid'] },
+  store: { rows: [['store', 'storeBalls', 'store', 'storeSale'], ['storeUp', 'storeBack', 'storeUp', 'storeBack'], ['storeTop']], floor: 'puzzle', up: 'puzzle', side: 'wrap', roof: 'cream', crack: 'storeCrack', dim: [0.56, 0.5, 0.62], box: ['storeBalls', 'puzzle'] },
+  cabin: { rows: [['cabin', 'cabinWin', 'cabinSeat', 'cabinWin'], ['cabinTop']], floor: 'rug', up: 'lid', side: 'step', roof: 'ribs', crack: 'cabinCrack', dim: [0.46, 0.38, 0.36], box: ['giftsUp', 'lid'] },
+  wagon: { rows: [['steel'], ['steel']], floor: 'grit', up: 'lid', side: 'crates', roof: 'beams', crack: 'steel', dim: [0.44, 0.5, 0.78], box: ['crates', 'lid'] },
+  canvas: { rows: [['canvasLow', 'canvasLow', 'canvasTed', 'canvasLow'], ['canvas'], ['canvas'], ['canvasTop']], floor: 'sawdust', up: 'ring', side: 'canvasLow', roof: 'canvas', crack: 'canvasCrack', dim: [0.5, 0.42, 0.42] },
+  ice: { rows: [['ice', 'iceGem', 'ice', 'ice', 'iceDuck'], ['iceUp', 'iceUp'], ['iceTop']], floor: 'snow', up: 'snow', side: 'ice', roof: 'iceUp', crack: 'iceCrack', dim: [0.36, 0.5, 0.72], box: ['ice', 'slick'] },
+  rock: { rows: [['rock', 'rockProp', 'rock', 'rock', 'rockProp', 'rock', 'rockVein'], ['rock', 'rock', 'rockVein', 'rock', 'rock', 'rock'], ['rockTop']], floor: 'gravel', up: 'gravel', side: 'rock', roof: 'rock', crack: 'rockCrack', dim: [0.42, 0.34, 0.32], box: ['crates', 'lid'] },
+  lab: { rows: [['lab', 'labScreen', 'labPipes', 'lab', 'labTank'], ['labUp'], ['labTop']], floor: 'grate', up: 'steel', side: 'steel', roof: 'steel', crack: 'labCrack', dim: [0.46, 0.49, 0.58], box: ['steel', 'grate'] },
 };
-/** Lamps: [x, y in squares, height, colour, how far it reaches, what you see hanging or standing there, how much it flickers]. */
-const WARM = 0xffc878, CANDLE = 0xffa850, COLD = 0xa8c8ff, FIRE = 0xff7828, TEAL = 0x90e8e0;
-const LAMPS = [
-  [12.5, 5.5, 5, WARM, 9, 'star', 0], [26.5, 5.5, 5, WARM, 9, 'star', 0], [12.5, 12, 5, WARM, 8, 'star', 0], [26.5, 12, 5, WARM, 8, 'star', 0], [17.4, 8, 3.6, 0xe0b880, 10, null, 0], [20.6, 8, 3.6, 0xe0b880, 10, null, 0], [9.5, 2.5, 1.8, CANDLE, 6, 'candles', 0.3], [28.5, 2.5, 1.8, CANDLE, 6, 'candles', 0.3], [9.5, 8.5, 1.8, CANDLE, 6, 'candles', 0.3], [28.5, 8.5, 1.8, CANDLE, 6, 'candles', 0.3], [16.5, 13.5, 1.8, CANDLE, 5, 'candles', 0.3], [21.5, 13.5, 1.8, CANDLE, 5, 'candles', 0.3],
-  [19, 17.5, 3, WARM, 9, 'lamp', 0], [19, 22.5, 3, WARM, 9, 'lamp', 0], [19, 27, 3, WARM, 7, 'lamp', 0.8], [14, 20.5, 3, WARM, 5, 'lamp', 0], [24, 20.5, 3, WARM, 5, 'lamp', 0], [14.5, 25.5, 3, WARM, 4.5, 'lamp', 0], [24, 25.5, 3, WARM, 4.5, 'lamp', 0],
-  [3, 17, 3, WARM, 6, 'lamp', 0], [9.5, 20.5, 3, WARM, 7, 'lamp', 0], [3.5, 23.5, 3, WARM, 6, 'lamp', 0.5], [2, 20, 2.4, 0xffd860, 5, null, 0],
-  [28.5, 20.5, 3, TEAL, 7, 'lamp', 0], [32, 17, 3, TEAL, 8, 'lamp', 0], [32, 23.5, 3, TEAL, 8, 'lamp', 0], [36.5, 20.5, 3, TEAL, 6, 'lamp', 0],
-  [12, 30.5, 4, WARM, 8, 'lamp', 0], [19.5, 31.5, 4, WARM, 9, 'lamp', 0], [27.5, 30.5, 4, WARM, 8, 'lamp', 0.6], [11, 35.5, 4, WARM, 8, 'lamp', 0], [19.5, 37, 4, WARM, 7, 'lamp', 0], [27.5, 36, 4, WARM, 8, 'lamp', 0],
-  [17.8, 40.4, 1.8, CANDLE, 5, 'candles', 0.3], [21.2, 40.4, 1.8, CANDLE, 5, 'candles', 0.3], [13.5, 45, 1.8, CANDLE, 5, 'candles', 0.4], [26.5, 45, 1.8, CANDLE, 5, 'candles', 0.4],
-];
-const AMBIENT = { velvet: [0.5, 0.43, 0.46], gifts: [0.42, 0.36, 0.42], ginger: [0.54, 0.45, 0.42], bath: [0.42, 0.52, 0.58], planks: [0.44, 0.4, 0.45], bricks: [0.5, 0.56, 0.84] };
+/** Tiles that give light: which colour, how far, how much it flickers. */
+const WARM = 0xffc878, FIRE = 0xff7828, SHINE = { oven: [FIRE, 5, 0.6], bricksWin: [WARM, 4, 0], timberWin: [WARM, 4.5, 0], timberShop: [WARM, 6, 0], rockProp: [WARM, 5, 0.3], iceGem: [0x70f0f0, 5.5, 0], labTank: [0x50e090, 5, 0], labScreen: [0x50d070, 3.5, 0.2], cabin: [WARM, 4, 0.1] };
+/** Tiles that move. */
+const MOVES = { water: 1000, belt: 2000, cocoa: 3000, rush: 4000 };
 const rgb = (c) => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
 
-/** Builds everything that stands still, and the doors. at: where each tile is on the big picture. */
-export function workshop(L, at) {
-  const R = dice(11), open = new Set(L.doors.map((d) => d.id)), solid = (i) => i < 0 || L.wall[i] === 1 || (L.door[i] >= 0 && L.doors[L.door[i]].kind === 'secret'), glows = [];
-  const look = (i) => LOOK[L.parts[L.part[i]].wall], top = (i) => (L.door[i] >= 0 ? HIGH[L.doors[L.door[i]].kind] : L.parts[L.part[i]].roof || YARD), idx = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? -1 : y * L.w + x);
+/** Builds everything that stands still in a level, and its doors and buttons. at: where each tile is on the big picture. */
+export function rooms(L, at) {
+  const R = dice(11), open = new Set(L.doors.map((d) => d.id)), glows = [], idx = (x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? -1 : y * L.w + x), part = (i) => L.parts[L.part[i]], rim = (P, along) => (Array.isArray(P.rim) ? P.rim[along] : P.rim) || YARD;
+  const look = (i) => LOOK[part(i).wall], kind = (i) => (L.door[i] >= 0 ? L.doors[L.door[i]].kind : null), top = (i, along = 0) => { const P = part(i), roof = P.roof || rim(P, along), k = kind(i); return k ? Math.min(HIGH[k], P.roof || YARD) : roof; }, ground = (i) => (L.crate[i] === 2 ? 0 : L.floor[i]);
+  /** Which row of tiles goes n squares up a wall this high. */
+  const row = (K, n, high) => K.rows[n && (n + 1) * CELL >= high - 0.01 ? K.rows.length - 1 : Math.min(n, Math.max(1, K.rows.length - 2))];
+  /** The wall over a door that is a secret looks just like the door itself, or it would be no secret. */
+  const plain = (K, high) => (n) => row(K, n, high)[0];
   const sheet = () => ({ pos: [], uv: [], pic: [], lit: [], n: 0 });
   /** One square: a corner, along u, along v (from its bottom left), a tile, which part of the tile, how bright this side is, and where to look up the light. */
   const quad = (s, p, u, v, tile, [u0, v0, u1, v1], bright, lm) => {
@@ -43,42 +50,50 @@ export function workshop(L, at) {
   /** A piece of wall between two heights, on the side of a square that faces (nx, ny). */
   const side = (s, x, y, nx, ny, z0, z1, pick, whole = false) => {
     const bright = nx ? 0.86 : 1, w = CELL, c = [(x + 0.5) * CELL + nx, (y + 0.5) * CELL + ny], ux = ny ? ny : 0, uy = nx ? -nx : 0, a = [c[0] - ux, z0, c[1] - uy], n0 = whole ? 0 : Math.floor(z0 / CELL + 1e-6), n1 = whole ? 1 : Math.ceil(z1 / CELL - 1e-6);
-    for (let n = n0; n < n1; n++) { const lo = whole ? z0 : Math.max(z0, n * CELL), hi = whole ? z1 : Math.min(z1, (n + 1) * CELL), t = pick(n); quad(s, [a[0], lo, a[2]], [ux * w, 0, uy * w], [0, hi - lo, 0], at[t], whole ? [0, 1, 1, 0] : [0, 1 - (lo - n * CELL) / CELL, 1, 1 - (hi - n * CELL) / CELL], bright, null); const k = s.lit.length - 24; for (let q = 0; q < 6; q++) { s.lit[k + q * 4 + 2] = nx * 0.25; s.lit[k + q * 4 + 3] = ny * 0.25; } }
+    for (let n = n0; n < n1; n++) { const lo = whole ? z0 : Math.max(z0, n * CELL), hi = whole ? z1 : Math.min(z1, (n + 1) * CELL), t = pick(Math.max(0, n)); quad(s, [a[0], lo, a[2]], [ux * w, 0, uy * w], [0, hi - lo, 0], at[t], whole ? [0, 1, 1, 0] : [0, 1 - (lo - n * CELL) / CELL, 1, 1 - (hi - n * CELL) / CELL], bright, null); const k = s.lit.length - 24; for (let q = 0; q < 6; q++) { s.lit[k + q * 4 + 2] = nx * 0.25; s.lit[k + q * 4 + 3] = ny * 0.25; } }
   };
   const flat = (s, x, y, z, tile, bright, down = false, uv = [0, 0, 1, 1]) => { const X = x * CELL, Y = y * CELL; if (down) quad(s, [X, z, Y], [CELL, 0, 0], [0, 0, CELL], tile, uv, bright, null); else quad(s, [X, z, Y + CELL], [CELL, 0, 0], [0, 0, -CELL], tile, [uv[0], uv[3], uv[2], uv[1]], bright, null); };
   const S = sheet(), DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const [cx0, cy0, cx1, cy1] = L.carpet || [9, 9, 0, 0]; // a red carpet, two squares wide
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
-    const i = idx(x, y), tree = L.wall[i] === 2; if (L.wall[i] === 1) continue; const K = look(i), z = tree ? 0.5 : L.floor[i], roof = top(i), door = L.door[i] >= 0 && L.doors[L.door[i]];
-    const red = (x === 18 || x === 19) && y > 9 && y < 24, half = red ? [(x - 18) / 2, (y % 2) / 2, (x - 17) / 2, (y % 2) / 2 + 0.5] : [0, 0, 1, 1];
+    const i = idx(x, y), tree = L.wall[i] === 2; if (L.wall[i] === 1) continue; const P = part(i), K = look(i), z = tree ? 0.5 : ground(i), box = K.box || ['box', 'lid'], roof = top(i), door = L.door[i] >= 0 && L.doors[L.door[i]], outside = !P.roof;
+    const red = x >= cx0 && x <= cx1 && y >= cy0 && y <= cy1, half = red ? [(x - cx0) / 2, (y % 2) / 2, (x - cx0 + 1) / 2, (y % 2) / 2 + 0.5] : [0, 0, 1, 1];
     // The floor.
-    if (L.crate[i]) flat(S, x, y, z, at.lid, 1); else if (L.belt[i]) { const [bx, by] = L.belt[i], n = S.uv.length; flat(S, x, y, z + 0.03, at.belt + 200, 1); for (let q = 0; q < 6; q++) { const u = S.uv[n + q * 2] - 0.5, v = S.uv[n + q * 2 + 1] - 0.5; S.uv[n + q * 2] = 0.5 + (-by * u + bx * v); S.uv[n + q * 2 + 1] = 0.5 - (bx * u + by * v) + 0; } } else { const t = tree ? 'wrap' : red ? 'carpet' : z > 0 ? K.up : K.floor; flat(S, x, y, z, at[t] + (t === 'water' ? 100 : 0), 1, false, half); }
-    if (K.roof && !tree) flat(S, x, y, roof, at[K.roof], 0.72, true); else if (K.roof) flat(S, x, y, roof, at[K.roof], 0.72, true); else if (door) flat(S, x, y, roof, at.beams, 0.72, true);
+    if (L.crate[i] === 1) flat(S, x, y, z, at[box[1]], 1); else if (L.belt[i]) { const [bx, by] = L.belt[i], n = S.uv.length; flat(S, x, y, z + 0.03, at.belt + MOVES.belt, 1); for (let q = 0; q < 6; q++) { const u = S.uv[n + q * 2] - 0.5, v = S.uv[n + q * 2 + 1] - 0.5; S.uv[n + q * 2] = 0.5 + (-by * u + bx * v); S.uv[n + q * 2 + 1] = 0.5 - (bx * u + by * v); } } else { const t = tree ? 'wrap' : red ? 'carpet' : L.pool[i] ? 'cocoa' : L.slick[i] ? 'slick' : z > 0 ? K.up : at[P.floor] !== undefined ? P.floor : K.floor; flat(S, x, y, z, at[t] + (MOVES[t] || 0), 1, false, half); if (L.pool[i] && (x + y * 2) % 4 === 0) glows.push([x + 0.5, y + 0.5, 0.3, 0xff9040, 4.5, null, 0.25]); }
+    if (P.roof || door) flat(S, x, y, roof, at[P.roof ? K.roof : 'beams'], 0.72, true);
     for (const [dx, dy] of DIRS) {
-      const j = idx(x + dx, y + dy); const face_ = (lo, hi, pick, whole) => side(S, x + dx, y + dy, -dx, -dy, lo, hi, pick, whole);
-      if (L.wall[j] === 1 || j < 0) { const h = Math.floor(R() * 1000), lo = Math.max(0, z); if (door) { face_(0, roof, () => (door.kind === 'gold' ? 'velvetUp' : 'step')); continue; } if (!K.roof && dy < 0 && y === 40) { face_(lo, 8, (n) => (n === 3 ? 'bricksTop' : n && (x + n) % 3 === 0 ? 'bricksWin' : n ? 'bricks' : K.rows[0][h % 5])); continue; } /* the front of the factory */ const pick = (n) => { const l = K.rows[Math.min(n, K.rows.length - 1)]; return l[(h + n) % l.length]; }; face_(lo, roof, pick); if (pick(0) === 'oven') glows.push([x + 0.5 + dx * 0.2, y + 0.5 + dy * 0.2, 1, FIRE, 5, null, 0.6]); if (pick(0) === 'bricksWin') glows.push([x + 0.5 + dx * 0.2, y + 0.5 + dy * 0.2, 1, WARM, 4, null, 0]); continue; }
-      const zj = L.wall[j] === 2 ? 0.5 : L.floor[j]; if (zj > z + 0.01 && !(L.crate[i] && L.crate[j])) { if (L.crate[j]) face_(z, zj, () => 'box', true); else if (L.wall[j] === 2) face_(z, zj, () => 'wrap', true); else side(S, x + dx, y + dy, -dx, -dy, z, zj, () => look(j).side); }
-      const rj = top(j), up = !K.roof && dy < 0 && y === 40; if (up) face_(rj, 8, (n) => (n === 3 ? 'bricksTop' : 'bricks')); else if (rj < roof - 0.01 && !(L.door[j] >= 0 && L.doors[L.door[j]].kind === 'secret')) { const h = Math.floor(R() * 1000); face_(rj, roof, (n) => { const l = K.rows[Math.min(n, K.rows.length - 1)]; return l[n ? (h + n) % l.length : 0]; }); }
+      const j = idx(x + dx, y + dy), high = outside && !door ? top(i, dy ? 1 : 0) : roof, up = L.front && y === L.front && dy < 0 && outside, face_ = (lo, hi, pick, whole) => side(S, x + dx, y + dy, -dx, -dy, lo, hi, pick, whole);
+      if (L.wall[j] === 1 || j < 0) {
+        const h = Math.floor(R() * 1000), lo = z < 0 ? z : Math.max(0, z); if (door) { face_(0, roof, () => (door.kind === 'gold' ? 'velvetUp' : door.kind === 'red' || door.kind === 'shutter' ? 'steel' : 'step')); continue; }
+        if (up) { const l = K.high; face_(lo, 8, (n) => (n === 3 ? K.rows[K.rows.length - 1][0] : n && (x + n) % 3 === 0 ? l[l.length - 1] : n ? l[0] : K.rows[0][h % K.rows[0].length])); continue; } /* the front of a big building */ const pick = (n) => { const l = row(K, n, high); return l[(l.length === K.rows[0].length ? h : h + n) % l.length]; };
+        face_(lo, high, pick); const lit = SHINE[pick(0)]; if (lit && high > 1.5) glows.push([x + 0.5 + dx * 0.2, y + 0.5 + dy * 0.2, 1, lit[0], lit[1], null, lit[2]]); continue;
+      }
+      const zj = L.wall[j] === 2 ? 0.5 : ground(j); if (zj > z + 0.01 && !(L.crate[i] === 1 && L.crate[j] === 1)) { const B = look(j).box || ['box']; if (L.crate[j] === 1) face_(z, zj, () => B[0], true); else if (L.wall[j] === 2) face_(z, zj, () => 'wrap', true); else side(S, x + dx, y + dy, -dx, -dy, z, zj, () => look(j).side); }
+      const rj = top(j, dy ? 1 : 0), roofed = part(j).roof || L.door[j] >= 0; if (up) face_(rj, 8, (n) => (n === 3 ? K.rows[K.rows.length - 1][0] : K.high[0])); else if (roofed && rj < high - 0.01) { const h = Math.floor(R() * 1000), hides = SINKS[kind(j)]; face_(rj, high, hides ? plain(K, high) : (n) => { const l = row(K, n, high); return l[n ? (h + n) % l.length : 0]; }); }
     }
   }
   // Doors slide up into the wall. A secret one is a whole block that sinks into the floor.
   const doors = L.doors.map((D) => {
-    const s = sheet(), h = HIGH[D.kind]; for (const [n, [x, y]] of D.cells.entries()) {
+    const s = sheet(), h = Math.max(...D.cells.map(([x, y]) => top(idx(x, y)))), slab = { gold: ['gate', 'lock'], red: ['gateRed', 'lockRed'], shutter: ['shutter', 'shutter'] }[D.kind] || ['door', 'door']; for (const [n, [x, y]] of D.cells.entries()) {
       const across = shut(L, idx(x - 1, y), open) || (L.door[idx(x - 1, y)] === D.id); // the way through runs up and down the map
-      if (D.kind === 'secret') { for (const [dx, dy] of DIRS) { const j = idx(x + dx, y + dy); if (j < 0 || L.wall[j] || L.door[j] === D.id) continue; const K = look(j); side(s, x, y, dx, dy, 0, top(j), (q) => (q ? K.rows[1][0] : K.crack)); } continue; }
-      const t = D.kind === 'gold' ? (n ? 'lock' : 'gate') : 'door', c = [(x + 0.5) * CELL, (y + 0.5) * CELL], e = 0.16, b = CELL / 2;
-      for (const k of [1, -1]) { const flip = D.kind === 'gold' && (n ? k < 0 : k < 0), uv = flip ? [1, 1, 0, 0] : [0, 1, 1, 0]; if (across) quad(s, [c[0] - b * k, 0, c[1] + e * k], [CELL * k, 0, 0], [0, h, 0], at[t], uv, 1, [c[0], c[1], 0, 1.3 * k]); else quad(s, [c[0] + e * k, 0, c[1] + b * k], [0, 0, -CELL * k], [0, h, 0], at[t], uv, 0.86, [c[0], c[1], 1.3 * k, 0]); }
+      if (SINKS[D.kind]) { for (const [dx, dy] of DIRS) { const j = idx(x + dx, y + dy); if (j < 0 || L.wall[j] || L.door[j] === D.id) continue; const K = look(j); side(s, x, y, dx, dy, 0, h, (q) => (!q && D.kind === 'secret' ? K.crack : plain(K, top(j, dy ? 1 : 0))(q))); } flat(s, x, y, h - 0.02, at.step, 0.8); continue; }
+      const t = slab[n ? 1 : 0], c = [(x + 0.5) * CELL, (y + 0.5) * CELL], e = 0.16, b = CELL / 2, pair = D.kind === 'gold' || D.kind === 'red';
+      for (const k of [1, -1]) { const flip = pair && k < 0, uv = flip ? [1, 1, 0, 0] : [0, 1, 1, 0]; if (across) quad(s, [c[0] - b * k, 0, c[1] + e * k], [CELL * k, 0, 0], [0, h, 0], at[t], uv, 1, [c[0], c[1], 0, 1.3 * k]); else quad(s, [c[0] + e * k, 0, c[1] + b * k], [0, 0, -CELL * k], [0, h, 0], at[t], uv, 0.86, [c[0], c[1], 1.3 * k, 0]); }
       if (across) quad(s, [c[0] - b, 0, c[1] - e], [CELL, 0, 0], [0, 0, e * 2], at.step, [0, 0, 1, 0.2], 0.6, [c[0], c[1], 0, 1.3]); else quad(s, [c[0] - e, 0, c[1] - b], [e * 2, 0, 0], [0, 0, CELL], at.step, [0, 0, 0.2, 1], 0.6, [c[0], c[1], 1.3, 0]);
     }
-    return { id: D.id, kind: D.kind, h, geometry: pack(s), x: D.cells.reduce((a, c) => a + c[0] + 0.5, 0) / D.cells.length * CELL, y: D.cells.reduce((a, c) => a + c[1] + 0.5, 0) / D.cells.length * CELL };
+    return { id: D.id, kind: D.kind, h, sinks: !!SINKS[D.kind], geometry: pack(s) };
   });
-  const lamps = [...LAMPS, ...glows]; return { walls: pack(S), doors, light: lightmap(L, lamps, open), lamps: lamps.filter((l) => l[5]).map(([x, y, , , , kind]) => ({ x: x * CELL, y: y * CELL, z: kind === 'candles' ? 0 : (L.parts[L.part[idx(Math.floor(x), Math.floor(y))]].roof || YARD), kind })) };
+  // A button on the wall, before and after somebody has pushed it.
+  const buttons = L.buttons.map((b) => { const one = (t, out) => { const s = sheet(), w = 0.95, [dx, dy] = [b.dx, b.dy], c = [(b.cx + 0.5 + dx * 0.5) * CELL + dx * out, (b.cy + 0.5 + dy * 0.5) * CELL + dy * out], u = [dy, 0, -dx]; quad(s, [c[0] - (u[0] * w) / 2, 0.85, c[1] - (u[2] * w) / 2], [u[0] * w, 0, u[2] * w], [0, w, 0], at[t], [0, 1, 1, 0], 1.1, [c[0] + dx * 0.3, c[1] + dy * 0.3, 0, 0]); return pack(s); }; return { on: b.on, off: one('button', 0.07), pressed: one('pressed', 0.03) }; });
+  for (const b of L.buttons) glows.push([b.cx + 0.5 + b.dx * 0.7, b.cy + 0.5 + b.dy * 0.7, 1.4, 0xff7060, 3, null, 0]); for (const e of L.exit) glows.push([e.x / CELL, e.y / CELL, 2, 0x80ffa0, 7, null, 0]);
+  const lamps = [...L.lamps, ...glows], over = (x, y) => part(idx(Math.floor(x), Math.floor(y))).roof || YARD; return { walls: pack(S), doors, buttons, light: lightmap(L, lamps, open), lamps: lamps.filter((l) => l[5]).map(([x, y, , , , kind]) => ({ x: x * CELL, y: y * CELL, z: kind === 'candles' || kind === 'post' ? 0 : over(x, y), kind })) };
 }
 function pack(s) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(s.uv, 2)); g.setAttribute('pic', new T.Float32BufferAttribute(s.pic, 2)); g.setAttribute('lit', new T.Float32BufferAttribute(s.lit, 4)); return g; }
 
 /** How light it is, for every half metre. The fourth number: how much of that flickers. */
 export function lightmap(L, lamps, open) {
   const w = L.w * FINE, h = L.h * FINE, sum = new Float32Array(w * h * 4), f = CELL / FINE, inside = (x, y) => { const i = Math.floor(y / FINE) * L.w + Math.floor(x / FINE); return L.wall[i] !== 1; };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!inside(x, y)) continue; const i = Math.floor(y / FINE) * L.w + Math.floor(x / FINE), a = AMBIENT[L.parts[L.part[i]].wall], q = (y * w + x) * 4; for (let n = 0; n < 3; n++) sum[q + n] = a[n]; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!inside(x, y)) continue; const i = Math.floor(y / FINE) * L.w + Math.floor(x / FINE), P = L.parts[L.part[i]], a = LOOK[P.wall].dim, D = P.dim || 1, q = (y * w + x) * 4; for (let n = 0; n < 3; n++) sum[q + n] = a[n] * D; }
   for (const [lx, ly, , c, far, , flick] of lamps) {
     const px = lx * CELL, py = ly * CELL, [r, g, b] = rgb(c); for (let y = Math.max(0, Math.floor((py - far) / f)); y <= Math.min(h - 1, (py + far) / f); y++) for (let x = Math.max(0, Math.floor((px - far) / f)); x <= Math.min(w - 1, (px + far) / f); x++) {
       if (!inside(x, y)) continue; const wx = (x + 0.5) * f, wy = (y + 0.5) * f, d = Math.hypot(wx - px, wy - py); if (d >= far || (d > 0.1 && ray(L, px, py, 1.9, (wx - px) / d, (wy - py) / d, 0, d - 0.02, open).hit)) continue; const k = 0.95 * (1 - d / far) ** 1.6, q = (y * w + x) * 4; sum[q] += r * k; sum[q + 1] += g * k; sum[q + 2] += b * k; sum[q + 3] += flick * k;
@@ -104,8 +119,8 @@ export const wallpaper = (map, U) => new T.ShaderMaterial({
   uniforms: { ...U, map: { value: map }, lift: { value: 0 } }, side: T.FrontSide,
   vertexShader: 'attribute vec2 pic;attribute vec4 lit;varying vec2 vU,vP,vL;varying vec3 vW;void main(){vU=uv;vP=pic;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vL=lit.xy+lit.zw;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader: `uniform sampler2D map;varying vec2 vU,vP,vL;varying vec3 vW;${LIGHT}
-    void main(){float t=floor(vP.x+.5),kind=floor(t/100.);t-=kind*100.;vec2 u=vU;if(kind==1.){u+=vec2(sin(time*.8+u.y*6.283)*.06,time*.05);}else if(kind==2.)u.y+=time*.85;
-      vec2 f=(floor(fract(u)*64.)+.5)/64.;vec4 c=texture2D(map,(vec2(mod(t,8.),floor(t/8.))+f)/8.);vec3 k=bright(vL,vW)*vP.y;float g=0.;if(c.a<.99){g=1.;if(c.a>.72)g=step(-.2,sin(time*2.6+floor(vL.x*2.+u.x*9.)*2.4+floor(vL.y*2.)*1.7));}
+    void main(){float t=floor(vP.x+.5),kind=floor(t/1000.);t-=kind*1000.;vec2 u=vU;if(kind==1.){u+=vec2(sin(time*.8+u.y*6.283)*.06,time*.05);}else if(kind==2.)u.y+=time*.85;else if(kind==3.)u+=vec2(sin(time*.5+u.y*6.283)*.09,sin(time*.37+u.x*6.283)*.07+time*.02);else if(kind==4.)u.x+=time*1.6;
+      vec2 f=(floor(fract(u)*64.)+.5)/64.;vec4 c=texture2D(map,(vec2(mod(t,16.),floor(t/16.))+f)/vec2(16.,8.));vec3 k=bright(vL,vW)*vP.y;float g=0.;if(c.a<.99){g=1.;if(c.a>.72)g=step(-.2,sin(time*2.6+floor(vL.x*2.+u.x*9.)*2.4+floor(vL.y*2.)*1.7));}
       gl_FragColor=vec4(few(c.rgb*max(k,vec3(g))),1.);}`,
 });
 /** Everything that always faces you. Its light is that of the spot it stands on. */

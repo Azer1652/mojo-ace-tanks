@@ -273,13 +273,13 @@ function ceremony() {
 function results(sum = game.summary()) {
   if (!ses) return; setMood('home');
   const cup = cupNow(), gains = new Map(cup ? cup.table.map((e) => [e.id, e.gain]) : []);
-  $('res-title').textContent = sum.title;
+  $('res-title').textContent = sum.title; $('res-note').textContent = sum.note || ''; $('res-note').hidden = !sum.note;
   $('res-list').replaceChildren(...sum.rows.map(({ p, note, score }) => { const d = el('li'); d.style.setProperty('--c', css(COLORS[p.color % 8].hex)); d.append(el('span', 'dot', HAT_ICONS[p.hat % 8]), el('b', '', p.name), el('small', '', note), ...(gains.get(p.id) ? [el('em', '', '+' + gains.get(p.id))] : []), el('strong', '', String(score))); return d; }));
   $('awards').replaceChildren(...sum.awards.map(([t, q, d]) => { const e = el('div', 'award'); e.append(el('small', '', t), el('b', '', q.name), el('span', '', d)); return e; }));
   $('res-cup').hidden = !cup;
   if (cup) $('res-cup').replaceChildren(el('h3', '', cup.done ? `🏆 ${champions(cup)} ${leaders(cup).length > 1 ? 'share' : 'wins'} the Family Cup!` : '🏆 Family Cup'), el('p', '', progress(cup) + (cup.double ? '. The final counted double.' : isFinal(cup) ? '. Next is the final, for double points!' : '')), cupTable(cup));
   $('results').classList.toggle('with-cup', !!cup);
-  $('b-again').textContent = !cup ? 'Play again' : cup.done ? 'Start a new cup' : isFinal(cup) ? 'Play the final' : 'Next match';
+  $('b-again').textContent = !cup ? sum.on || 'Play again' : cup.done ? 'Start a new cup' : isFinal(cup) ? 'Play the final' : 'Next match';
   $('b-watch').hidden = !sum.again; $('b-watch').onclick = () => { screen(null); use('tanks'); sum.again(() => results(sum)); };
   $('b-again').hidden = $('b-lobby').hidden = !ses.host; $('res-wait').hidden = !!ses.host; screen('results');
 }

@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "ff4a0847"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -258,6 +258,22 @@ export const SHEETS = {
     "footstep": [0.303, 33.5528, 0.09, 33.7128, 0.09, 33.8728, 0.09],
     "retrobeep": [0.208, 34.0328, 0.13],
     "retrogo": [0.663, 34.2328, 0.4],
-    "yulewin": [0.462, 34.7028, 2.3989]
+    "lightgun": [0.362, 34.7028, 0.165, 34.9378, 0.165],
+    "biggun": [0.693, 35.1728, 0.8283],
+    "bigbang": [1.03, 36.0711, 1.8072],
+    "cocoaburn": [0.279, 37.9483, 0.629, 38.6474, 0.6347],
+    "snowthrow": [0.271, 39.3521, 0.3, 39.7221, 0.3],
+    "crackerfly": [0.432, 40.0921, 0.8004],
+    "dartgun": [0.517, 40.9625, 0.07, 41.1025, 0.07],
+    "gingerbite": [0.544, 41.2425, 0.2035, 41.5161, 0.1977],
+    "bearslap": [1.102, 41.7838, 0.2944, 42.1481, 0.2847],
+    "shieldclang": [0.672, 42.5029, 0.5209, 43.0938, 0.5195],
+    "gingergiggle": [0.174, 43.6834, 0.455, 44.2084, 0.455],
+    "snowmanbrr": [0.277, 44.7334, 0.7712],
+    "beargrowl": [0.358, 45.5746, 1.1992],
+    "chopperup": [0.351, 46.8438, 0.75],
+    "knightup": [0.541, 47.6638, 0.9843],
+    "wallbutton": [0.609, 48.718, 0.9736],
+    "yulewin": [0.462, 49.7617, 2.3989]
   }
 };

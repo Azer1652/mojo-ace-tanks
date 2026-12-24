@@ -3,7 +3,7 @@
 
 /** A dice that always falls the same way, so that the workshop looks the same on every phone. */
 export const dice = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const mix = (a, b, k) => { const f = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
+export const mix = (a, b, k) => { const f = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
 export const dark = (c, k = 0.3) => mix(c, 0x120818, k), light = (c, k = 0.3) => mix(c, 0xfff2d8, k);
 
 /** A picture of w by h dots. The fourth number of a dot is 0 for nothing, 255 for paint, and anything in between for paint that glows in the dark. */
@@ -25,26 +25,26 @@ export class Pic {
   text(s, x, y, c, a = 255) { for (const ch of s) { const f = FONT[ch]; if (f) for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if ((f >> (14 - j * 3 - i)) & 1) this.px(x + i, y + j, c, a); x += 4; } return this; }
   put(p, x, y, flip = false) { for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) { const q = (j * p.w + (flip ? p.w - 1 - i : i)) * 4; if (p.d[q + 3]) this.px(x + i, y + j, (p.d[q] << 16) | (p.d[q + 1] << 8) | p.d[q + 2], p.d[q + 3]); } return this; }
 }
-const FONT = { A: 0b010101111101101, B: 0b110101110101110, C: 0b011100100100011, D: 0b110101101101110, E: 0b111100110100111, G: 0b011100101101011, H: 0b101101111101101, I: 0b111010010010111, K: 0b101101110101101, L: 0b100100100100111, N: 0b110101101101101, O: 0b010101101101010, P: 0b110101110100100, R: 0b110101110101101, S: 0b011100010001110, T: 0b111010010010010, U: 0b101101101101111, W: 0b101101101111101, X: 0b101101010101101, Y: 0b101101010010010, V: 0b101101101101010, F: 0b111100110100100, M: 0b101111111101101, '!': 0b010010010000010, ' ': 0 };
+const FONT = { J: 0b001001001101010, Q: 0b010101101110011, Z: 0b111001010100111, 0: 0b111101101101111, 3: 0b111001011001111, A: 0b010101111101101, B: 0b110101110101110, C: 0b011100100100011, D: 0b110101101101110, E: 0b111100110100111, G: 0b011100101101011, H: 0b101101111101101, I: 0b111010010010111, K: 0b101101110101101, L: 0b100100100100111, N: 0b110101101101101, O: 0b010101101101010, P: 0b110101110100100, R: 0b110101110101101, S: 0b011100010001110, T: 0b111010010010010, U: 0b101101101101111, W: 0b101101101111101, X: 0b101101010101101, Y: 0b101101010010010, V: 0b101101101101010, F: 0b111100110100100, M: 0b101111111101101, '!': 0b010010010000010, ' ': 0 };
 
-const N = 64, RED = 0xb8202c, GOLD = 0xe0a030, GREEN = 0x1f7a44, WOOD = 0x8a5228, GIFTS = [0xc22a34, 0x2a7ec0, 0x2c9a50, 0xd8a028, 0x8a44b8, 0xd860a0, 0x30a8a0, 0xe8e0d0];
-const T = () => new Pic(N, N);
+export const N = 64, GOLD = 0xe0a030, GIFTS = [0xc22a34, 0x2a7ec0, 0x2c9a50, 0xd8a028, 0x8a44b8, 0xd860a0, 0x30a8a0, 0xe8e0d0];
+const RED = 0xb8202c, T = () => new Pic(N, N);
 /** Boards. upright: they stand instead of lie. */
-function boards(p, R, c, wide, upright, y0 = 0, h = N) {
+export function boards(p, R, c, wide, upright, y0 = 0, h = N) {
   p.each((x, y) => { const u = upright ? x : y, v = upright ? y : x, k = Math.floor(u / wide), e = u % wide, tone = [0, 0.1, -0.06, 0.05, 0.12, -0.03, 0.08][k % 7], wave = Math.sin(v * 0.22 + k * 2.1 + Math.sin(v * 0.07 + k) * 2) * 1.6 + e; let q = tone > 0 ? dark(c, tone) : light(c, -tone); if (Math.abs((wave % 5) - 2) < 0.6) q = dark(q, 0.16); return e === 0 ? dark(c, 0.55) : e === 1 ? light(q, 0.14) : q; }, 0, y0, N, h);
   for (let k = 0; k < N / wide; k++) { const at = (k * 23 + 9) % N; for (const o of [0, 3]) { const u = k * wide + 3 + (o ? wide - 6 : 0); if (upright) { if (at >= y0 && at < y0 + h) p.px(u, at, dark(c, 0.6)); } else if (u >= y0) { p.px(at, u, dark(c, 0.6)); p.px(at + 2, u, dark(c, 0.6)); } } if (!upright) p.rect((k * 37 + 20) % N, k * wide + 1, 1, wide - 1, dark(c, 0.5)); }
   return p;
 }
-function gift(p, x, y, w, h, c, r) { p.block(x, y, w, h, c, 0.3); const m = x + (w >> 1) - 1; p.rect(m, y, 2, h, r); p.rect(x, y + Math.floor(h * 0.45), w, 2, r); p.px(m - 2, y - 2, r); p.px(m - 1, y - 1, r); p.px(m - 3, y - 1, r); p.px(m + 3, y - 2, r); p.px(m + 2, y - 1, r); p.px(m + 4, y - 1, r); p.px(m, y - 1, dark(r)); p.px(m + 1, y - 1, dark(r)); }
+export function gift(p, x, y, w, h, c, r) { p.block(x, y, w, h, c, 0.3); const m = x + (w >> 1) - 1; p.rect(m, y, 2, h, r); p.rect(x, y + Math.floor(h * 0.45), w, 2, r); p.px(m - 2, y - 2, r); p.px(m - 1, y - 1, r); p.px(m - 3, y - 1, r); p.px(m + 3, y - 2, r); p.px(m + 2, y - 1, r); p.px(m + 4, y - 1, r); p.px(m, y - 1, dark(r)); p.px(m + 1, y - 1, dark(r)); }
 /** A row of presents standing on y, from x0 to x1. */
 function row(p, R, y, high, x0 = 2, x1 = 62) { let x = x0; while (x < x1 - 6) { const w = Math.min(x1 - x, 9 + Math.floor(R() * 10)), h = Math.floor(high * (0.55 + R() * 0.45)), c = Math.floor(R() * 8), r = (c + 3 + Math.floor(R() * 4)) % 8; gift(p, x, y - h, w, h, GIFTS[c], light(GIFTS[r], 0.25)); x += w + 1; } }
 /** Bricks with their joints. */
-function bricks(p, R, c, joint, w, h, y0 = 0, y1 = N) { p.each((x, y) => { const r = Math.floor(y / h), u = (x + (r % 2) * (w / 2)) % w, v = y % h, n = (Math.floor(((x + (r % 2) * (w / 2)) % N) / w) * 7 + r * 13) % 5; if (v === h - 1 || u === w - 1) return joint; const q = n < 2 ? dark(c, 0.07 * (n + 1)) : light(c, 0.04 * (n - 2)); return v === 0 || u === 0 ? light(q, 0.2) : v === h - 2 || u === w - 2 ? dark(q, 0.24) : q; }, 0, y0, N, y1 - y0); return p; }
+export function bricks(p, R, c, joint, w, h, y0 = 0, y1 = N) { p.each((x, y) => { const r = Math.floor(y / h), u = (x + (r % 2) * (w / 2)) % w, v = y % h, n = (Math.floor(((x + (r % 2) * (w / 2)) % N) / w) * 7 + r * 13) % 5; if (v === h - 1 || u === w - 1) return joint; const q = n < 2 ? dark(c, 0.07 * (n + 1)) : light(c, 0.04 * (n - 2)); return v === 0 || u === 0 ? light(q, 0.2) : v === h - 2 || u === w - 2 ? dark(q, 0.24) : q; }, 0, y0, N, y1 - y0); return p; }
 const damask = (x, y) => { const s = (x >> 4) & 1, u = Math.abs((x & 15) - 7.5), v = ((y + s * 8) & 15) - 7.5, a = Math.abs(v); if (x % 32 < 1) return 0x8c1828; const m = u * 1.25 + a < 6.2 && !(u + a > 2.5 && u + a < 4) && !(u < 1 && a > 4.5 && v > 0); return m ? 0x9c2434 : (x + y) % 2 ? 0x701220 : 0x74141f; };
 const wainscot = (p, R, y = 44) => { boards(p, R, 0x5c3018, 64, false, y, N - y); for (let k = 0; k < 2; k++) p.block(3 + k * 32, y + 5, 26, N - y - 10, 0x6c3a1c, -0.35, 1).block(6 + k * 32, y + 8, 20, N - y - 16, 0x7a4420, 0.25); p.rect(0, y - 2, N, 1, light(GOLD, 0.4)).rect(0, y - 1, N, 1, GOLD).rect(0, y, N, 1, dark(GOLD, 0.5)).rect(0, 61, N, 3, 0x3c1c10); };
-const garland = (p, R, y, deep = 6) => { for (let x = 0; x < N; x++) { const s = Math.round(Math.sin(((x % 32) / 32) * Math.PI) * deep), h = 4 + Math.floor(R() * 3); for (let j = 0; j < h; j++) p.px(x, y + s + j - 1, [0x14502c, 0x1f6e3c, 0x2c8a4c][Math.floor(R() * 3)]); } for (let x = 3; x < N; x += 7) p.rect(x, y + 1 + Math.round(Math.sin(((x % 32) / 32) * Math.PI) * deep), 2, 2, [0xff5040, 0xffd040, 0x50b0ff, 0x70e060][((x / 7) | 0) % 4], 200); };
-const crack = (p, c) => { let x = 30, y = 2; const R = dice(77); while (y < 62) { p.px(x, y, c); p.px(x + 1, y, c); if (R() < 0.3) { let a = x, b = y; const s = R() < 0.5 ? -1 : 1; for (let k = 0; k < 9; k++) { a += s; b += R() < 0.6 ? 1 : 0; p.px(a, b, c); } } x += Math.floor(R() * 3) - 1; y++; } };
-const shelf = (p, y, c) => p.block(0, y, N, 4, c, 0.35).rect(0, y + 4, N, 2, 0x180c10);
+export const garland = (p, R, y, deep = 6) => { for (let x = 0; x < N; x++) { const s = Math.round(Math.sin(((x % 32) / 32) * Math.PI) * deep), h = 4 + Math.floor(R() * 3); for (let j = 0; j < h; j++) p.px(x, y + s + j - 1, [0x14502c, 0x1f6e3c, 0x2c8a4c][Math.floor(R() * 3)]); } for (let x = 3; x < N; x += 7) p.rect(x, y + 1 + Math.round(Math.sin(((x % 32) / 32) * Math.PI) * deep), 2, 2, [0xff5040, 0xffd040, 0x50b0ff, 0x70e060][((x / 7) | 0) % 4], 200); };
+export const crack = (p, c) => { let x = 30, y = 2; const R = dice(77); while (y < 62) { p.px(x, y, c); p.px(x + 1, y, c); if (R() < 0.3) { let a = x, b = y; const s = R() < 0.5 ? -1 : 1; for (let k = 0; k < 9; k++) { a += s; b += R() < 0.6 ? 1 : 0; p.px(a, b, c); } } x += Math.floor(R() * 3) - 1; y++; } };
+export const shelf = (p, y, c) => p.block(0, y, N, 4, c, 0.35).rect(0, y + 4, N, 2, 0x180c10);
 
 /** All the pictures on walls and floors, by name. Four of these squares are painted for every four metres of wall. */
 export const TILES = {
@@ -104,8 +104,8 @@ export const TILES = {
   step(p, R) { p.rect(0, 0, N, N, 0x8a5c34); for (let y = 0; y < N; y += 8) p.block(0, y, N, 8, 0x9a683c, 0.35); p.grain(R, 0.07); },
   wrap(p) { p.each((x, y) => ((x >> 3) + (y >> 3)) % 2 ? 0x1f7a44 : 0x269052); for (let k = 0; k < 16; k++) p.disc((k % 4) * 16 + 4, (k >> 2) * 16 + 4, 2.4, 0xf4e8c8); p.rect(26, 0, 12, N, 0xc82834).rect(28, 0, 1, N, 0xf06870); },
 };
-/** One big picture of 8 by 8 squares, and where everything is on it. */
-export function tiles() { const names = Object.keys(TILES), all = new Pic(N * 8, N * 8), at = {}; names.forEach((n, k) => { const p = T(); TILES[n](p, dice(k * 101 + 7)); all.put(p, (k % 8) * N, (k >> 3) * N); at[n] = k; }); return { pic: all, at }; }
+/** One big picture of 16 by 8 squares, and where everything is on it. more: further pictures, as in paint2.js. */
+export function tiles(more = {}) { const l = { ...TILES, ...more }, names = Object.keys(l), all = new Pic(N * 16, N * 8), at = {}; names.forEach((n, k) => { const p = T(); l[n](p, dice(k * 101 + 7)); all.put(p, (k % 16) * N, (k >> 4) * N); at[n] = k; }); return { pic: all, at }; }
 
 /** What you see over the walls of the yard: stars, the moon, and the village asleep under the snow. It goes round twice. */
 export function sky() {
@@ -132,6 +132,9 @@ export const SMALL = {
   snow: () => new Pic(10, 10).ball(5, 5, 4.8, 0xe8f2ff, 200), ice: () => new Pic(10, 10).ball(5, 5, 4.8, 0x90d8ff, 160),
   pud: () => new Pic(22, 22).ball(11, 12, 9.5, 0x5a2c14).each((x, y) => (y < 9 + 2.5 * Math.sin(x * 1.1) && Math.hypot(x + 0.5 - 11, y + 0.5 - 12) < 9.5 ? (x < 9 ? 0xffffff : 0xeadfd0) : -1)).disc(8, 2.5, 2.6, 0x2c9450, 255, 1.6).disc(14, 2.5, 2.6, 0x2c9450, 255, 1.6).ball(11, 2.6, 2.2, 0xf03038),
   bit: () => new Pic(9, 9).ball(4.5, 4.5, 4, 0xe83840).each((x, y) => ((x + y) % 5 < 2 && Math.hypot(x - 4, y - 4) < 4.2 ? 0xffffff : -1)),
+  ball: () => new Pic(16, 16).ball(8, 8, 7.6, 0xeaf4ff).disc(5.5, 5, 2, 0xffffff), dart: () => new Pic(10, 10).ball(5, 5, 4.6, 0xffb040, 170).disc(5, 5, 2.2, 0xffffff, 170), rocket: () => new Pic(20, 20).ball(10, 10, 8.5, 0xe03038).each((x, y) => (Math.abs(x - y) < 3 && Math.hypot(x - 9.5, y - 9.5) < 8 ? 0xffd040 : -1)).disc(10, 10, 3.4, 0xfff0a0, 170),
+  big: () => new Pic(30, 30).ball(15, 16, 13, 0x9a50e0, 170).disc(10.5, 10, 4, 0xffffff, 170, 3).each((x, y) => (Math.hypot(x - 14.5, y - 15.5) < 12.6 && (Math.abs(((x - 15) * (x - 15)) / 40 + y - 13) < 1.1 || Math.abs(((x - 15) * (x - 15)) / 40 + y - 21) < 1.1) ? 0xffd860 : -1), 0, 0, 30, 30, 170).rect(12, 0, 6, 4, 0xe0a030),
+  zap: () => { const p = new Pic(16, 16); p.line(8, 0, 4, 7, 0xffffff, 150).line(4, 7, 11, 8, 0xffffff, 150).line(11, 8, 7, 15, 0xffffff, 150).line(9, 0, 5, 7, 0xffffff, 150).line(12, 8, 8, 15, 0xffffff, 150); return p; }, bulb: () => new Pic(8, 8).disc(4, 4, 3.6, 0xffffff, 150),
   spark: () => { const p = new Pic(15, 15); for (let k = 0; k < 8; k++) { const a = k * 0.785, r = k % 2 ? 4 : 7; p.line(7, 7, Math.round(7 + Math.cos(a) * r), Math.round(7 + Math.sin(a) * r), 0xffffff, 150); } return p.disc(7.5, 7.5, 2.6, 0xfff6c0, 150); },
   dot: () => new Pic(2, 2, 0xffffff), glow: () => { const p = new Pic(2, 2); return p.rect(0, 0, 2, 2, 0xffffff, 130); },
   ring: () => new Pic(48, 12).each((x, y) => { const d = Math.hypot((x + 0.5 - 24) / 24, (y + 0.5 - 6) / 6); return d < 1 && d > 0.78 ? 0xfff0a0 : -1; }, 0, 0, 48, 12, 170),

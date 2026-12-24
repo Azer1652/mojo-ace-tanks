@@ -1,5 +1,5 @@
 // Walking and looking through the workshop: what stops your feet, and what stops your eyes and your snowballs.
-import { CELL, LEVEL } from './level.js';
+import { CELL } from './level.js';
 
 export const RISE = 0.55; // as high as anybody steps up without thinking about it
 const FALL = 14;
@@ -51,17 +51,17 @@ export function ray(L, x, y, z, dx, dy, dz, far, open) {
 /** Can you see from one point to the other? */
 export function sees(L, a, b, open) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz) || 1; return !ray(L, a.x, a.y, a.z, dx / l, dy / l, dz / l, l - 0.05, open).hit; }
 
-/** How far every square is from the nearest of these places, walking. 255: you cannot get there. */
+/** How far every square is from the nearest of these places, walking, and not through boiling cocoa. 255: you cannot get there. */
 export function paths(L, places, open, out = new Uint8Array(L.w * L.h)) {
   out.fill(255); let ring = []; for (const p of places) { const i = cellAt(L, p.x, p.y); if (i >= 0 && !shut(L, i, open) && out[i]) { out[i] = 0; ring.push(i); } }
-  for (let n = 1; ring.length && n < 255; n++) { const more = []; for (const i of ring) for (const j of [i - 1, i + 1, i - L.w, i + L.w]) { if (out[j] <= n || j < 0 || j >= out.length || shut(L, j, open) || L.floor[i] > L.floor[j] + RISE) continue; out[j] = n; more.push(j); } ring = more; } // from j you walk to i, so i may not be too high
+  for (let n = 1; ring.length && n < 255; n++) { const more = []; for (const i of ring) for (const j of [i - 1, i + 1, i - L.w, i + L.w]) { if (out[j] <= n || j < 0 || j >= out.length || shut(L, j, open) || L.pool[j] || L.floor[i] > L.floor[j] + RISE) continue; out[j] = n; more.push(j); } ring = more; } // from j you walk to i, so i may not be too high
   return out;
 }
 /** The middle of the next square on the way, down the numbers of paths(). */
 export function onward(L, field, b, open) {
-  const i = cellAt(L, b.x, b.y); if (i < 0) return null; let best = i, low = field[i]; const free = (j) => !shut(L, j, open) && L.floor[j] <= L.floor[i] + RISE;
+  const i = cellAt(L, b.x, b.y); if (i < 0) return null; let best = i, low = field[i]; const free = (j) => !shut(L, j, open) && !L.pool[j] && L.floor[j] <= L.floor[i] + RISE;
   for (const j of [i - 1, i + 1, i - L.w, i + L.w]) if (free(j) && field[j] < low) { low = field[j]; best = j; }
   for (const [ox, oy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const j = i + ox + oy * L.w; if (free(j) && free(i + ox) && free(i + oy * L.w) && field[j] < low) { low = field[j]; best = j; } } // cut a corner only if there is room
   return best === i ? null : { x: ((best % L.w) + 0.5) * CELL, y: (Math.floor(best / L.w) + 0.5) * CELL, n: low };
 }
-export { LEVEL, CELL };
+export { CELL };
