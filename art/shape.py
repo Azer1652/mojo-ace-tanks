@@ -299,11 +299,11 @@ def _tidy(t, rows):
             if c not in new: new[c] = len(order); order.append(rows[c])
         tri.append([new[c] for c in q])
     return np.array(tri), order
-def save(name, only=None):
-    """Writes js/toys/<name>.js with every toy made since the last save."""
+def save(name, only=None, steps=4095, turns=3):
+    """Writes js/toys/<name>.js with every toy made since the last save. More steps over the size of a toy, and finer turns, make it smoother and the file bigger."""
     head, blob_ = {}, b''
     for key, (P, N, I, sh) in _toys.items():
-        lo, hi = P.min(0), P.max(0); s = max(hi - lo) / 4095 or 1; q = np.round((P - lo) / s).astype(int); n = np.round(N * 40).astype(int) * 3; a = np.round(np.clip(sh / 1.1, 0, 1) * 31.5).astype(int) * 2
+        lo, hi = P.min(0), P.max(0); s = max(hi - lo) / steps or 1; q = np.round((P - lo) / s).astype(int); n = np.round(N * 120 / turns).astype(int) * turns; a = np.round(np.clip(sh / 1.1, 0, 1) * 31.5).astype(int) * 2
         seen, idx, rows = {}, [], []
         for k in range(len(P)):
             r = (*q[k], *n[k], I[k], a[k]); j = seen.get(r)

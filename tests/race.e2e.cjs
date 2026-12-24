@@ -38,7 +38,7 @@ async function evening(b) {
 const parts = {
   async solo(b) {
     const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await pick(p); await snap(p, 'lobby'); await p.click('#b-start');
-    await clock(p, -3000); await snap(p, 'grid'); assert.equal(await p.evaluate(() => window.__game.game.cars[window.__game.game.S.me].c.vx), 0, 'nobody leaves before GO');
+    await clock(p, -3000); assert.equal(await p.evaluate(() => window.__game.game.cars[window.__game.game.S.me].c.vx), 0, 'nobody leaves before GO'); await snap(p, 'grid');
     for (const s of ['#round', '#clock', '.chip', '#r-map', '.r-pad', '#side button']) assert.ok(await inside(p, s), s + ' fits on the screen');
     await clock(p, 300); const cdp = await p.context().newCDPSession(p), touch = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x: x * w, y: h * 0.6, id })) }), car = () => p.evaluate(() => { const { h, vx, vz, steer } = window.__game.game.cars[window.__game.game.S.me].c; return { h, v: vx * Math.sin(h) - vz * Math.cos(h), steer }; });
     await p.waitForTimeout(900); const a = await car(); assert.ok(a.v > 3, 'the car drives by itself');
