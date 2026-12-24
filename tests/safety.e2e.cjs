@@ -55,7 +55,7 @@ const part = process.argv[2] || 'check', HOME = 'http://localhost:8123/?peer=loc
 
   } else if (part === 'old') {
     // No 3D at all, then a file that does not arrive.
-    const p = await open(); await p.goto(HOME); await p.waitForSelector('#nope:not([hidden])'); assert.match(await p.textContent('#nope-t'), /Update it/);
+    const p = await open(); await p.goto(HOME); await p.waitForSelector('#nope:not([hidden])'); assert.match(await p.textContent('#nope-t'), /Update it/); assert.equal(await p.evaluate(() => { const r = document.querySelector('#nope button').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).textContent; }), 'Try again', 'nothing lies over it');
     const q = await open(); await q.route('**/js/weapons.js', (r) => r.abort()); await q.goto(HOME); await q.waitForSelector('#nope:not([hidden])'); assert.match(await q.textContent('#nope-t'), /did not load/); errs.length = 0;
 
   } else if (part === 'soak') {

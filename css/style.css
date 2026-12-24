@@ -19,6 +19,9 @@ h1, h2 { font-family: Lilita, sans-serif; font-weight: 400; margin: 0; line-heig
 #home, #join { pointer-events: none; } #home > *, #join > * { pointer-events: auto; }
 h1 { font-size: clamp(54px, 17vw, 104px); text-align: center; color: var(--cream); line-height: .84; text-shadow: 0 .045em 0 var(--red), 0 .09em 0 var(--red-d), 0 .16em .3em rgba(0, 0, 0, .5); }
 h1 span { display: block; font-size: .56em; color: var(--gold); text-shadow: 0 .06em 0 var(--gold-d), 0 .14em .3em rgba(0, 0, 0, .5); margin-bottom: .08em; }
+/* While everything is on its way. A quick connection never gets to see it. */
+#boot { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: radial-gradient(circle at 50% 40%, #24343f, #150b12 70%); animation: boot .4s .5s both; } #boot p { margin: 0; color: var(--cream); }
+#boot i { width: 190px; height: 12px; border-radius: 6px; background: repeating-linear-gradient(-45deg, #fff4e0 0 10px, var(--red) 10px 20px) 0 0 / 28.28px 100%; animation: cane .7s linear infinite; } @keyframes cane { to { background-position: 28.28px 0; } } @keyframes boot { from { opacity: 0; } }
 .sheet { width: 100%; max-width: 430px; background: var(--cream); color: var(--ink); border-radius: 22px; padding: 16px; display: grid; gap: 12px; box-shadow: 0 6px 0 #cfae84, 0 18px 50px rgba(0, 0, 0, .5); }
 .sheet.wide { max-width: 860px; margin: auto; }
 .sheet h2 { font-size: 30px; text-align: center; text-wrap: balance; }

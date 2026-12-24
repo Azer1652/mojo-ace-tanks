@@ -61,7 +61,7 @@ function stopDemo() { if (demo) { clearInterval(demo.timer); demo = null; } }
 // ---------- screens ----------
 const SCREENS = ['home', 'join', 'lobby', 'results', 'busy'];
 function screen(name) {
-  for (const s of SCREENS) $(s).hidden = s !== name;
+  for (const s of SCREENS) $(s).hidden = s !== name; $('boot').hidden = true;
   document.body.classList.toggle('menu', !!name && name !== 'results'); $('hud').hidden = !!name && name !== 'results';
 }
 function notice(text) { $('notice-t').textContent = text; $('notice').hidden = false; }
