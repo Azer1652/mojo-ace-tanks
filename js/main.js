@@ -64,7 +64,7 @@ function screen(name) {
   document.body.classList.toggle('menu', !!name && name !== 'results'); $('hud').hidden = !!name && name !== 'results';
 }
 function notice(text) { $('notice-t').textContent = text; $('notice').hidden = false; }
-function busy(text) { $('busy-t').textContent = text; screen('busy'); }
+function busy(text) { $('busy-t').textContent = text; $('busy-n').textContent = ''; screen('busy'); }
 
 function profile(box) {
   const name = el('input'); name.maxLength = 14; name.placeholder = 'Your name'; name.value = me.name; name.autocomplete = 'off'; name.setAttribute('aria-label', 'Your name'); name.enterKeyHint = 'done';
@@ -132,8 +132,8 @@ function joinGame(room) {
   const net = new ClientNet(room, {
     open: () => { $('link').hidden = true; net.send({ t: 'hello', v: PROTOCOL, id: myId, name: me.name, color: me.color, hat: me.hat, assist: me.assist }); },
     msg: (m) => { if (m.t === 'lobby') inRoom(room); onMsg(m); }, lost: () => { $('link').hidden = false; },
-    fail: (t) => { home(); notice(t); },
-  });
+    fail: (t) => { home(); notice(t); }, slow: (t) => { $('busy-n').textContent = t; },
+  }, (params.get('room') || '').toUpperCase() === room);
   ses = { net, room };
 }
 

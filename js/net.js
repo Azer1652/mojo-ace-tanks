@@ -3,6 +3,7 @@ import { peerOptions } from './config.js';
 
 const PREFIX = 'mojo-ace-tanks-';
 const BEAT = 2500, DEAD = 10000;
+const PATIENCE = 240000; // how long to keep knocking when the host's phone is asleep or in another app
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 export const newRoomCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
 
@@ -23,8 +24,10 @@ class Link {
     try { this.quick = conn.peerConnection.createDataChannel('quick', { negotiated: true, id: 101, ordered: false, maxRetransmits: 0 }); this.quick.onmessage = (e) => take(e.data); } catch { this.quick = null; }
     conn.on('close', die);
     conn.on('error', die);
+    let beat = Date.now(), grace = 0;
     this.timer = setInterval(() => {
-      if (Date.now() - this.seen > DEAD) die(); else this.send({ t: 'hb' });
+      const now = Date.now(); if (now - beat > BEAT * 2) grace = now + BEAT * 1.5; beat = now; // it was us who slept: first read what came in meanwhile
+      if (now - this.seen > DEAD && now > grace) die(); else this.send({ t: 'hb' });
     }, BEAT);
   }
   send(m, quick) {
@@ -73,9 +76,11 @@ export class HostNet {
 }
 
 export class ClientNet {
-  /** on: { open(), msg(m), lost(), fail(text) }. Reconnects on its own until close(). */
-  constructor(room, on) {
-    this.room = room.toUpperCase(); this.on = on; this.closed = false; this.ever = false; this.fails = 0;
+  /** on: { open(), msg(m), lost(), fail(text), slow(text) }. Reconnects on its own until close().
+      sure: the code came with a link, so the room exists even if nobody is home. A host who shares the
+      link through another app leaves the game asleep, and that is just when the others tap it. */
+  constructor(room, on, sure) {
+    this.room = room.toUpperCase(); this.on = on; this.sure = sure; this.closed = false; this.ever = false; this.fails = 0; this.since = Date.now();
     this.wake = () => { if (document.visibilityState === 'visible' && this.link && Date.now() - this.link.seen > BEAT * 2) this.retry(200); };
     document.addEventListener('visibilitychange', this.wake);
     this.start();
@@ -83,31 +88,42 @@ export class ClientNet {
   start() {
     if (this.closed) return;
     clearTimeout(this.timer);
-    const peer = (this.peer = new window.Peer(peerOptions()));
-    this.timer = setTimeout(() => this.failed('timeout'), 12000);
+    const peer = (this.peer = new window.Peer(peerOptions())); let conn = null;
+    const there = () => conn && conn.peerConnection && conn.peerConnection.connectionState === 'connected';
+    // When the line is there but the host is too busy to answer, hold on to it a while longer.
+    const allow = (ms, more) => { clearTimeout(this.timer); this.timer = setTimeout(() => { if (this.closed || this.peer !== peer) return; if (more && there()) { this.slow('timeout'); allow(more); } else this.failed(peer.open ? 'timeout' : 'server'); }, ms); };
+    allow(12000, 20000);
     peer.on('open', () => {
-      const conn = peer.connect(PREFIX + this.room, { reliable: true });
+      conn = peer.connect(PREFIX + this.room, { reliable: true });
       conn.on('open', () => {
-        clearTimeout(this.timer);
-        if (this.closed || this.peer !== peer) return;
+        if (this.closed || this.peer !== peer) return clearTimeout(this.timer);
         // A connection only counts once the host has answered on it.
-        let heard = false; this.timer = setTimeout(() => { if (!heard && this.peer === peer) this.failed('timeout'); }, 7000);
-        this.link = new Link(conn, (m) => { heard = this.ever = true; this.fails = 0; this.on.msg(m); }, () => { if (this.peer === peer && !this.closed) { this.on.lost(); this.retry(800); } });
-        this.on.open();
+        let heard = false; allow(8000, 16000);
+        this.link = new Link(conn, (m) => { if (!heard) clearTimeout(this.timer); heard = this.ever = true; this.fails = 0; this.on.msg(m); }, () => { if (this.peer !== peer || this.closed) return; if (!this.ever) return this.failed('timeout'); this.on.lost(); this.retry(800); });
+        this.link.seen += 14000; this.on.open();
       });
     });
     peer.on('error', (e) => { if (this.peer === peer && !(this.link && !this.link.dead)) this.failed(e.type); });
   }
+  slow(type) {
+    if (!this.ever && this.on.slow) this.on.slow(type === 'peer-unavailable'
+      ? 'The game is not open on the host\'s screen right now. Stay here, and you join as soon as they are back.'
+      : 'The game is there, but it does not answer yet. Ask the host to have it open on their screen. If that does not help, use the same Wi-Fi as the host.');
+  }
   failed(type) {
     if (this.closed) return;
     clearTimeout(this.timer);
-    if (!this.ever && ++this.fails >= 3) {
-      this.close();
-      return this.on.fail(type === 'peer-unavailable'
-        ? `No game found with code ${this.room}. Check the code, and that the host still has the game open.`
-        : type === 'timeout'
-          ? 'Found the game but could not connect. Try joining the same Wi-Fi as the host.'
-          : 'Could not reach the matchmaking server. Check your internet connection.');
+    if (!this.ever) {
+      const wait = type === 'timeout' || (type === 'peer-unavailable' && this.sure);
+      if (++this.fails >= 3 && (!wait || Date.now() - this.since > PATIENCE)) {
+        this.close();
+        return this.on.fail(type === 'peer-unavailable'
+          ? `No game found with code ${this.room}. Check the code, and that the host still has the game open.`
+          : type === 'timeout'
+            ? 'Found the game but could not connect. Try joining the same Wi-Fi as the host.'
+            : 'Could not reach the matchmaking server. Check your internet connection.');
+      }
+      if (wait) this.slow(type); else if (type === 'peer-unavailable' && this.on.slow) this.on.slow(`Nobody answers at ${this.room} yet. Is the code right?`);
     }
     this.retry(2500);
   }
