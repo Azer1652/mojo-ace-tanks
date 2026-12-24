@@ -43,6 +43,8 @@ const part = process.argv[2] || 'drop';
   await host.click('#b-start');
   const all = [host, ann, bob];
   // The next cracker gives everyone a shield, to check that it stops a ghost's snowball.
+  // A phone that has not heard of the start yet still shows the film behind the menu: changing that one would change nothing.
+  if (part === 'ghost') { const seed = (p) => p.evaluate(() => { const S = window.__game.game.S; return S && S.cfg.seed; }), theirs = await host.evaluate(() => window.__game.ses.host.S.cfg.seed); for (const p of all) await until(p.nick + ' has the match', async () => (await seed(p)) === theirs); }
   if (part === 'ghost') for (const p of all) await p.evaluate(() => { const { game: g, ses } = window.__game; for (const S of [g.S, ses.host && ses.host.S]) if (S) S.pulled = ['moon', 'double', 'gale', 'icy', 'wide', 'overkill', 'gifts', 'parcel', 'cocoa']; });
   if (part === 'shared') {
   // A host whose browser closed, and who taps Practise first, can still go back to the people waiting.
