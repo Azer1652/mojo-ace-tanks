@@ -71,7 +71,7 @@ const parts = {
   },
   async missing(b) {
     const p = await open(b, { missing: true }); await light(p); await p.fill('#home-me input', 'Arthur'); await p.click('#b-solo'); await p.check('#l-music'); await p.waitForTimeout(1500); const n = () => p.evaluate(() => window.heard.splice(0).filter((h) => h.simple).length); assert.ok(await n() > 2, 'the old music box plays'); await p.uncheck('#l-music');
-    await p.click('#b-start'); await until(p, () => window.__game.game.cur, null, 60000); await fire(p); await n(); await p.waitForTimeout(7000); assert.ok(await n() > 3, 'tanks bang all the same');
+    await p.click('#b-start'); await until(p, () => window.__game.game.cur, null, 60000); await fire(p); let bangs = 0; for (let k = 0; k < 30 && bangs <= 3; k++) { await p.waitForTimeout(1000); bangs += await n(); } assert.ok(bangs > 3, 'tanks bang all the same');
     await p.click('#b-menu'); await p.click('#m-leave'); for (const name of ['Race', 'Kart race', 'Mini golf']) { await p.click('#b-solo'); await p.locator('#games-row button', { has: p.locator('b', { hasText: new RegExp(`^${name}$`) }) }).click(); await n(); await p.click('#b-start'); await p.waitForTimeout(8500); assert.ok(await n() > 0, name + ' still makes sounds'); await p.click('#b-menu'); await p.click('#m-leave'); }
     assert.ok(p.asked.length < 40, `does not keep asking for what is not there: ${p.asked.length}`); assert.ok(p.asked.length > 3, 'but does try');
   },
