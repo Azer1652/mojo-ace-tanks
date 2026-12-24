@@ -80,8 +80,8 @@ export class ClientNet {
       sure: the code came with a link, so the room exists even if nobody is home. A host who shares the
       link through another app leaves the game asleep, and that is just when the others tap it. */
   constructor(room, on, sure) {
-    this.room = room.toUpperCase(); this.on = on; this.sure = sure; this.closed = false; this.ever = false; this.fails = 0; this.since = Date.now();
-    this.wake = () => { if (document.visibilityState === 'visible' && this.link && Date.now() - this.link.seen > BEAT * 2) this.retry(200); };
+    this.room = room.toUpperCase(); this.on = on; this.sure = sure; this.closed = false; this.ever = false; this.fails = this.tried = 0; this.since = Date.now();
+    this.wake = () => { if (document.visibilityState === 'visible' && this.link && Date.now() - this.link.seen > BEAT * 2) { this.tried = 0; this.retry(200); } };
     document.addEventListener('visibilitychange', this.wake);
     this.start();
   }
@@ -89,17 +89,25 @@ export class ClientNet {
     if (this.closed) return;
     clearTimeout(this.timer);
     const peer = (this.peer = new window.Peer(peerOptions())); let conn = null;
-    const there = () => conn && conn.peerConnection && conn.peerConnection.connectionState === 'connected';
-    // When the line is there but the host is too busy to answer, hold on to it a while longer.
-    const allow = (ms, more) => { clearTimeout(this.timer); this.timer = setTimeout(() => { if (this.closed || this.peer !== peer) return; if (more && there()) { this.slow('timeout'); allow(more); } else this.failed(peer.open ? 'timeout' : 'server'); }, ms); };
-    allow(12000, 20000);
+    // How long to wait for each step: the introduction server, an answer from the host, the line itself, the first word on it.
+    // Starting afresh too soon keeps a busy host from ever finishing, so every next attempt gets more time, and more still once there is an answer.
+    const first = [12, 20, 30][Math.min(this.tried++, 2)]; let step = 0, secs = 0;
+    const judge = () => {
+      if (this.closed || this.peer !== peer) return;
+      const pc = conn && conn.peerConnection, at = !peer.open ? 0 : !(pc && pc.remoteDescription) ? 1 : !conn.open ? 2 : 3;
+      if (at !== step) { step = at; secs = 0; } else secs += 0.5; // counted in turns, so that time spent asleep does not matter
+      if (secs === 12 && at) this.slow('timeout');
+      if (secs >= [12, first, 30, 30][at]) return this.failed(at ? 'timeout' : 'server');
+      this.timer = setTimeout(judge, 500);
+    };
+    judge();
     peer.on('open', () => {
       conn = peer.connect(PREFIX + this.room, { reliable: true });
       conn.on('open', () => {
         if (this.closed || this.peer !== peer) return clearTimeout(this.timer);
         // A connection only counts once the host has answered on it.
-        let heard = false; allow(8000, 16000);
-        this.link = new Link(conn, (m) => { if (!heard) clearTimeout(this.timer); heard = this.ever = true; this.fails = 0; this.on.msg(m); }, () => { if (this.peer !== peer || this.closed) return; if (!this.ever) return this.failed('timeout'); this.on.lost(); this.retry(800); });
+        let heard = false;
+        this.link = new Link(conn, (m) => { if (!heard) clearTimeout(this.timer); heard = this.ever = true; this.fails = this.tried = 0; this.on.msg(m); }, () => { if (this.peer !== peer || this.closed) return; if (!this.ever) return this.failed('timeout'); this.on.lost(); this.retry(800); });
         this.link.seen += 14000; this.on.open();
       });
     });
