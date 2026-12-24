@@ -64,7 +64,7 @@ export class View extends Scene3D {
     if (this.dome.material.map) this.dome.material.map.dispose(); this.dome.material.map = map; this.dome.material.needsUpdate = true; this.scene.background = Col(t.low); this.scene.fog = new T.Fog(haze(t.low), 42, 165);
   }
   setHole(C, players, shared) {
-    this.course = C; this.clearFloaters(); this.strip(this.stage); this.stage.clear();
+    this.course = C; this.whole = false; this.clearFloaters(); this.strip(this.stage); this.stage.clear();
     const look = SKY[C.sky] || SKY.day; if (this.sky !== look) { this.mood(look); this.sky = look; } this.sunDir = new T.Vector3(...look.dir).multiplyScalar(1.3);
     const add = (o) => { if (o) this.stage.add(o); return o; };
     const around = add(makeScenery(C, look)); add(makeSnow(C, look, around.userData.lamps)); add(makeFelt(C, look)); add(makeMat(C)); add(makeBorder(C, look)); add(makeFixtures(C, look)); for (const p of C.pipes) add(makePit(p, look));
@@ -78,7 +78,7 @@ export class View extends Scene3D {
     this.beacon = makeBeacon(look); add(this.beacon.root); this.beacon.root.position.set(hx, hy + 0.06, hz); this.beacon.on = 0;
     this.flag = makeFlag(); add(this.flag.root); this.flag.root.position.set(hx, hy, hz); this.flagUp = 0;
     this.setPlayers(players, shared); this.rings = [];
-    this.tour = 0; this.wide = 0; this.turnBy = 0; this.zoom = 1; this.fresh = true;
+    this.tour = 0; this.wide = 0; this.turnBy = 0; this.zoom = 1; this.fresh = this.whole = true;
   }
   strip(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); if (m.material && m.material !== shared && !m.material.userData.keep) this.retire(m.material); }); }
   /** Throws a material away, unless it is the last one with its shader: the next hole wants that again, and compiling it anew would freeze the picture for a moment. */

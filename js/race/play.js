@@ -37,10 +37,10 @@ export class Drive extends Play {
     const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock; this.start = m.s;
     S.me = S.players.findIndex((p) => (S.turn ? p.id === S.turn : true) && this.seats.has(p.id));
     this.cars = S.players.map((p, i) => { const c = newCar(t, i), l = m.cars[i]; if (l) unpack(c, l, t); return { c, on: !!l, news: l, off: { x: 0, z: 0, h: 0 }, steer: 0, bits: 0 }; });
-    if (!same) this.view.build(S); else this.view.snap = true;
+    if (!same || this.view.built !== S.track || this.view.cars.length !== S.players.length) this.view.build(S); else this.view.snap = true; // also when it went wrong the last time
     // My own car. After a hiccup in the connection only the place of the car is taken over.
     const c = this.cars[S.me], k = c && c.c, now = this.clock(); this.ran = Math.max(0, Math.floor(now / TICK)); this.sent = 0; this.lost = 0; this.beeps = now < 0 ? Math.ceil(-now / 1000) : 0;
-    this.lap = same && old.me === S.me ? this.lap : { n: k ? Math.max(0, Math.floor(k.dist / t.len)) : 0, at: k && k.dist < t.len && now < 0 ? 0 : null, best: null };
+    this.lap = same && this.lap && old.me === S.me ? this.lap : { n: k ? Math.max(0, Math.floor(k.dist / t.len)) : 0, at: k && k.dist < t.len && now < 0 ? 0 : null, best: null };
     if (same && old.fin && !S.done[S.me]) { S.fin = old.fin; this.tell(); } else if (same) S.fin = old.fin;
     this.touches.clear(); this.hud(true); setHurry(this.lap.n === S.laps - 1 && S.laps > 1 && !S.fin && S.me >= 0 ? undefined : 1);
     this.fresh = 4; if (document.visibilityState === 'hidden') this.ready();

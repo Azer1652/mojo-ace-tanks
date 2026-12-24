@@ -36,9 +36,9 @@ export class View extends Scene3D {
   // ---------- the world ----------
   /** S: { track, players }. */
   build(S) {
-    if (this.built !== S.track) { this.landscape(S.track); this.fresh = true; }
+    if (this.built !== S.track) { this.built = null; this.landscape(S.track); this.built = S.track; this.fresh = true; }
     for (const k of this.cars) { this.scene.remove(k.root); k.body.geometry.dispose(); k.body.material.dispose(); k.tag.remove(); }
-    this.clearFloaters(); this.parts = []; this.skids.clear(); cheering.value = 0;
+    this.clearFloaters(); this.parts = []; this.skids.clear(); cheering.value = 0; this.cars = [];
     this.cars = S.players.map((p) => {
       const k = makeCar(p.color, p.hat); this.scene.add(k.root);
       k.tag = document.createElement('div'); k.tag.className = 'tag'; k.tag.style.setProperty('--c', css(COLORS[p.color % 8].hex)); k.say = document.createElement('em'); const b = document.createElement('b'); b.textContent = p.name; if (this.leaders && this.leaders.has(p.id)) k.tag.classList.add('king'); k.tag.append(k.say, b); this.tagBox.append(k.tag);
@@ -64,7 +64,7 @@ export class View extends Scene3D {
     this.scene.background = tex; this.scene.fog = new T.Fog(t.low, 55, 235);
   }
   landscape(key) {
-    const t = (this.track = getTrack(key)), look = (this.look = LOOKS[t.look]); this.built = key; this.mood(look);
+    const t = (this.track = getTrack(key)), look = (this.look = LOOKS[t.look]); this.mood(look);
     this.world.traverse((o) => { if (o.geometry && o !== this.world) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== shared && o.material !== many) { if (o.material.map && o.material.map !== this.glow) o.material.map.dispose(); o.material.dispose(); } }); this.world.clear(); this.spin = null;
     let seed = key.length * 977 + 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     this.road(t, look, rnd); this.hills(t, look, rnd); this.dress(t, look, rnd); this.world.add(this.horizon = makeHorizon(look));
