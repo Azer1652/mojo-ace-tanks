@@ -21,7 +21,8 @@ const DIARY = () => {
   const errs = [], seats = [], soft = [];
   for (const [k, kind] of (kinds.length ? kinds : ['chromium', 'chromium']).entries()) {
     if (!ARGS[kind]) { const p = await safari.launch(kind, 4444 + k); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; seats.push({ b: p, p, kind }); continue; }
-    const b = await pw[kind].launch(ARGS[kind]), c = await b.newContext({ viewport: { width: 300, height: 540 }, hasTouch: true }), p = await c.newPage(); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; p.setDefaultTimeout(60000);
+    const b = await pw[kind].launch(ARGS[kind]), c = await b.newContext({ viewport: { width: 300, height: 540 }, hasTouch: true }), p = await c.newPage(); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; p.setDefaultTimeout(60000); if (kinds.includes('iphone')) await c.addInitScript(require('./light.cjs')(0.2, 500)); // one Mac is two devices here: leave the iPhone some of it
+   
     p.on('pageerror', (e) => errs.push(p.nick + ': ' + (e.stack || e))); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR|cert/i.test(m.text()))) errs.push(p.nick + ': ' + m.text()); }); seats.push({ b, p, kind });
   }
   // When someone gets stuck: what does every seat think is going on?
@@ -80,4 +81,4 @@ const DIARY = () => {
   }
   for (const { p } of seats) if (p.errors) errs.push(...await p.errors());
   assert.deepEqual(errs, []); for (const { b } of seats) await b.close(); console.log('ALL OK live', kinds.join(' '));
-})().catch(async (e) => { console.error('FAIL', String(e.stack || e).slice(0, 1500)); await report().catch(() => {}); for (const { b } of seats) await Promise.race([sleep(8000), b.close()]).catch(() => {}); process.exit(1); });
+})().catch(async (e) => { console.error('FAIL', String(e.stack || e).slice(0, 1500)); await report().catch(() => {}); for (const { b } of seats) await Promise.race([sleep(40000), b.close()]).catch(() => {}); process.exit(1); });

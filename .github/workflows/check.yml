@@ -112,8 +112,15 @@ jobs:
         run: |
           sudo safaridriver --enable
           case "${{ matrix.browsers }}" in *iphone*) ID=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $ID; xcrun simctl bootstatus $ID | tail -1
-            sleep 60; uptime;; esac
+            # A freshly started iPhone keeps the whole Mac busy for minutes. Nothing can be measured until that is over.
+            for k in $(seq 60); do sleep 10; L=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); [ $((k % 6)) = 0 ] && uptime; [ "$L" -lt 8 ] && break; done; uptime;; esac
+      - name: Build everything over and over
+        if: runner.os == 'macOS' && !cancelled()
+        run: |
+          KIND=$(echo ${{ matrix.browsers }} | cut -d' ' -f2); node tests/engine.e2e.cjs $KIND 270 old || true # for comparison: does this engine have the fault?
+          node tests/engine.e2e.cjs $KIND 270
       - name: Play
+        if: ${{ !cancelled() }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then python3 -m http.server 8123 >/dev/null 2>&1 & BASE=http://localhost:8123/; else BASE=https://azer1652.github.io/mojo-ace-tanks/; fi
           sleep 2
@@ -123,8 +130,3 @@ jobs:
       - name: Swap the seats
         if: matrix.browsers == 'chromium safari' && !cancelled()
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/live.e2e.cjs http://localhost:8123/ safari chromium
-      - name: Build everything over and over
-        if: runner.os == 'macOS' && !cancelled()
-        run: |
-          KIND=$(echo ${{ matrix.browsers }} | cut -d' ' -f2); node tests/engine.e2e.cjs $KIND 240 old || true # for comparison: does this engine have the fault?
-          node tests/engine.e2e.cjs $KIND 240
