@@ -12,6 +12,8 @@ const errs = [];
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const open = async (name, url = BASE) => {
     const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(); p.nick = name;
+    // Several phones on one computer without a graphics chip: one picture a second, so that the game itself keeps its pace.
+    if (part === 'net' || part === 'tv') await p.addInitScript(() => setInterval(() => { const v = window.__game && window.__game.view; if (!v || !v.draw || v.light) return; v.light = true; v.adapt = () => {}; const d = v.draw.bind(v); let l = 0; v.draw = () => { if (performance.now() - l > 1000) { d(); l = performance.now(); } }; }, 50));
     p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error|THREE/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()))) errs.push(name + ': ' + m.text().slice(0, 700)); });
     p.cdp = await p.context().newCDPSession(p); await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
   };
@@ -80,6 +82,17 @@ const errs = [];
     if (part === 'tv') assert.equal((await st(host)).turn, null, 'the TV only watches');
     const still = () => until('all balls still', async () => (await Promise.all(all.map(st))).every((s) => s.balls.every((q) => !q[5])));
     await Promise.all(players.map(async (p) => putted(p, await swing(p, 'easy')))); await new Promise((r) => setTimeout(r, 500)); await snap(host, 'roll'); await still(); const truth = (await st(host)).host; for (const p of all) agree((await st(p)).balls, truth, p.nick + ' sees the same'); console.log('ok same everywhere');
+    { // The host tells how things stand while someone is pulling back: they just go on. And when that putt then gets lost on the way, it goes once more.
+      const tell = () => host.evaluate(() => { const h = window.__game.ses.host; for (const l of h.net.links) h.catchUp(l); });
+      const who = await until('a guest who may putt', async () => { for (const p of guests) { const q = await st(p); if (q.can) return p; if (q.balls.filter((x) => q.mine.includes(x[0])).every((x) => x[4]) && p === guests.at(-1)) { const r = await st(guests[0]); if (r.balls.filter((x) => r.mine.includes(x[0])).every((x) => x[4])) return 'both are in'; } } });
+      if (who === 'both are in') console.log('SKIPPED undisturbed, lost and found: both guests holed out at once');
+      else {
+        const g = await swing(who, 'easy'); await tell(); await new Promise((r) => setTimeout(r, 600)); const s = await st(who); assert.ok(s.aim && s.turn === g.id, 'still aiming'); console.log('ok undisturbed');
+        await who.evaluate(() => { const g = window.__game.game, send = g.send; g.send = (...a) => { if (a[1].t === 'putt') { g.send = send; window.__lost = true; } else send.apply(g, a); }; });
+        await release(who); await until('a putt is lost', () => who.evaluate(() => window.__lost), 6000); await new Promise((r) => setTimeout(r, 600)); const n = async () => (await st(host)).host.find((q) => q[0] === g.id)[3]; assert.equal(await n(), g.n, 'the host knows nothing'); await tell(); await until('the putt arrives after all', async () => (await n()) > g.n, 6000); console.log('ok lost and found');
+      }
+      await still();
+    }
     // Someone comes in halfway, and someone else drops out for a moment.
     const zoe = await open('Zoe', URL_ + '&room=' + code); await zoe.click('#join-go'); await until('Zoe watches', async () => (await st(zoe)).balls.length === n); assert.equal((await st(zoe)).turn, null); await tidy(zoe, 'watching'); await snap(zoe, 'late'); await light(zoe);
     const [ann, bob] = guests; await bob.reload(); await bob.fill('.screen:not([hidden]) .profile input', 'Bob').catch(() => {}); if (await bob.locator('#join-go').isVisible()) await bob.click('#join-go'); await until('Bob is back', async () => { const s = await st(bob); return s.golf && s.balls.length === n; }); await light(bob); console.log('ok late and back');

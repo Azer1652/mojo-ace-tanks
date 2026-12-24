@@ -40,18 +40,25 @@ export class Golf extends Play {
   /** The whole state of the match. Everything on the screen follows from this. */
   take(m) {
     const M = JSON.parse(JSON.stringify(m.M)), was = this.S && this.S.h, // a copy: on the host's own phone this is the referee's notebook
-      same = this.S && this.S.id === M.id && was === M.h && m.t !== 'start';
+      same = this.S && this.S.id === M.id && was === M.h && m.t !== 'start',
+      keep = same && this.S.phase === 'play' && M.phase === 'play' && (this.aim || this.pull) ? this.turn : null, had = same ? new Map(this.balls) : new Map(), old = had.get(keep), sent = this.sent;
     this.S = M; this.C = hole(M.holes[M.h]); this.ready = new Set(m.ready); this.until = m.left ? performance.now() + m.left * 1000 : 0; this.lastSec = 0;
     if (!same || Math.abs(this.now() - m.tick) > 20) this.t0 = performance.now() - (m.tick * 1000) / TPS;
     if (same && (m.t === 'card' || m.t === 'end')) { this.closing(m); return; } // let the last ball drop first
     this.balls.clear();
     for (const p of M.players) {
       const s = M.balls[p.id], b = newBall(this.C); if (!s) continue;
-      if (s.was && m.tick < s.rest) { [b.x, b.z, , , , b.n, b.putts] = s.was; putt(b, s.was[2], s.was[3], s.was[4]); b.to = [s.x, s.z, s.n, s.in, s.done]; } else { Object.assign(b, { x: s.x, z: s.z, n: s.n, putts: s.putts, in: s.in, done: s.done, gone: s.done }); }
+      const o = had.get(p.id), seen = o && !o.roll && o.n === s.n && Math.abs(o.x - s.x) + Math.abs(o.z - s.z) < 0.01; // it already lies still here: no need to see that putt again
+      if (s.was && m.tick < s.rest && !seen) { [b.x, b.z, , , , b.n, b.putts] = s.was; putt(b, s.was[2], s.was[3], s.was[4]); b.to = [s.x, s.z, s.n, s.in, s.done]; } else { Object.assign(b, { x: s.x, z: s.z, n: s.n, putts: s.putts, in: s.in, done: s.done, gone: s.done }); }
       this.balls.set(p.id, b);
     }
-    this.turn = null; this.pause = 0; this.ending = 0; this.whole = false; this.drop(); this.card.hidden = true;
-    if (!same || !this.view.course) this.view.setHole(this.C, M.players, this.mine().length > 1);
+    const mine = this.balls.get(keep); this.pause = 0; this.ending = 0; this.whole = false; this.card.hidden = true;
+    if (mine && old && !mine.roll && !mine.done && mine.putts === old.putts && Math.abs(mine.x - old.x) + Math.abs(mine.z - old.z) < 0.01) this.stale = true; // you were just aiming, and may go on
+    else { this.turn = null; this.drop(); }
+    // A putt that never arrived, because the connection fell away, goes once more.
+    const s = sent && same && sent.m.h === M.h && M.phase === 'play' && M.balls[sent.id]; this.sent = null;
+    if (s && !s.done && s.n === sent.m.n && Math.abs(s.x - sent.m.x) + Math.abs(s.z - sent.m.z) < 0.01 && sent.again < 3) { this.sent = { ...sent, again: sent.again + 1 }; this.send(sent.id, sent.m); }
+    if (!same || !this.view.whole) this.view.setHole(this.C, M.players, this.mine().length > 1);
     this.fresh = m.tick < 90 && M.phase === 'play'; if (!this.fresh) this.view.tour = 1;
     this.tourTill = this.fresh ? performance.now() + 3400 : 0;
     this.head(); this.chips(); this.status();
@@ -65,7 +72,7 @@ export class Golf extends Play {
   /** A putt, as the referee worked it out. Our own we know already. */
   heard({ h, id, was, to }) {
     if (!this.S || h !== this.S.h || this.S.phase !== 'play') return;
-    const b = this.balls.get(id); if (!b) return;
+    const b = this.balls.get(id); if (!b) return; if (this.sent && this.sent.id === id) this.sent = null;
     if (was[4] > this.now() + 90) this.t0 = performance.now() - (was[4] * 1000) / TPS; // this phone has slept: its clock runs behind
     if (b.putts <= was[6]) { // new to us
       [b.x, b.z, , , , b.n, b.putts] = was; b.in = b.done = b.gone = false; putt(b, was[2], was[3], was[4]);
@@ -227,7 +234,7 @@ export class Golf extends Play {
   shoot() {
     const a = this.aim, id = this.turn, b = this.balls.get(id); this.drop(); if (!a || a.pull < DEAD || !this.can()) return;
     const v = speedOf(a.pull), vx = Math.sin(a.yaw) * v, vz = Math.cos(a.yaw) * v, tick = Math.ceil(this.now()), m = { t: 'putt', h: this.S.h, n: b.n, x: b.x, z: b.z, vx, vz, tick };
-    putt(b, vx, vz, tick); this.learnt = this.touched = true; this.whole = false; golf.putt(a.pull); buzz(20); this.chips(); this.status(); this.send(id, m);
+    putt(b, vx, vz, tick); this.learnt = this.touched = true; this.whole = false; golf.putt(a.pull); buzz(20); this.chips(); this.status(); this.sent = { id, m, again: 0 }; this.send(id, m);
   }
   listen() {
     const cv = $('view'), pts = new Map(); let two = null, turnOnly = false, held = false; this.keys = new Set(); // held: some fingers of a pinch are still down
