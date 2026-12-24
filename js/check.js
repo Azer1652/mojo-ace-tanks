@@ -19,6 +19,7 @@ const CHECKS = [
   { id: 'draw', name: '3D picture', run: async () => {
     const f = $('stage3d'); f.hidden = false; f.src = './';
     const w = await within((async () => { for (;;) { const g = f.contentWindow && f.contentWindow.__game; if (g && g.view && g.game.S) return f.contentWindow; await sleep(100); } })(), 20000, 'The game does not start in this browser. Update it, or use Chrome or Safari.');
+    for (const e of w.document.querySelectorAll('.screen')) e.style.display = 'none'; // no menu in front of the picture
     await sleep(1500);
     const n = await new Promise((done) => { let k = 0; const t = performance.now(), go = () => { k++; if (performance.now() - t > 4000) done((k * 1000) / (performance.now() - t)); else w.requestAnimationFrame(go); }; w.requestAnimationFrame(go); setTimeout(() => done((k * 1000) / 6000), 6000); });
     out.fps = n;

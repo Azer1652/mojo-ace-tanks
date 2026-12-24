@@ -8,7 +8,9 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <style>
-html, body { overflow: auto; height: auto; -webkit-user-select: text; user-select: text; }
+/* Only the page scrolls. With the body scrollable too, one finger took hold of that, and it cannot move. */
+html, body { height: auto; overscroll-behavior: auto; -webkit-user-select: text; user-select: text; } html { overflow: auto; } body { overflow: visible; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .top h2 { text-align: left; } .top a { flex: none; width: auto; padding: 10px 16px; color: var(--ink); text-decoration: none; } @media (max-width: 345px) { .top h2 { font-size: 25px; } }
 body { padding: calc(20px + var(--st)) calc(14px + var(--sr)) calc(30px + var(--sb)) calc(14px + var(--sl)); }
 .sheet { margin: 0 auto; }
 #list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -26,7 +28,7 @@ window.onerror = function (m) { var v = document.getElementById('verdict'); if (
 </head>
 <body>
 <div class="sheet">
-  <h2>Check this phone</h2>
+  <div class="top"><h2>Check this phone</h2><a class="plain" href="./">Close</a></div>
   <p id="verdict" role="status">Checking. This takes about half a minute.</p>
   <iframe id="stage3d" title="The game, to see how fast this phone draws it" hidden></iframe>
   <ol id="list"></ol>
