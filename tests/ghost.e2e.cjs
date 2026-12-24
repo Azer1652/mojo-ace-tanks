@@ -31,11 +31,11 @@ const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').
     await p.locator('#ghost button', { hasText: 'Back' }).tap(); await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); await p.locator('#ghost button', { hasText: names[0] }).tap();
     assert.match(await p.textContent('#ghost'), new RegExp('Snowball for ' + names[0])); await p.locator('#ghost button', { hasText: 'Change' }).tap(); await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); await p.locator('#ghost button', { hasText: names[1] }).tap();
     await p.waitForFunction(() => window.__game.game.phase !== 'resolve', null, { timeout: 60000 }); // every elf has fired and everything has landed; the referee still waits
-    const hp = await p.evaluate((n) => window.__game.game.S.players.find((q) => q.name === n).hp, names[1]);
-    await p.evaluate(() => { window.paused = false; });
+    await p.evaluate(() => { const g = window.__game.game, scene = g.scene; window.deeds = []; g.scene = function (s, late) { for (const d of s.list) window.deeds.push({ k: d.k, cost: d.amt + d.soak, to: this.S.players[d.to].name }); return scene.call(this, s, late); }; window.paused = false; });
     // The referee waits again as soon as it is thrown, or the next volley may be there before we have looked.
-    await p.waitForFunction(() => window.heard.some((t) => /threw a snowball/.test(t)) && (window.paused = true), null, { timeout: 20000 }); await p.waitForFunction(([n, hp]) => window.__game.game.S.players.find((q) => q.name === n).hp !== hp, [names[1], hp], { timeout: 20000 }); await snap('haunt'); // it has to land first, and a slow computer takes its time
-    assert.equal(await p.evaluate((n) => window.__game.game.S.players.find((q) => q.name === n).hp, names[1]), hp - 5); await p.evaluate(() => { window.paused = false; });
+    await p.waitForFunction(() => window.heard.some((t) => /threw a snowball/.test(t)) && (window.paused = true), null, { timeout: 20000 }); await p.waitForTimeout(500); await snap('haunt');
+    assert.deepEqual(await p.evaluate(() => window.deeds), [{ k: 'snow', cost: 5, to: names[1] }]); // health, or shield if there is any
+    await p.evaluate(() => { window.paused = false; });
     await p.waitForFunction(() => window.heard.filter((t) => t.startsWith('bubble')).length >= 3, null, { timeout: 50000 });
     const out = await p.evaluate(() => [...document.querySelectorAll('.bubble span')].filter((e) => e.offsetParent).some((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; })); assert.ok(!out, 'bubbles stay on screen'); await snap('talk');
     assert.match(await p.textContent('#ghost'), /Haunt someone/, 'and again next round');
