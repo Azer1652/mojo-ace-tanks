@@ -50,7 +50,7 @@ const parts = {
   },
   async tracks(b) {
     const p = await phone(b); await p.addInitScript(light(0.4)); await p.goto(BASE); await p.fill('#home-me input', 'Arthur');
-    for (const track of ['Ski Mountain']) {
+    for (const track of ['Frozen Lake', 'Reindeer Pass', 'Night Market', 'Ski Mountain']) {
       await p.click('#b-solo'); await pick(p, '2', track); await p.click('#b-start'); await clock(p, 300); await driver(p);
       const r = await p.evaluate(async () => {
         const g = window.__game.game, T = await import(new URL('js/race/track.js', location.href)), c = g.cars[g.S.me].c, t = g.t, felt = g.felt.bind(g), seen = []; let top = 0; g.felt = (e, c) => { seen.push(e); felt(e, c); };

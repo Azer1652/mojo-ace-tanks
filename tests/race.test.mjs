@@ -71,7 +71,7 @@ test('jumps, slopes and whoever crosses the road', () => {
   const t = getTrack('peak'), at = (part) => { const q = spot(t, part * t.len, 0), c = Object.assign(C.newCar(t, 0), { x: q.x, z: q.z, h: q.h, i: locate(t, q.x, q.z).i, s: part * t.len, road: q.h, vx: Math.sin(q.h) * 24, vz: -Math.cos(q.h) * 24 }); for (let k = 0; k < 90; k++) C.stepCar(c, C.autopilot(c, t), t); return C.speed(c); }; assert.ok(at(0.73) > at(0.4) * 1.2, `${at(0.73)} ${at(0.4)}`);
 });
 test('everyone sees the same jump, though nobody sends how high they are', () => {
-  for (const key of ['peak']) { const t = getTrack(key), c = C.newCar(t, 0), o = C.newCar(t, 0), ref = C.newCar(t, 3); let p = C.pack(c, 0), worst = 0, high = 0, seen = 0;
+  for (const key of ['lake', 'pass', 'market', 'peak']) { const t = getTrack(key), c = C.newCar(t, 0), o = C.newCar(t, 0), ref = C.newCar(t, 3); let p = C.pack(c, 0), worst = 0, high = 0, seen = 0;
     for (let k = 1; k < 60 * 45; k++) { C.stepCar(c, C.autopilot(c, t), t); if (k % 3 === 0) { p = JSON.parse(JSON.stringify(C.pack(c, (k * 1000) / 60))); C.unpack(ref, p, t); worst = Math.max(worst, Math.abs(ref.y - c.y)); }
       const a = C.ahead(p, (k * 1000) / 60), q = locate(t, a.x, a.z, o.i); Object.assign(o, a, { i: q.i, s: q.s, d: q.d, road: q.h }); C.hover(o, t, q, 1 / 60); high = Math.max(high, Math.abs(o.y - c.y)); if (c.up > 1.5 && o.up > 1) seen++; }
     assert.ok(high < 1.2 && worst < 1.8 && seen > 20, `${key}: another phone is off by ${high.toFixed(2)} m, the referee by ${worst.toFixed(2)} m, ${seen}`); }
