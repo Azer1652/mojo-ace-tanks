@@ -27,7 +27,7 @@ const any = (F, not) => { const l = KEYS.filter((k) => k !== not); return l[Math
 /** two: [{ boost, assist }, { ... }]. dirt: are dirty tricks allowed? */
 export function newFight(id, seed, two, dirt = true) {
   const F = { id, k: 0, rng: seed | 0, left: BOUT, over: null, mid: 0, ref: { s: 'watch', t: 200, why: 0 }, dirt: dirt ? 1 : 0, men: null };
-  F.men = two.map((p) => ({ hp: FULL, air: 100, act: 'idle', t: 0, weak: 0, hold: 0, next: '', wait: 0, downs: 0, cards: 0, meter: 0, trick: '', refill: 0, blind: 0, sneeze: 0, loaded: 0, boost: p.boost || 0, aid: p.assist ? 1 : 0, seq: 0, st: { hurt: 0, landed: 0, blocked: 0, dirty: 0, best: 0 } }));
+  F.men = two.map((p) => ({ hp: FULL, air: 100, act: 'idle', t: 0, stun: 0, weak: 0, hold: 0, next: '', wait: 0, downs: 0, cards: 0, meter: 0, trick: '', refill: 0, blind: 0, sneeze: 0, loaded: 0, boost: p.boost || 0, aid: p.assist ? 1 : 0, seq: 0, st: { hurt: 0, landed: 0, blocked: 0, dirty: 0, best: 0 } }));
   if (dirt) for (const f of F.men) f.trick = any(F, F.men[0].trick);
   return F;
 }
@@ -66,7 +66,7 @@ export function heckle(F, a, ev = []) {
   if (a === 'fish') { if (r.s === 'watch' || r.s === 'back' || r.s === 'turn') { r.s = 'turn'; r.t = 8; r.why = LOOKS; } else if (r.s === 'away') r.t = Math.max(r.t, 160); ev.push({ e: 'fish', k: F.k }); return; }
   if (a === 'tell') { if (r.s === 'away' || r.s === 'turn') { r.s = 'back'; r.t = 20; } ev.push({ e: 'tell', k: F.k }); return; }
   const w = a === 'snow1' ? 1 : 0, f = F.men[w]; ev.push({ e: 'snow', w, k: F.k }); if (paused(F) || f.act === 'trip') return;
-  f.hp = Math.max(10, f.hp - 25); if (free(f) || winding(f)) set(f, 'hurt', MOVES.jab.stun - 9); // a nuisance, never a knockout
+  f.hp = Math.max(10, f.hp - 25); if (free(f) || winding(f)) { f.stun = 9; set(f, 'hurt'); } // a nuisance, never a knockout
 }
 
 // ---------- one tick ----------

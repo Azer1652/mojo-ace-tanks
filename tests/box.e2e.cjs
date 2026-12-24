@@ -17,7 +17,7 @@ const live = (p) => until('the bell', () => p.evaluate(() => { const g = window.
 /** Hands free: nobody can punch while they are being hit. */
 const ready = (p, ...ws) => until('hands free', async () => { for (const w of ws) if ((await man(p, w)).act !== 'idle') return false; return true; }, 20000);
 /** The elves in the ring only stand there. */
-const calm = (p) => p.evaluate(() => { const h = window.__game.ses.host, was = h.nextBout; const still = () => { for (const m of h.minds) { m.at = 1e9; m.level = 'easy'; m.seen = 'x'; } }; h.nextBout = function () { was.call(h); still(); }; still(); h.jeerAt = Infinity; });
+const calm = (p) => p.evaluate(() => { const h = window.__game.ses.host, was = h.nextBout; const still = () => { for (const m of h.minds) { m.at = 1e9; Object.defineProperty(m, 'seen', { get: () => m.met, set() {} }); /* nothing is ever new to them */ } }; h.nextBout = function () { was.call(h); still(); }; still(); h.jeerAt = Infinity; });
 
 const parts = {
   async fingers(b) {
@@ -30,6 +30,8 @@ const parts = {
     for (const [button, act] of [['.bx-b.jab', 'jab'], ['.bx-b.wallop', 'wallop']]) { await ready(p, w); await tap(p, button); await did(p, w, act); }
     // Holding the shield is blocking, letting go is not, also when the finger has slid off it.
     await ready(p, w); const s = await at(p, '.bx-b.block'); await touch(p, 'touchStart', [s]); await did(p, w, 'block'); await p.waitForTimeout(500); assert.equal((await man(p, w)).act, 'block'); await touch(p, 'touchMove', [[s[0] + 90, s[1] - 60]]); await touch(p, 'touchEnd'); await until('the guard is down', async () => (await man(p, w)).act === 'idle', 5000); assert.deepEqual(await outside(p, HUD), []);
+    // An elf stood in and held up the gloves: whoever comes back does not stay behind them.
+    await ready(p, w); await forget(p); await p.evaluate((w) => { const h = window.__game.ses.host; h.button([h.reel.F.k + 1, w, 'block', h.number()]); }, w); await did(p, w, 'block'); await until('nobody holds the gloves up', async () => (await man(p, w)).act === 'idle', 5000);
     // Keys: a tap and a hold.
     await forget(p); await p.keyboard.press('d'); await did(p, w, 'jab'); await ready(p, w); await p.keyboard.down('a'); await did(p, w, 'block'); await p.waitForTimeout(300); assert.equal((await man(p, w)).act, 'block'); await p.keyboard.up('a'); await until('the guard is down again', async () => (await man(p, w)).act === 'idle', 5000);
     // A dirty trick while the penguin looks: caught. The lamp and the marks show it.

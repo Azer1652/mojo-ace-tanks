@@ -21,7 +21,7 @@ const button = (cls, text, go) => { const b = el('button', cls, text); b.type = 
 export class Boxing extends Play {
   constructor(view, send, on) {
     super(view, send, on);
-    Object.assign(this, { S: null, R: null, hands: [], seq: [0, 0], t0: 0, best: 0, start: 0, fresh: 0, seen: 0, synced: 0, keys: new Map(), said: 0, cool: 0, learnt: 0, show: null, saw: '' });
+    Object.assign(this, { S: null, R: null, hands: [], seq: [0, 0], guard: [false, false], letGo: 0, t0: 0, best: 0, start: 0, fresh: 0, seen: 0, synced: 0, keys: new Map(), said: 0, cool: 0, learnt: 0, show: null, saw: '' });
     const b = (this.box = el('div', '')); b.id = 'box'; b.hidden = true; this.corners = [new Corner(this), new Corner(this)]; this.pick = el('div', 'bx-pick'); this.pick.hidden = true; this.jeers = el('div', 'bx-jeers'); this.jeers.hidden = true; b.append(...this.corners.map((c) => c.root), this.jeers, this.pick); $('hud').append(b);
     this.jeer = CROWD.map(([a, icon, text]) => { const k = button(`bx-j ${a}`, '', () => { const id = this.speaker(); if (id && this.S) { this.touched = true; this.send(id, { t: 'jeer', n: this.S.id, b: this.S.n, a }); } }); k.label = el('small', '', text || ''); k.append(el('span', '', icon), k.label); this.jeers.append(k); return k; });
     this.listen(); window.addEventListener('resize', () => { if (this.active && this.S) this.arrange(); });
@@ -77,8 +77,8 @@ export class Boxing extends Play {
   live() { const S = this.S; return !!(S && this.R && !S.wait && (S.phase === 'intro' || S.phase === 'fight') && this.clock() >= 0 && !this.R.F.over); }
   /** Boxer w does this: at once here, and a moment later everywhere. */
   press(w, a) {
-    this.touched = true; if (this.demo || !this.live() || !this.hands.includes(w)) return; const S = this.S, R = this.R, f = R.F.men[w];
-    if (f.act === 'down' || f.act === 'tied') { if (a === 'free') return; if (a !== 'block') a = 'tap'; box.tap(); } else if (a === 'dirty' && !f.trick) return;
+    this.touched = true; if (a === 'block' || a === 'free') this.guard[w] = a === 'block'; if (this.demo || !this.live() || !this.hands.includes(w)) return; const S = this.S, R = this.R, f = R.F.men[w];
+    if (a === 'free') this.letGo = performance.now(); else if (f.act === 'down' || f.act === 'tied') { if (a !== 'block') a = 'tap'; box.tap(); } else if (a === 'dirty' && !f.trick) return;
     let n = Math.max(this.seq[w], f.seq); for (const e of R.q) if (e[1] === w) n = Math.max(n, e[3]); this.seq[w] = ++n; const e = R.add([Math.floor(this.clock() / TICK), w, a, n], true); this.send(S.two[w].id, { t: 'b', n: S.id, b: S.n, k: e[0], a, i: n }); if (a !== 'free') buzz(8);
   }
   /** Towards your opponent is a jab, away is a block. Two at one keyboard: WASD against the arrows. */
@@ -154,6 +154,8 @@ export class Boxing extends Play {
     if (now >= 0 && !S.wait) { if (!this.rung) { this.rung = true; if (now < 1500) { box.bell(); v.popAt('FIGHT!', '#ff5a36', 0, 3.6, 1.5); } for (const c of this.corners) if (S.phase === 'intro') c.card.hidden = true; } } else if (!S.wait) this.countDown(now);
     for (const e of R.news()) { v.news(e); this.felt(e, F); } if (F.over && !v.done) v.over(F.over); else if (!F.over && v.done) v.undo();
     if (now - (this.hi || 0) > 1000 || now < (this.hi || 0)) { this.hi = now; if (this.live() && !this.demo) for (const w of this.hands) this.send(S.two[w].id, { t: 'hi', n: S.id, b: S.n }); }
+    // The gloves are up and no finger holds them there: an elf stood in for a moment, or this page was loaded again. Down they go.
+    if (performance.now() - this.letGo > 400) for (const w of this.hands) if (F.men[w].hold && !this.guard[w]) this.press(w, 'free');
     if (!this.hurried && F.left < 10 * TPS && !F.over) { this.hurried = true; this.comment('hurry', 0); }
     const live = this.live(), coach = (w) => this.helper.has(S.two[w].id) || this.learnt < 1; for (const c of this.flat ? this.corners : [this.corners[0]]) c.draw(F, live, coach);
     if (!this.jeers.hidden) { const left = Math.ceil((this.cool - performance.now()) / 1000), off = left > 0 || !live; if (this.jeers._off !== off) { this.jeers._off = off; this.jeers.classList.toggle('off', off); } }
@@ -177,7 +179,7 @@ export class Boxing extends Play {
       case 'caught': box.caught(); setTimeout(() => box.slap(), 380); if (mine(e.w)) buzz([80, 40, 80]); this.comment('caught', e.w); break;
       case 'pocket': if (mine(e.w)) box.pocket(); break; case 'achoo': box.achoo(); break; case 'snow': box.snow(); this.comment('snow', 1 - e.w); break; case 'fish': box.fish(); this.comment('fish', 0); break; case 'tell': box.tell(); this.comment('tell', 0); break;
       case 'away': this.comment('away', 0); break; case 'down': box.down(); box.roar(); if (mine(e.w)) buzz([120, 50, 120]); this.comment('down', o); break; case 'count': if (e.n < 10) box.count(e.n); break; case 'rise': box.rise(); this.comment('rise', e.w); break; case 'box': box.bell(); break;
-      case 'end': this.learnt++; box.end(); if (e.how === 'ko') { box.boom(); box.roar(); } else if (e.how === 'cards') box.aww(); this.comment(e.how, e.w); if (!this.demo) setTimeout(() => { if (this.active) box.fanfare(); }, 1900); break;
+      case 'end': this.learnt++; box.end(); if (e.how === 'ko') { box.boom(); box.roar(); } else if (e.how === 'cards') box.aww(); this.said = performance.now() + 1500; /* first it has to sink in */ setTimeout(() => { if (this.active && this.S && this.S.two) this.comment(e.how, e.w); }, 1400); if (!this.demo) setTimeout(() => { if (this.active) box.fanfare(); }, 1900); break;
     }
   }
   /** Ding and Dong. They let each other finish, unless something really happens. */

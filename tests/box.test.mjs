@@ -59,6 +59,7 @@ test('after the bell the one with the most health wins', () => {
 
 test('the crowd is a nuisance, but knocks nobody out', () => {
   const F = ring({ b: { hp: 20 } }); for (let k = 0; k < 9; k++) { heckle(F, 'snow1'); go(F, 20); } assert.ok(F.men[1].hp > 0 && !F.over);
+  const G = ring(); heckle(G, 'snow0'); assert.equal(G.men[0].act, 'hurt'); go(G, 10); assert.equal(G.men[0].act, 'idle', 'even if it is the first thing that happens'); press(G, 0, 'wallop'); assert.equal(G.men[0].act, 'wallop');
   heckle(F, 'fish'); go(F, 12); assert.ok(!sees(F), 'a fish takes the penguin\'s mind off things'); heckle(F, 'tell'); go(F, 60); assert.ok(sees(F));
 });
 
@@ -70,10 +71,11 @@ test('help and handicaps help', () => {
 test('any fight with any buttons ends, and stays within its bounds', () => {
   const A = ['jab', 'wallop', 'dirty', 'block', 'free', 'tap'];
   for (let s = 1; s <= 250; s++) {
-    const R = dice(s), F = newFight(s, s * 7717, [{ boost: [0, 30, 60, 100][s % 4] }, { assist: s % 2 > 0 }], s % 5 > 0), ev = [];
+    const R = dice(s), F = newFight(s, s * 7717, [{ boost: [0, 30, 60, 100][s % 4] }, { assist: s % 2 > 0 }], s % 5 > 0), ev = [], busy = [0, 0];
     while (!F.over) {
       for (let w = 0; w < 2; w++) if (R() < 0.12) press(F, w, A[Math.floor(R() * 6)], ev); if (R() < 0.004) heckle(F, ['snow0', 'snow1', 'fish', 'tell'][Math.floor(R() * 4)], ev); step(F, ev);
       for (const f of F.men) { assert.ok(f.hp >= 0 && f.hp <= FULL && f.air >= 0 && f.air <= 100, `seed ${s}`); assert.ok(f.act !== 'down' || f.hp === 0 || f.t === 0); } assert.ok(Math.abs(F.mid) <= 100);
+      F.men.forEach((f, w) => { busy[w] = paused(F) || ['idle', 'block', 'down'].includes(f.act) || f.t === 0 ? 0 : busy[w] + 1; assert.ok(busy[w] < 125, `seed ${s}: stuck in ${f.act}`); });
       assert.ok(F.k < BOUT + 60 * 60, `seed ${s} never ends`);
     }
     assert.ok(F.over.w === 0 || F.over.w === 1); assert.ok(ev.filter((e) => e.e === 'end').length === 1); if (s % 5 === 0) assert.ok(!ev.some((e) => e.e === 'trick' || e.e === 'caught'), 'a fair fight has no tricks');

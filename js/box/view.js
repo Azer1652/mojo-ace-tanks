@@ -181,7 +181,7 @@ export class View extends Scene3D {
     this.fly(dt, s); this.effects(dt, F);
     this.wild = Math.max(0.08, this.wild - dt * 0.22); this.cheerUp(dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.stepParticles(dt);
     // The camera goes along with the two of them, and comes closer when it gets exciting.
-    const [a, b] = this.men, flat = this.men.findIndex((k) => !k.gone && k.fig.now.fall > 0.4), mid = !a ? 0 : !b ? a.x : this.done && this.done.how === 'cards' && this.done.t > 0.9 ? this.men[this.done.w].x * 0.6 : (a.x + b.x) / 2 + (flat < 0 ? 0 : flat ? 0.75 : -0.75); if (flat >= 0 && !this.zap) this.zoom = this.done ? 0.84 : 0.92; else if (this.done) this.zoom = 0.95; this.at = lerp(this.at, clamp(mid, -3, 3), 1 - Math.exp(-3.5 * dt)); this.near = lerp(this.near || 1, this.zoom, 1 - Math.exp(-4 * dt));
+    const [a, b] = this.men, flat = this.men.findIndex((k) => !k.gone && k.fig.now.fall > 0.4), mid = !a ? 0 : !b ? a.x : this.done && this.done.how === 'cards' && this.done.t > 0.9 ? this.men[this.done.w].x * 0.6 : (a.x + b.x) / 2 + (flat < 0 ? 0 : flat ? 0.75 : -0.75); if (flat >= 0 && !this.zap) this.zoom = 0.84; else if (this.done) this.zoom = 0.95; this.at = lerp(this.at, clamp(mid, -3, 3), 1 - Math.exp(-3.5 * dt)); this.near = lerp(this.near || 1, this.zoom, 1 - Math.exp(-4 * dt));
     this.draw();
   }
   /** The clay figures move: a dozen times a second, not more. */

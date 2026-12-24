@@ -30,7 +30,7 @@ const golf = {
 };
 const box = {
   name: 'Silent Fight', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.n}:${h.phase}:${h.M.chosen}:${h.reel ? Math.floor(h.reel.sure.k / 120) : ''}`, state: (h) => h.M,
-  set: (set, pick) => { set('More than two', pick(['Best fit', 'Knockout', 'Knockout', 'All against all'])); set('The final', pick(['One bout', 'One bout', 'Best of 3'])); set('Dirty tricks', pick(['Of course', 'Of course', 'Fair and square'])); },
+  set: (set, pick, count) => { set('More than two', pick(['Best fit', 'Knockout', 'Knockout', count > 4 ? 'Knockout' : 'All against all'])); /* eight people all against all is 28 fights */ set('The final', pick(['One bout', 'One bout', 'Best of 3'])); set('Dirty tricks', pick(['Of course', 'Of course', 'Fair and square'])); },
   /** Chooses somebody, says "ready!", boxes as well as an elf, and throws things when it is not their turn. */
   play: (g, R) => {
     const S = g.S; if (!S || !g.jeers) return; const tap = (e) => { const b = [...e.querySelectorAll('button')].filter((q) => !q.disabled); if (b.length) b[Math.floor(R() * b.length)].click(); };
@@ -87,7 +87,7 @@ export async function evening(seed, mood = 'rough', o = {}) {
       if (K && h.set.game !== o.game) { for (const b of p.$('games-row').children) if (b.textContent.endsWith(K.name)) b.click(); return; }
       if (!this.ready) {
         if (h.roster.filter((r) => !r.bot).length < count - (this.tvOn ? 1 : 0)) return;
-        this.ready = true; if (K) K.set(set, pick); const mode = pick(['Most points', 'Most points', 'Last one standing', 'Battle royale']); set('Goal', mode); set('Rounds', '5'); set('Family Cup', '3 matches'); set('Firing', chance(0.25) ? 'Take turns' : 'All at once'); set('Time', pick(['20s', '30s', '30s', '45s'])); if (chance(0.25)) set('Teams', 'Santas v Elves');
+        this.ready = true; if (K) K.set(set, pick, count); const mode = pick(['Most points', 'Most points', 'Last one standing', 'Battle royale']); set('Goal', mode); set('Rounds', '5'); set('Family Cup', '3 matches'); set('Firing', chance(0.25) ? 'Take turns' : 'All at once'); set('Time', pick(['20s', '30s', '30s', '45s'])); if (chance(0.25)) set('Teams', 'Santas v Elves');
         for (let k = Math.floor(R() * 3); k--;) tap('b-bot');
         W.note('settings', JSON.stringify(h.set)); return;
       }
