@@ -6,6 +6,6 @@ module.exports = (share, gap = 0) => `(${function (share, gap) {
   setInterval(() => {
     const v = window.__game && window.__game.view; if (!v || !v.draw || v.light) return;
     v.light = true; const draw = v.draw.bind(v), gl = v.r.getContext(); let next = 0;
-    v.draw = () => { const t = now(); if (t < next) return; draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); /* waits until it is really done */ next = now() + Math.max(gap, (now() - t) * (1 / share - 1)); };
+    v.draw = () => { const t = now(); if (t < next && !(window.__game.game || {}).fresh) return; /* a game that waits for its first pictures gets them, or the slowest one falls in the countdown */ draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); /* waits until it is really done */ next = now() + Math.max(gap, (now() - t) * (1 / share - 1)); };
   }, 50);
 }})(${share}, ${gap});`;

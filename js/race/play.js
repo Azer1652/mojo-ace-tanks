@@ -94,7 +94,7 @@ export class Drive extends Play {
   frame(dt) {
     const S = this.S; if (!S) return; if (this.fresh && !--this.fresh) { this.view.settle(); this.ready(); } this.sync(); const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
     if (this.beeps && now < 0 && Math.ceil(-now / 1000) < this.beeps) { this.beeps = Math.ceil(-now / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); sfx.count(); } }
-    if (this.beeps && now >= 0) { this.beeps = 0; if (now < 1500) { this.banner('Go!', ''); sfx.go(); } }
+    if (this.beeps && now >= 0 && !this.fresh) { this.beeps = 0; if (now < 1500) { this.banner('Go!', ''); sfx.go(); } }
     const inp = own ? this.hands() : null;
     if (own && now >= 0 && !S.over) this.drive(own, inp, now);
     this.cars.forEach((k, i) => {

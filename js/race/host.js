@@ -55,7 +55,7 @@ export class Race extends Room {
   hear(id, m, link) {
     const S = this.S; if (!S || this.phase === 'over' || m.n !== S.id) return;
     if (m.t === 'ready' && this.phase === 'pass') { this.phase = 'grid'; this.goAt = Date.now() + 3600; this.tellTime(); return; }
-    if (m.t === 'here') { this.busy.delete(id); return; }
+    if (m.t === 'here') { if (this.busy.delete(id) && this.phase === 'grid' && this.clock() > -HOLD) { this.goAt = Date.now() + HOLD; this.tellTime(); } return; } // while this phone draws a landscape for the first time it cannot move the start along: do that now, or the countdown is over before anyone saw it
     const i = S.players.findIndex((p) => p.id === id), k = this.cars[i]; if (!k || k.tape || k.out) return;
     if (m.t === 'pos' && sane(m.c)) {
       // The computer may have driven on for them. Then the phone has to come to us, not the other way round.
