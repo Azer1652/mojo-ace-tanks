@@ -44,6 +44,24 @@ jobs:
           test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 4
           for g in race kart golf; do npm run -s test:evening -- $((GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} $g || touch "$RUNNER_TEMP/bad" & done; wait; test ! -e "$RUNNER_TEMP/bad"
 
+  safari:
+    name: Safari's engine, ${{ matrix.games }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        games: [tanks race, kart golf]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Every game on one phone
+        run: |
+          sudo apt-get update -q && sudo apt-get install -q -y webkit2gtk-driver xvfb
+          python3 -m http.server 8123 >/dev/null 2>&1 &
+          sleep 2; for g in ${{ matrix.games }}; do xvfb-run -a node tests/webkit.e2e.cjs $g; done
+
   live:
     name: Real server, ${{ matrix.browsers }}
     runs-on: ${{ matrix.browsers == 'chromium chromium firefox' && 'ubuntu-latest' || 'macos-latest' }}

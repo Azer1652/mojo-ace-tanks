@@ -185,6 +185,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
+| `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. |
 | `tests/live.e2e.cjs` | All four games over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |
