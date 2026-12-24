@@ -12,7 +12,7 @@ function shim() {
       es.onmessage = (e) => {
         if (this.destroyed) return; const m = JSON.parse(e.data), c = this.conns.get(m.c);
         if (m.t === 'open') { this.open = true; this.emit('open', this.id); } else if (m.t === 'nobody') this.emit('error', { type: 'peer-unavailable' });
-        else if (m.t === 'syn') { const q = this.conn(m.c, m.from); this.emit('connection', q); this.post({ t: 'ack', to: m.from, c: m.c }); setTimeout(() => { q.open = true; q.emit('open'); }, 0); }
+        else if (m.t === 'syn') { const q = this.conn(m.c, m.from); this.emit('connection', q); setTimeout(() => { q.open = true; q.emit('open'); this.post({ t: 'ack', to: m.from, c: m.c }); }, 0); /* first listen, then answer: otherwise a busy page misses the first word, which a real line never does */ }
         else if (!c) return; else if (m.t === 'ack') { c.open = true; c.peerConnection.connectionState = 'connected'; c.emit('open'); } else if (m.t === 'data') c.emit('data', m.d); else if (m.t === 'bye') { c.open = false; this.conns.delete(m.c); c.emit('close'); }
       };
     }

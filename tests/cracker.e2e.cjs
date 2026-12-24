@@ -38,8 +38,9 @@ test(async (b) => {
   await p.waitForFunction(() => { const c = document.getElementById('cracker'); return c.hidden || c.classList.contains('rule'); }, null, { timeout: 30000 }); await p.waitForTimeout(600); await snap('rule');
   if (await p.locator('#cracker').isVisible()) assert.match(await p.locator('#ck-rule').textContent(), /Moon gravity/);
   const over = await p.evaluate(() => { const r = document.getElementById('ck-box').getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }); assert.ok(!over, 'fits the screen');
-  const late = await p.locator('#cracker').isHidden();
-  if (!late) { await p.locator('#cracker').tap({ timeout: 5000 }); assert.ok(await p.locator('#cracker').isHidden()); }
+  // One tap closes it. It also closes by itself after a while, so look and tap in one go: between looking and Playwright's tap it could be gone.
+  const late = await p.evaluate(() => { const c = document.getElementById('cracker'); if (c.hidden) return true; const r = c.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!c.contains(top)) throw new Error('something lies over the cracker'); for (const t of ['pointerdown', 'pointerup', 'click']) top.dispatchEvent(new (t === 'click' ? MouseEvent : PointerEvent)(t, { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true })); return !c.hidden && 'still open'; });
+  assert.notEqual(late, 'still open', 'one tap closes the cracker');
   await at('move');
   const seen = await p.evaluate(() => window.seen); assert.ok(late || seen.open > 5); assert.equal(seen.clash, 0, 'never driving with the cracker open');
   if (late) { assert.match(seen.banner, /Moon gravity/); assert.ok(await p.evaluate(() => window.__pace.lost) > 1500, 'the cracker was cut short, but this computer kept up'); } console.log(late ? 'note: stage overtook the cracker, rule shown as banner' : 'ok closed with a tap');
