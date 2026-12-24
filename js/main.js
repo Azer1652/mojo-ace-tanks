@@ -21,11 +21,11 @@ keep();
 const myId = params.get('as') ? me.id + params.get('as') : me.id;
 sound.on = me.sound; sound.music = me.music;
 
-let crew = 0; // how many are in the lobby
+let crew = 0, ending = 0; // how many are in the lobby; the moment between the end of a match and what comes next
 let ses = null; // { host, net, room, local, solo }: host only on the device that runs the match
 const toHost = (id, m, quick) => { if (!ses) return; if (ses.host) ses.host.fromPlayer(id, m); else if (ses.net) ses.net.send(m, quick); };
 const hooks = {
-  over: () => { const G = game, S = G.S; if (!G.demo) setTimeout(() => { if (ses && !G.demo && game === G && G.S === S) ceremony(); }, 1400); },
+  over: () => { const G = game, S = G.S; clearTimeout(ending); if (!G.demo) ending = setTimeout(() => { if (ses && !G.demo && game === G && G.S && (G.S === S || (S.id !== undefined && G.S.id === S.id))) ceremony(); }, 1400); }, // whoever wakes up just then gets everything afresh, but it is still the same match
   skip: () => { if (ses && ses.host && !ses.net) ses.host.skip(); },
   sync: () => { if (ses && ses.net && !ses.host) ses.net.send({ t: 'sync' }); else if (ses && ses.host && ses.host.phase !== 'lobby') ses.host.catchUp({ send: (m) => game.handle(m) }); },
 };
