@@ -523,7 +523,7 @@ export class View extends Scene3D {
   talk(i, text, ghost) {
     const k = this.tanks[i]; if (!k) return;
     this.hush(i);
-    const el = document.createElement('div'), s = document.createElement('span'); el.className = 'bubble' + (ghost ? ' boo' : ''); s.textContent = text; el.append(s); this.tagBox.append(el);
+    const el = document.createElement('div'), s = document.createElement('span'); el.className = 'bubble' + (ghost ? ' boo' : ''); s.textContent = text; el.style.display = 'none'; /* until it has its place */ el.append(s); this.tagBox.append(el);
     const at = ghost && k.ghost ? k.ghost.position : k;
     (this.bubbles || (this.bubbles = [])).push({ el, i, ghost, x: at.x, y: at.y, z: at.z, t: 0, life: 2.3 + text.length * 0.03 });
   }
