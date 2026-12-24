@@ -94,7 +94,7 @@ export class Race extends Room {
     while (this.ran < target) this.step(++this.ran * TICK);
     const l = this.cars.map((k, i) => (k.out ? null : k.tape ? play(k.tape, at) : k.here || !k.news ? pack(k.c, this.ran * TICK, bitsOf(k.c, k.done)) : k.news)).map((p, i) => p && [i, ...p]).filter(Boolean);
     const m = { t: 'cars', n: S.id, at: Math.round(at), l }; this.cast(m); this.deliver(m);
-    if (S.heats) for (const [i, ...p] of l) if (!this.cars[i].tape) this.film(i, p);
+    if (S.heats) for (const q of l) if (!this.cars[q[0]].tape) this.film(q[0], q.slice(1));
     if (now - (this.kept || 0) > 2000) { this.kept = now; this.save(); }
     if (!this.endAt) { if (!this.racing().length) this.endAt = now + 3000; else if (this.closeAt && now > this.closeAt + 700) this.endAt = now; }
     if (this.endAt && now >= this.endAt) this.finish();

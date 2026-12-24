@@ -24,7 +24,8 @@ const part = process.argv[2] || 'drop';
   const fire = async (p) => { await p.evaluate(() => window.__game.game.aimBy(Math.random() * 20 - 10, 5, Math.random() * 20)); await press(p); };
   const park = (ps, n) => Promise.all(ps.map(async (p) => {
     await until(p.nick + ' can drive in round ' + n, async () => { const s = await st(p); return s.phase === 'aim' && s.stage === 'move' && s.n === n; });
-    await p.evaluate(() => { window.__game.game.joy = [0.3, 1]; }); await p.waitForTimeout(500); await press(p);
+    // Holds the stick until the tank has really moved, however slow this machine is. Something may be in the way, so not for ever.
+    await p.evaluate(() => new Promise((done) => { const g = window.__game.game, c = g.cur, x = c.x, z = c.z, t = Date.now(); g.joy = [0.3, 1]; const look = setInterval(() => { if (g.cur !== c || Math.hypot(c.x - x, c.z - z) > 2 || Date.now() - t > 6000) { clearInterval(look); done(); } }, 50); })); await press(p);
   }));
   const same = async (ps, n) => { const all = await Promise.all(ps.map(async (p) => { await until(p.nick + ' at ' + n, async () => (await st(p)).n === n); return JSON.stringify((await st(p)).players); })); all.forEach((a, i) => assert.equal(a, all[0], ps[i].nick + ' disagrees with host at ' + n)); };
 

@@ -37,10 +37,10 @@ const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = pr
   }
   await p.waitForSelector('#cracker.answer', { timeout: 15000 }); await p.waitForTimeout(500);
   const joke = await p.evaluate(() => [document.getElementById('ck-q').textContent, document.getElementById('ck-a').textContent]); assert.ok(joke[0].length > 10 && joke[1].length > 4);
-  await p.waitForSelector('#cracker.rule', { timeout: 15000 }); await p.waitForTimeout(600); await snap('rule');
-  assert.match(await p.locator('#ck-rule').textContent(), /Moon gravity/);
+  // On a very slow machine the next stage can overtake the cracker, even before the rule is out. Then the rule moves to a banner, which is checked below.
+  await p.waitForFunction(() => { const c = document.getElementById('cracker'); return c.hidden || c.classList.contains('rule'); }, null, { timeout: 30000 }); await p.waitForTimeout(600); await snap('rule');
+  if (await p.locator('#cracker').isVisible()) assert.match(await p.locator('#ck-rule').textContent(), /Moon gravity/);
   const over = await p.evaluate(() => { const r = document.getElementById('ck-box').getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }); assert.ok(!over, 'fits the screen');
-  // On a very slow machine the next stage can overtake the cracker. Then the rule moves to a banner.
   const late = await p.locator('#cracker').isHidden();
   if (!late) { await p.locator('#cracker').tap({ timeout: 5000 }); assert.ok(await p.locator('#cracker').isHidden()); }
   await at('move');

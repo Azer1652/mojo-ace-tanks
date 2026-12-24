@@ -23,7 +23,7 @@ export class Drive extends Play {
     if (m.t === 'start' || m.t === 'snap') return this.begin(m);
     const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) { sfx.pop(); this.view.say(i, EMOTES[m.k] || ''); } return; }
     if (m.n !== S.id) return;
-    if (m.t === 'cars') { this.heard(m.at); for (const [i, ...p] of m.l) this.news(i, p); }
+    if (m.t === 'cars') { this.heard(m.at); for (let k = 0; k < m.l.length; k++) this.news(m.l[k][0], m.l[k].slice(1)); }
     else if (m.t === 'go') {
       if (S.wait || m.s !== this.start) { this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.beeps = Math.max(this.beeps, Math.ceil(-m.clock / 1000)); } else this.heard(m.clock);
       S.hold = m.w ? { at: m.clock, who: m.w } : null; S.wait = false; $('pass').hidden = true;
@@ -34,7 +34,7 @@ export class Drive extends Play {
   begin(m) {
     const same = this.S && this.S.id === m.race.id && this.S.heat === m.heat && m.t === 'snap', old = this.S;
     const S = (this.S = { ...m.race, heat: m.heat, turn: m.turn, wait: m.wait, done: m.done.slice(), close: m.left === null ? 0 : performance.now() + m.left, over: null });
-    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock; this.start = m.s;
+    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.seen = this.synced = 0;
     S.me = S.players.findIndex((p) => (S.turn ? p.id === S.turn : true) && this.seats.has(p.id));
     this.cars = S.players.map((p, i) => { const c = newCar(t, i), l = m.cars[i]; if (l) unpack(c, l, t); return { c, on: !!l, news: l, off: { x: 0, z: 0, h: 0 }, steer: 0, bits: 0 }; });
     if (!same || this.view.built !== S.track || this.view.cars.length !== S.players.length) this.view.build(S); else this.view.snap = true; // also when it went wrong the last time
@@ -53,8 +53,12 @@ export class Drive extends Play {
   ready() { const p = this.S.players[this.S.me]; this.fresh = 0; if (p && !this.demo && !this.S.wait) this.send(p.id, { t: 'here', n: this.S.id }); }
   /** The host says what time it is in the race. Whatever arrives has been on its way for a while, so the quickest message ever is the best one. */
   heard(at) { if (!this.S.wait) this.best = Math.min(this.best, performance.now() - at); }
-  /** A clock that turns out to be slow is put right at once before the start, and after it too gently to notice, unless it is hopeless. */
-  sync() { const p = performance.now(), gone = Math.min(1000, p - (this.synced || p)); this.synced = p; if (this.best < this.t0) this.t0 = this.clock() < 0 || this.t0 - this.best > 1500 ? this.best : Math.max(this.best, this.t0 - gone * 0.06); }
+  /** A clock that turns out to be slow is put right at once before the start, while the race has only just appeared, or when
+      it is hopeless. Otherwise gently: a little faster than real time, and faster the further it is behind. */
+  sync() {
+    const p = performance.now(), gone = Math.min(1000, p - (this.synced || p)), late = this.t0 - this.best; this.synced = p; this.seen += gone; if (late <= 0) return;
+    this.t0 = this.clock() < 0 || this.seen < 1500 || late > 1500 ? this.best : Math.max(this.best, this.t0 - gone * Math.min(0.25, Math.max(0.06, late / 3000)));
+  }
   /** Word from another phone about its car. Rather than jump there, ours slides over. */
   news(i, p) {
     const k = this.cars[i]; if (!k || i === this.S.me) return; k.on = true;
