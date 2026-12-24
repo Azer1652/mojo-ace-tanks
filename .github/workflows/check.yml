@@ -1,106 +1,91 @@
 name: Check everything
 
-# On every change, and every morning in December against the live game, so that
-# a server that is down shows up before the family does.
+# On every change: the tests for whatever changed since the last check that was fine. Before something goes live: everything
+# (Run workflow). And every morning in December everything against the live game, so that a server that is down shows up
+# before the family does. tests/list.mjs has all the tests, and tests/plan.mjs says what it chose and why.
 on:
   push:
     branches: ['claude/**']
   workflow_dispatch:
+    inputs:
+      macs: { type: boolean, default: false, description: 'Also on Macs, with Safari and an iPhone. GitHub is often short of them, and then this takes forever.' }
   schedule:
     - cron: '23 7 * 12 *'
 
 permissions:
   contents: read
+  actions: read # which checks went well before
 
 concurrency:
   group: check-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
-  rules:
-    name: Rules and chaos
+  plan:
+    name: What to test
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [fuzz, calm, rough, storm]
+    timeout-minutes: 5
+    outputs:
+      share: ${{ steps.plan.outputs.share }}
+      all: ${{ steps.plan.outputs.all }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22 }
-      - if: matrix.part == 'fuzz'
-        name: The same matches in the engines of Chrome and Safari
-        run: |
-          npm test
-          npm i --silent --prefix "$RUNNER_TEMP/bun" bun
-          for s in 1 1001 2001; do node tests/fuzz.mjs $s 700 & "$RUNNER_TEMP/bun/node_modules/.bin/bun" tests/fuzz.mjs $s 700 & done | tee "$RUNNER_TEMP/out"
-          test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 6
-          test "$(grep -o 'fingerprint [0-9]*' "$RUNNER_TEMP/out" | sort -u | wc -l)" = 3
-      - if: matrix.part != 'fuzz'
-        name: Evenings full of trouble
-        run: |
-          for s in 1 101 201 301; do npm run -s test:evening -- $((s + GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} & done | tee "$RUNNER_TEMP/out"
-          test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 4
-          for g in race kart golf; do npm run -s test:evening -- $((GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} $g || touch "$RUNNER_TEMP/bad" & done; wait; test ! -e "$RUNNER_TEMP/bad"
+        with: { fetch-depth: 0 }
+      - id: plan
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: node tests/plan.mjs --github ${{ github.event_name != 'push' && '--all' || '' }}
 
-  screens:
-    name: On the screen, ${{ matrix.part }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  play:
+    name: ${{ matrix.name }}
+    needs: plan
+    runs-on: ubuntu-${{ matrix.kind == 'safari' && '24.04' || 'latest' }} # the newer one does not have Safari's engine
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        part: [tanks, evening, touch, race, kart, golf, trouble]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22 }
-      - name: Get the browser
-        run: npm i --silent --prefix "$RUNNER_TEMP/pw" playwright peer && "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Play
-        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/screens.mjs ${{ matrix.part }}
-
-  # Macs are scarce. Safari's engine also runs on Linux, only without a way to other phones, so there the test server passes the messages on.
-  safari:
-    name: Safari's engine, ${{ matrix.part }}
-    runs-on: ubuntu-24.04 # the newer one does not have it
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [tanks race, kart golf, chromium webkit, webkit chromium]
+        include: ${{ fromJSON(needs.plan.outputs.share) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - name: Get the browsers
         run: |
-          sudo apt-get update -q && sudo apt-get install -q -y webkit2gtk-driver xvfb
-          case "${{ matrix.part }}" in *chromium*) npm i --silent --prefix "$RUNNER_TEMP/pw" playwright; "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium;; esac
-      - name: Play
-        run: |
-          node tests/relay.cjs 8123 & sleep 2; export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
-          case "${{ matrix.part }}" in
-            *chromium*) RELAY=1 xvfb-run -a node tests/live.e2e.cjs http://127.0.0.1:8123/ ${{ matrix.part }};;
-            *) for g in ${{ matrix.part }}; do xvfb-run -a node tests/webkit.e2e.cjs $g; done;;
+          pw() { npm i --silent --prefix "$RUNNER_TEMP/pw" playwright peer && "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps "$@"; }
+          case ${{ matrix.kind }} in
+            rules) npm i --silent --prefix "$RUNNER_TEMP/pw" bun;;
+            browser) pw chromium;;
+            safari) sudo apt-get update -q && sudo apt-get install -q -y webkit2gtk-driver xvfb && pw chromium;;
+            live) pw chromium firefox;;
           esac
+      - name: Play
+        env:
+          TESTS: ${{ matrix.tests }}
+          BASE: ${{ matrix.kind == 'live' && github.event_name != 'push' && github.ref == 'refs/heads/main' && 'https://azer1652.github.io/mojo-ace-tanks/' || '' }}
+          PAUSE: ${{ github.event_name == 'schedule' && '120' || '0' }} # give a server that is down some time
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/run.mjs "$TESTS"
 
-  live:
-    name: Real server, ${{ matrix.browsers }}
-    runs-on: ${{ matrix.browsers == 'chromium chromium firefox' && 'ubuntu-latest' || 'macos-latest' }}
+  # One line that says it all.
+  verdict:
+    name: Ready to go live?
+    needs: [plan, play]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          if [ "${{ needs.play.result }}" != success ]; then echo "❌ Not everything is fine." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          if [ "${{ needs.plan.outputs.all }}" = true ]; then echo "✅ Every test is fine: this can go live." | tee -a "$GITHUB_STEP_SUMMARY"
+          else echo "✅ What changed is fine. Before it goes live, run everything (Run workflow)." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+
+  macs:
+    name: On a Mac, ${{ matrix.browsers }}
+    if: inputs.macs
+    runs-on: macos-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        browsers: [chromium chromium firefox, chromium safari, chromium iphone] # a Mac also swaps the seats: safari chromium
-        # GitHub is often short of Macs, and then a check takes forever. They only join in when someone starts this by hand (Run workflow).
-        event: ["${{ github.event_name }}"]
-        exclude:
-          - { event: push, browsers: chromium safari }
-          - { event: push, browsers: chromium iphone }
-          - { event: schedule, browsers: chromium safari }
-          - { event: schedule, browsers: chromium iphone }
+        browsers: [chromium safari, chromium iphone] # and then they swap seats: safari chromium
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -108,27 +93,23 @@ jobs:
       - name: Get the browsers
         run: |
           npm i --silent --prefix "$RUNNER_TEMP/pw" playwright
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps $(echo ${{ matrix.browsers }} | tr ' ' '\n' | grep -E 'chromium|firefox' | sort -u)
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
       - name: Wake up Safari
-        if: runner.os == 'macOS'
         run: |
           sudo safaridriver --enable
           case "${{ matrix.browsers }}" in *iphone*) ID=$(xcrun simctl list devices available | grep iPhone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $ID; xcrun simctl bootstatus $ID | tail -1
             # A freshly started iPhone keeps the whole Mac busy for minutes. Nothing can be measured until that is over.
             for k in $(seq 60); do sleep 10; L=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); [ $((k % 6)) = 0 ] && uptime; [ "$L" -lt 8 ] && break; done; uptime;; esac
       - name: Build everything over and over
-        if: runner.os == 'macOS' && !cancelled()
+        if: ${{ !cancelled() }}
         run: |
           KIND=$(echo ${{ matrix.browsers }} | cut -d' ' -f2); node tests/engine.e2e.cjs $KIND 270 old || true # for comparison: does this engine have the fault?
           node tests/engine.e2e.cjs $KIND 270
       - name: Play
         if: ${{ !cancelled() }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ]; then python3 -m http.server 8123 >/dev/null 2>&1 & BASE=http://localhost:8123/; else BASE=https://azer1652.github.io/mojo-ace-tanks/; fi
-          sleep 2
-          if [ "$RUNNER_OS" = Linux ]; then SCREEN='xvfb-run -a'; fi
-          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"; play() { $SCREEN node tests/live.e2e.cjs $BASE ${{ matrix.browsers }}; }
-          play || { [ "$GITHUB_EVENT_NAME" = schedule ] && sleep 120 && play; } # one hiccup is no alarm
+          python3 -m http.server 8123 >/dev/null 2>&1 & sleep 2
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/live.e2e.cjs http://localhost:8123/ ${{ matrix.browsers }}
       - name: Swap the seats
         if: matrix.browsers == 'chromium safari' && !cancelled()
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/live.e2e.cjs http://localhost:8123/ safari chromium

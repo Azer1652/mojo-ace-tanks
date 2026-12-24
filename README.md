@@ -182,7 +182,8 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
 | `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart` or `golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
-| `npm run test:screens` | All of the tests in a browser below, or one group of them: tanks, evening, touch, race, kart, golf or trouble. GitHub runs them on every change. |
+| `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
+| `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
@@ -198,6 +199,15 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
-The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and (without the Safari ones) every morning in December against the live game.
+The headers of the `.e2e.cjs` files say what they need.
+
+### On GitHub
+
+`.github/workflows/check.yml` runs on every push to a `claude/` branch. First `tests/plan.mjs` looks what changed since the last check that was fine, and which games use those files. Only the tests for those games are run; when a file changed that every game uses, all of them are. `node tests/plan.mjs` shows the plan for what you have now.
+
+- **Before something goes live, run everything:** Actions, *Check everything*, *Run workflow* on the branch, or `gh api -X POST repos/{owner}/{repo}/actions/workflows/check.yml/dispatches -f ref=<branch>`. The last line, *Ready to go live?*, then says so.
+- **A test that fails is done again at once.** Well the second time is a hiccup: it does not stop anything, but it is shown with a warning, and somebody has to find out why before it goes live.
+- **The work is divided over some twenty computers,** with the times in `tests/list.mjs`. A new test needs a line there. When a test takes much longer than its line says, the run mentions it, and `node tests/run.mjs --learn <log>` takes over the new times.
+- Every morning in December everything runs against the live game. Safari on a Mac and on an iPhone only join in when someone ticks the box at *Run workflow*.
 
 Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL). Instruments in `sounds/`: FluidR3 GM soundfont by Frank Wen (MIT, see `sounds/LICENSE.txt`). The carols are traditional.
