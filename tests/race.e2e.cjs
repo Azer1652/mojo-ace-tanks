@@ -41,9 +41,10 @@ const parts = {
     for (const s of ['#round', '#clock', '.chip', '#r-map', '.r-pad', '#side button']) assert.ok(await inside(p, s), s + ' fits on the screen');
     await clock(p, 300); const cdp = await p.context().newCDPSession(p), touch = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x: x * w, y: h * 0.6, id })) }), car = () => p.evaluate(() => { const { h, vx, vz, steer } = window.__game.game.cars[window.__game.game.S.me].c; return { h, v: vx * Math.sin(h) - vz * Math.cos(h), steer }; });
     await p.waitForTimeout(900); const a = await car(); assert.ok(a.v > 3, 'the car drives by itself');
-    await touch('touchStart', 0.8); await p.waitForTimeout(350); assert.ok((await car()).steer > 0.5, 'right'); await touch('touchEnd'); await touch('touchStart', 0.2); await p.waitForTimeout(500); assert.ok((await car()).steer < -0.5, 'left');
-    await touch('touchMove', 0.75); await p.waitForTimeout(500); assert.ok((await car()).steer > 0.5, 'a thumb that slides across steers the other way'); await touch('touchEnd');
-    await p.waitForTimeout(400); const c = await car(); await touch('touchStart', 0.2, 0.8); await p.waitForTimeout(900); assert.ok(c.v > 3 && (await car()).v < 1, 'both sides brake'); await touch('touchEnd');
+    const turns = async (way, what) => { for (let k = 0; k < 40; k++) { if ((await car()).steer * way > 0.5) return; await p.waitForTimeout(50); } assert.fail(what); }; // a quarter of a second, or a few pictures on a slow machine
+    await touch('touchStart', 0.8); await turns(1, 'right'); await touch('touchEnd'); await touch('touchStart', 0.2); await turns(-1, 'left');
+    await touch('touchMove', 0.75); await turns(1, 'a thumb that slides across steers the other way'); await touch('touchEnd');
+    await p.waitForTimeout(400); const c = await car(); await touch('touchStart', 0.2, 0.8); assert.ok(c.v > 3); for (let k = 0; k < 40 && (await car()).v >= 1; k++) await p.waitForTimeout(100); assert.ok((await car()).v < 1, 'both sides brake'); await touch('touchEnd');
     await driver(p); await clock(p, 9000); await snap(p, 'drive'); assert.ok(await p.evaluate(() => window.__game.game.cars.every((k) => k.c.dist > 40)), 'everyone is on their way');
     // The page reloads halfway: the race is still there, and so are we.
     const before = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); await p.reload(); await p.click('#b-again-one'); await until(p, () => window.__game.game.S && window.__game.game.S.me >= 0);
