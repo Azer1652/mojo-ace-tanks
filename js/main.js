@@ -54,7 +54,7 @@ function startDemo() {
     for (let k = 0; k < 6; k++) demo.addBot('normal');
     demo.start();
   };
-  run();
+  try { run(); } catch (e) { console.error(e); } // only decoration: the menus work without it
 }
 function stopDemo() { if (demo) { clearInterval(demo.timer); demo = null; } }
 

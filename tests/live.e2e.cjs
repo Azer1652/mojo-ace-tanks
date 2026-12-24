@@ -17,7 +17,7 @@ let report = async () => {};
     p.on('pageerror', (e) => errs.push(p.nick + ': ' + (e.stack || e))); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR|cert/i.test(m.text()))) errs.push(p.nick + ': ' + m.text()); }); seats.push({ b, p, kind });
   }
   // When someone gets stuck: what does every seat think is going on?
-  report = async () => { for (const { p } of seats) console.log('state', p.nick, JSON.stringify(await Promise.race([sleep(20000).then(() => 'no answer'), p.evaluate(() => {
+  report = async () => { for (const e of errs) console.log('error', e.slice(0, 900)); for (const { p } of seats) if (p.errors) for (const e of await p.errors().catch(() => [])) console.log('error', p.nick, String(e).slice(0, 900)); for (const { p } of seats) console.log('state', p.nick, JSON.stringify(await Promise.race([sleep(20000).then(() => 'no answer'), p.evaluate(() => {
     const w = window.__game, g = w && w.game, h = w && w.ses && w.ses.host, id = (x) => document.getElementById(x); if (!g) return location.href;
     return { shown: document.visibilityState, screens: [...document.querySelectorAll('.screen')].filter((e) => !e.hidden).map((e) => e.id), link: id('link').hidden ? 'fine' : id('link').textContent, demo: g.demo, phase: g.phase, stage: g.stage, n: g.S && g.S.n, hash: g.S && g.S.players.map((q) => q.x.toFixed(2)).join(), locked: [...g.locked], seats: [...g.seats], cur: !!g.cur, readyIn: g.readyAt - performance.now(), frames: g.view.r ? g.view.r.info.render.frame : -1, host: h && { phase: h.phase, done: [...h.done.keys()], roster: h.roster.map((r) => [r.id, r.name, r.on]) } };
   }).catch((e) => String(e))]))); };
