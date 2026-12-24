@@ -1,7 +1,7 @@
 // The toys of the tank game, and what all games share: colours, hats, scenery, and bake(),
 // which melts any number of parts into one mesh so a phone only has a few things to draw.
 import * as T from '../vendor/three.min.js';
-import { toy, surfaced, hasToy } from './toys.js';
+import { toy, surfaced, hasToy, thrifty, simple } from './toys.js';
 import './toys/common.js';
 import './toys/tanks.js';
 import './toys/table.js';
@@ -16,7 +16,7 @@ export const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
 const V = (x, y, z) => new T.Vector3(x, y, z);
 /** part: [geometry or toy, colour, position, rotation?, scale?]. A toy from art/ has colours of its own; `colour` is then its paint. */
 export function bake(parts) {
-  const pos = [], nor = [], col = [], surf = [], idx = [], c = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), nm = new T.Matrix3(), v = V();
+  const pos = [], nor = [], col = [], surf = [], idx = [], plain = [], c = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), nm = new T.Matrix3(), v = V();
   for (const [what, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]] of parts) {
     const g = typeof what === 'string' ? toy(what, color === null ? undefined : color) : what, at = pos.length / 3;
     m.compose(V(...p), q.setFromEuler(e.set(...r)), V(...(Array.isArray(s) ? s : [s, s, s])));
@@ -28,14 +28,16 @@ export function bake(parts) {
       if (K) col.push(K.getX(i), K.getY(i), K.getZ(i)); else col.push(c.r, c.g, c.b);
       for (let k = 0; k < 4; k++) surf.push(S ? S.array[i * 4 + k] : 0);
     }
-    if (g.index) for (const i of g.index.array) idx.push(at + i); else for (let i = 0; i < P.count; i++) idx.push(at + i);
+    const f = g.userData.far, I = g.index ? g.index.array : Uint32Array.from({ length: P.count }, (_, i) => i), end = f ? f[0] : I.length;
+    for (let i = 0; i < end; i++) idx.push(at + I[i]); for (let i = f ? f[0] : 0; i < (f ? f[0] + f[1] : end); i++) plain.push(at + I[i]);
   }
   const out = new T.BufferGeometry();
   out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
   out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  out.setAttribute('surf', new T.BufferAttribute(new Uint8Array(surf), 4, true)); out.setIndex(idx);
-  return out;
+  out.setAttribute('surf', new T.BufferAttribute(new Uint8Array(surf), 4, true));
+  if (plain.length < idx.length) out.userData.far = [idx.length, plain.length];
+  out.setIndex(out.userData.far ? idx.concat(plain) : idx); return simple(out, false);
 }
 export const box = (x, y, z) => new T.BoxGeometry(x, y, z);
 export const cyl = (a, b, h, n = 12) => new T.CylinderGeometry(a, b, h, n);
@@ -55,7 +57,7 @@ export function makeTank(color, hat) {
   const c = COLORS[color % COLORS.length].hex, root = new T.Group(), hull = new T.Mesh(toy('tank-hull', c), shared), turret = new T.Mesh(bake([['tank-turret', c], ...hatOn(hat, 0, 1.12, 0.05)]), shared), barrel = new T.Mesh(toy('tank-barrel', c), shared);
   turret.position.y = 1.05; barrel.position.y = 0.42;
   turret.add(barrel); root.add(hull, turret);
-  for (const m of [hull, turret, barrel]) m.castShadow = m.receiveShadow = true;
+  for (const m of [hull, turret, barrel]) { m.castShadow = m.receiveShadow = true; thrifty(m, 34); }
   return { root, hull, turret, barrel };
 }
 
@@ -85,7 +87,7 @@ export function makePodium(steps, w, year) {
     n.material.transparent = true; n.position.set(x, (h - 0.55) / 2, 3.03); g.add(n);
   }
   for (const s of [-1, 1]) parts.push(['pole', null, [s * 11.6, 0, -5]]);
-  const m = new T.Mesh(bake(parts), shared); m.castShadow = m.receiveShadow = true; g.add(m);
+  const m = thrifty(new T.Mesh(bake(parts), shared)); m.castShadow = m.receiveShadow = true; g.add(m);
   // The banner hangs in a gentle curve between the poles.
   const cloth = new T.PlaneGeometry(22.4, 4, 24, 1), P = cloth.attributes.position; for (let k = 0; k < P.count; k++) { const u = P.getX(k) / 11.2; P.setY(k, P.getY(k) - (1 - u * u) * 0.9); P.setZ(k, Math.sin(u * 5) * 0.18); } cloth.computeVertexNormals();
   const b = new T.Mesh(cloth, sign(1024, 183, (c) => { c.fillStyle = '#b3202a'; c.fillRect(0, 0, 1024, 183); c.fillStyle = 'rgba(255,255,255,.07)'; for (let x = 0; x < 1024; x += 34) for (let y = 0; y < 200; y += 34) { c.beginPath(); c.arc(x + ((y / 34) % 2) * 17, y, 4, 0, 7); c.fill(); } c.strokeStyle = '#f2b233'; c.lineWidth = 9; c.strokeRect(11, 11, 1002, 161); c.lineWidth = 3; c.strokeRect(22, 22, 980, 139); c.fillStyle = '#6d0f18'; c.font = '112px Lilita, sans-serif'; c.fillText(`FAMILY CUP ${year}`, 516, 101); c.fillStyle = '#ffe9b8'; c.fillText(`FAMILY CUP ${year}`, 512, 96); }));
@@ -94,7 +96,7 @@ export function makePodium(steps, w, year) {
 }
 
 let gift = null; // every box is the same shape
-export function makeCrate() { const m = new T.Mesh(gift = gift || toy('crate'), shared); m.castShadow = m.receiveShadow = true; return m; }
+export function makeCrate() { const m = thrifty(new T.Mesh(gift = gift || toy('crate'), shared), 40); m.castShadow = m.receiveShadow = true; return m; }
 /** Something drawn that repeats, as a texture. */
 const drawn = (w, h, draw, x = 1, y = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(x, y); return t; };
 const planks = (g, w, h, n, base, seed = 3) => {

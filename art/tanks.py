@@ -112,7 +112,7 @@ def chestnut(): return [lathe([(0, -.7), (.55, -.68), (.9, -.42), (1.0, 0), (.84
 def gingerbrick():
     out = [box(2.3, 1.3, .62, 'ginger', .16, 3)]; wave = [(x, .5 + .07 * (1 if k % 2 else -1), 0) for k, x in enumerate(np.linspace(-.98, .98, 13))]; edge = wave + [(1.0, y, 0) for y in (.2, -.2)] + [(-x, -y, 0) for x, y, z in wave] + [(-1.0, y, 0) for y in (-.2, .2)]
     return [*out, *[tube([(x, y, s * .315) for x, y, z in edge], .055, 'icing', 6, 1, closed=True, sharp=180) for s in (-1, 1)], *[ball(.13, c, 9, 6, (1, 1, .6)).put((x, 0, s * .33)) for s in (-1, 1) for x, c in ((-.55, 'red'), (0, 'green'), (.55, 'yellow'))]]
-def pudding(): return [ball(1, 'choc', 20, 13, (1, .93, 1)), icing(1.03, 7), *[ball(.08, 'choc2', 6, 4).put((.99 * S(a) * C(e), .92 * S(e), .99 * C(a) * C(e))) for a, e in [(.4, -.25), (1.5, -.5), (2.4, -.2), (3.3, -.45), (4.2, -.25), (5.2, -.5), (6, -.3)]], *[q.put((0, .98, 0), size=1.35) for q in flat(holly())]]
+def pudding(): return [ball(1, 'choc', 20, 13, (1, .93, 1)), icing(1.03, 7), *[ball(.08, 'choc2', 6, 4).put((.99 * S(a) * C(e), .92 * S(e), .99 * C(a) * C(e))) for a, e in [(.4, -.25), (1.5, -.5), (2.4, -.2), (3.3, -.45), (4.2, -.25), (5.2, -.5), (6, -.3)]], *[q.put((0, 1.03, 0), size=1.35) for q in flat(holly())]]
 def drill():
     tip = lathe([(.62, -.7), (.66, -.5), (.5, .1), (.3, .8), (.1, 1.5), (0, 1.75)], 'ice', 12, 30).bend(lambda x, y, z: (x * C(y * 1.3) - z * S(y * 1.3), y, x * S(y * 1.3) + z * C(y * 1.3)))
     thread = tube([(r * S(a), y, r * C(a)) for a, y, r in [(t * 5.5 * PI, -.55 + t * 1.95, .68 * (1 - t) ** .9 + .06) for t in np.linspace(0, 1, 34)]], [.12 * (1 - t * .7) for t in np.linspace(0, 1, 34)], 'glass', 6, 0, sharp=60)
@@ -241,10 +241,10 @@ def cone_():
 
 if __name__ == '__main__':
     body, top, gun = list(flat(hull())), list(flat(turret())), list(flat(barrel()))
-    toy('tank-hull', body, floor=0, others=[q.put((0, 1.05, 0)) for q in top]); toy('tank-turret', top, others=[q.put((0, -1.05, 0)) for q in body] + [q.put((0, .42, 0)) for q in gun]); toy('tank-barrel', gun, deep=.5); toy('ghost', ghost(), deep=.45)
-    for k, make in SHOTS.items(): toy('shot-' + k, make(), rays=32, deep=.5)
-    toy('crate', crate(), floor=0); toy('crown', crown()); toy('pole', pole(), rays=24, deep=.4)
-    for rank, h, c in ((1, 5, 'gold'), (2, 3.4, 'silver'), (3, 2, 'brass')): toy(f'step{rank}', step(6.4, h, c), rays=32, floor=0)
+    toy('tank-hull', body, floor=0, others=[q.put((0, 1.05, 0)) for q in top], keep=.62, far=.2, drop=.06); toy('tank-turret', top, others=[q.put((0, -1.05, 0)) for q in body] + [q.put((0, .42, 0)) for q in gun], keep=.8, far=.25); toy('tank-barrel', gun, deep=.5, far=.25); toy('ghost', ghost(), deep=.45)
+    for k, make in SHOTS.items(): toy('shot-' + k, make(), rays=32, deep=.5, keep=1 if k in ('pudding', 'cake') else .7)
+    toy('crate', crate(), floor=0, far=.25); toy('crown', crown()); toy('pole', pole(), rays=24, deep=.4)
+    for rank, h, c in ((1, 5, 'gold'), (2, 3.4, 'silver'), (3, 2, 'brass')): toy(f'step{rank}', step(6.4, h, c), rays=32, floor=0, far=.2)
     save('tanks')
-    toy('garland', garland(), rays=16, reach=.12, deep=.5); toy('mug', mug(), rays=32, floor=-9); toy('biscuits', biscuits(), rays=32, floor=-9); toy('ball1', table_bauble('blue', 'white', 'silver'), rays=24, floor=-9); toy('ball2', table_bauble('red', 'gold', 'white'), rays=24, floor=-9); toy('twig', twig(), rays=24, floor=-9, reach=.8); toy('fircone', cone_(), rays=24, floor=-9)
+    toy('garland', garland(), rays=16, reach=.12, deep=.5, keep=.6); toy('mug', mug(), rays=32, floor=-9, keep=.65); toy('biscuits', biscuits(), rays=32, floor=-9, keep=.65); toy('ball1', table_bauble('blue', 'white', 'silver'), rays=24, floor=-9); toy('ball2', table_bauble('red', 'gold', 'white'), rays=24, floor=-9); toy('twig', twig(), rays=24, floor=-9, reach=.8, keep=.65); toy('fircone', cone_(), rays=24, floor=-9, keep=.65)
     save('table')

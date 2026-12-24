@@ -234,9 +234,19 @@ def _corners(s):
     out = [(ev.loops[l].vertex_index, l, ink[t.polygon_index]) for t in ev.loop_triangles for l in t.loops]; vi = np.array([q[0] for q in out]); li = np.array([q[1] for q in out]); r = v[vi], n[li], np.array([q[2] for q in out]); bpy.data.objects.remove(o); bpy.data.meshes.remove(ev); return r
 
 
-def toy(name, *parts, floor=None, reach=1.6, deep=.62, rays=48, others=()):
+def slim(parts, keep, drop=0, least=40):
+    """The same parts with fewer triangles, and without the ones smaller than `drop` of the whole."""
+    parts = list(flat(parts)); lo, hi = np.min([p.v.min(0) for p in parts], 0), np.max([p.v.max(0) for p in parts], 0); size = max(hi - lo); out = []
+    for p in parts:
+        n = sum(len(q) - 2 for q in p.f); big = np.sort(np.ptp(p.v, 0))[1]
+        if big >= drop * size: out.append(p if n <= least else p.thin(max(least, n * keep)))
+    return out
+def toy(name, *parts, floor=None, reach=1.6, deep=.62, rays=48, others=(), keep=1, far=0, drop=.09):
     """Finishes a toy: normals, and shade where light has trouble getting in. floor: height of the ground it stands on.
-    others: shapes that throw shade on it but are toys of their own (a turret on a hull)."""
+    others: shapes that throw shade on it but are toys of their own (a turret on a hull).
+    keep: how much of its triangles to keep. far: the same for the simple version that shadows and distant toys use."""
+    if far: toy(name + '~', slim(parts, far, drop, 10), floor=floor, reach=reach, deep=deep, rays=16, others=others)
+    if keep < 1: parts = slim(parts, keep)
     P, N, I = [], [], []
     for s in flat(parts): p, n, i = _corners(s); P.append(p); N.append(n); I.append(i)
     P, N, I = np.concatenate(P), np.concatenate(N), np.concatenate(I)
@@ -266,17 +276,40 @@ def _bytes(a): a = np.asarray(a).astype('<u2'); return (a & 255).astype('u1').to
 def _zig(d): d = np.asarray(d, 'i8'); return ((d << 1) ^ (d >> 63)) & 65535
 
 
+def _tidy(t, rows):
+    """Triangles in the order one would walk over them, and corners in the order they are met: that packs far smaller."""
+    at = {}; left = set(range(len(t))); out = []; pos = {}
+    same = [pos.setdefault(r[:3], len(pos)) for r in rows]
+    for k, q in enumerate(t):
+        for c in q: at.setdefault(same[c], []).append(k)
+    for first in range(len(t)):
+        if first not in left: continue
+        left.discard(first); walk = [first]
+        while walk:
+            k = walk.pop(); out.append(k); score = {}
+            for c in t[k]:
+                for j in at[same[c]]:
+                    if j in left: score[j] = score.get(j, 0) + 1
+            for j in sorted(score, key=lambda j: (score[j], -j)):
+                if score[j] > 1: left.discard(j); walk.append(j)
+    new, order, tri = {}, [], []
+    for k in out:
+        q = [int(c) for c in t[k]]; q = min((q, q[1:] + q[:1], q[2:] + q[:2]), key=lambda q: [new.get(c, 1 << 30) for c in q][::-1]) # start where the last one ended
+        for c in q:
+            if c not in new: new[c] = len(order); order.append(rows[c])
+        tri.append([new[c] for c in q])
+    return np.array(tri), order
 def save(name, only=None):
     """Writes js/toys/<name>.js with every toy made since the last save."""
     head, blob_ = {}, b''
     for key, (P, N, I, sh) in _toys.items():
-        lo, hi = P.min(0), P.max(0); s = max(hi - lo) / 16383 or 1; q = np.round((P - lo) / s).astype(int); n = np.round(N * 120).astype(int); a = np.round(np.clip(sh / 1.1, 0, 1) * 63).astype(int)
+        lo, hi = P.min(0), P.max(0); s = max(hi - lo) / 4095 or 1; q = np.round((P - lo) / s).astype(int); n = np.round(N * 40).astype(int) * 3; a = np.round(np.clip(sh / 1.1, 0, 1) * 31.5).astype(int) * 2
         seen, idx, rows = {}, [], []
         for k in range(len(P)):
             r = (*q[k], *n[k], I[k], a[k]); j = seen.get(r)
             if j is None: j = seen[r] = len(rows); rows.append(r)
             idx.append(j)
-        t = np.array(idx).reshape(-1, 3); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; R = np.array(rows); assert len(R) < 65536
+        t = np.array(idx).reshape(-1, 3); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; t, rows = _tidy(t, [tuple(int(x) for x in r) for r in rows]); R = np.array(rows); assert len(R) < 65536
         d = lambda c: _zig(np.diff(c, prepend=0)); body = b''.join(_bytes(d(R[:, c])) for c in range(3)) + b''.join((R[:, c] + 128).astype('u1').tobytes() for c in range(3, 6)) + R[:, 6].astype('u1').tobytes() + R[:, 7].astype('u1').tobytes() + _bytes(d(t.reshape(-1)))
         head[key] = [len(blob_), len(R), len(t) * 3, *[round(float(x), 4) for x in lo], float(f'{s:.8g}')]; blob_ += body
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'toys'); os.makedirs(here, exist_ok=True); p = os.path.join(here, name + '.js')

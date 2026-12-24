@@ -59,8 +59,8 @@ def crown_band(r, h, points, jewels=True):
     return out
 def icing(r, drips, colour='icing', low=.18, seed=0):
     """Icing over the top of a ball of size r, running down in drips."""
-    n = drips * 4; rnd = random.Random(seed + 3); long = [rnd.uniform(.5, 1) for _ in range(drips)]; v, f = [], []; rows = 6
-    def edge(i): k = i // 4; t = (i % 4) / 4; w = .5 - .5 * math.cos(2 * PI * t); return PI / 2 - low + w * .42 * long[k]
+    n = drips * 7; rnd = random.Random(seed + 3); long = [rnd.uniform(.5, 1) for _ in range(drips)]; v, f = [], []; rows = 4
+    def edge(i): k = i // 7; t = (i % 7) / 7; w = .5 - .5 * math.cos(2 * PI * t); return PI / 2 - low + w * .42 * long[k]
     for j in range(rows + 1):
         for i in range(n):
             e = edge(i) * min(j, rows) / rows; q = r * (1.0 + .055 * (1 if j < rows - 1 else .75)); a = 2 * PI * i / n; v.append((q * math.sin(e) * math.sin(a), q * math.cos(e) * .93, q * math.sin(e) * math.cos(a)))
@@ -159,7 +159,7 @@ def lolly():
 
 if __name__ == '__main__':
     palette()
-    for k, make in HATS.items(): toy('hat-' + k, make(), rays=40)
-    toy('tree', tree(), floor=0, deep=.55); toy('xmas', xmas(), floor=0, deep=.5); toy('house', house(), floor=0); toy('snowman', snowman(), floor=0, deep=.5); toy('cane', cane(), floor=0, deep=.45)
+    for k, make in HATS.items(): toy('hat-' + k, make(), rays=40, keep=1 if k == 'pudding' else .75, far=.25)
+    toy('tree', tree(), floor=0, deep=.55, keep=.7, far=.24); toy('xmas', xmas(), floor=0, deep=.5, keep=.5, far=.14); toy('house', house(), floor=0, keep=.6, far=.15); toy('snowman', snowman(), floor=0, deep=.5, keep=.55, far=.15); toy('cane', cane(), floor=0, deep=.45, keep=.65, far=.2)
     toy('present', present(1.6, 1.3, 1.6, 'red', 'gold'), floor=0, deep=.5); toy('present2', present(1.7, 1.0, 1.4, 'green', 'white'), floor=0, deep=.5); toy('present3', present(1.2, 1.5, 1.2, 'purple', 'yellow'), floor=0, deep=.5); toy('lolly', lolly(), floor=0, deep=.45)
     save('common')

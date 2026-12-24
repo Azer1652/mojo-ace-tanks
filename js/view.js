@@ -2,6 +2,7 @@
 // Reads the simulation state, never changes it. What all games share is in scene.js.
 import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
+import { thrifty } from './toys.js';
 import { WEAPONS } from './weapons.js';
 import { Scene3D, C, lerp, angLerp, snowy } from './scene.js';
 import { COLORS, css, shotModel, makeCrown, makeGhost, makeTank, makeCrate, makeStand, makeTable, props, toyMaterial, shared } from './models.js';
@@ -280,7 +281,7 @@ export class View extends Scene3D {
     if (!this.propMeshes) {
       this.propMeshes = {}; const mat = toyMaterial();
       for (const [k, n] of [['tree', 84], ['xmas', 5], ['house', 6], ['snowman', 6], ['cane', 14]]) {
-        const m = new T.InstancedMesh(props[k](), mat, n); m.castShadow = true; m.receiveShadow = k === 'house'; m.frustumCulled = false;
+        const m = thrifty(new T.InstancedMesh(props[k](), mat, n)); m.castShadow = true; m.receiveShadow = k === 'house'; m.frustumCulled = false;
         this.propMeshes[k] = m; this.scene.add(m);
       }
     }
