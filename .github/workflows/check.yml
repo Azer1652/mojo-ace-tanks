@@ -50,7 +50,11 @@ jobs:
         with: { node-version: 22 }
       - name: Get the browsers
         run: |
-          pw() { npm i --silent --prefix "$RUNNER_TEMP/pw" playwright peer && "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps "$@"; }
+          # These computers have nearly everything that a browser needs. Only when one does not start, get the rest: that can take minutes.
+          pw() {
+            cd "$RUNNER_TEMP"; npm i --silent --prefix pw playwright peer; PW=pw/node_modules/.bin/playwright; $PW install "$@"
+            NODE_PATH=pw/node_modules node -e 'const pw = require("playwright"); (async () => { for (const k of process.argv.slice(1)) { const b = await pw[k].launch(); console.log(k, b.version(), "starts"); await b.close(); } })().catch((e) => { console.log(e.message.slice(0, 300)); process.exit(1); })' "$@" || $PW install-deps "$@"
+          }
           case ${{ matrix.kind }} in
             rules) npm i --silent --prefix "$RUNNER_TEMP/pw" bun;;
             browser) pw chromium;;
