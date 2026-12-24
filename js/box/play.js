@@ -150,7 +150,7 @@ export class Boxing extends Play {
   // ---------- every frame ----------
   frame(dt) {
     const S = this.S, v = this.view; if (!S) return v.frame(dt, { F: null, solo: true, tick: 0 }); if (this.fresh && !--this.fresh) { v.settle(); this.here(); } this.sync();
-    if (S.phase === 'pick' || S.phase === 'over' || !this.R) return this.alone(dt); const now = this.clock(), R = this.R, k = Math.max(R.sure.k, Math.floor(now / TICK)), F = R.to(k);
+    if (S.phase === 'pick' || S.phase === 'over' || !this.R) return this.alone(dt); const now = this.clock(), R = this.R, k = Math.max(R.sure.k, Math.floor(now / TICK)), F = R.to(k), next = this.even + dt * 1000, even = (this.even = Math.abs(now - next) < 50 ? next + (now - next) * 0.08 : now); // the pictures go by the steady beat of the screen, not by a clock that is read a bit sooner or later every time
     if (now >= 0 && !S.wait) { if (!this.rung) { this.rung = true; if (now < 1500) { box.bell(); v.popAt('FIGHT!', '#ff5a36', 0, 3.6, 1.5); } for (const c of this.corners) if (S.phase === 'intro') c.card.hidden = true; } } else if (!S.wait) this.countDown(now);
     for (const e of R.news()) { v.news(e); this.felt(e, F); } if (F.over && !v.done) v.over(F.over); else if (!F.over && v.done) v.undo();
     if (now - (this.hi || 0) > 1000 || now < (this.hi || 0)) { this.hi = now; if (this.live() && !this.demo) for (const w of this.hands) this.send(S.two[w].id, { t: 'hi', n: S.id, b: S.n }); }
@@ -159,7 +159,7 @@ export class Boxing extends Play {
     if (!this.hurried && F.left < 10 * TPS && !F.over) { this.hurried = true; this.comment('hurry', 0); }
     const live = this.live(), coach = (w) => this.helper.has(S.two[w].id) || this.learnt < 1; for (const c of this.flat ? this.corners : [this.corners[0]]) c.draw(F, live, coach);
     if (!this.jeers.hidden) { const left = Math.ceil((this.cool - performance.now()) / 1000), off = left > 0 || !live; if (this.jeers._off !== off) { this.jeers._off = off; this.jeers.classList.toggle('off', off); } }
-    v.frame(dt, { F, tick: now / TICK, enter: now < 0 ? (S.wait ? 0 : clamp((now + 3300) / 2300, 0, 1)) : 1, belt: S.phase === 'after' && !current(S.T), throws: R.q.filter((e) => e[1] < 0) });
+    v.frame(dt, { F, tick: even / TICK, enter: now < 0 ? (S.wait ? 0 : clamp((even + 3300) / 2300, 0, 1)) : 1, belt: S.phase === 'after' && !current(S.T), throws: R.q.filter((e) => e[1] < 0) });
   }
   countDown(now) { const n = Math.ceil(-now / 1000); if (n < this.beeps && n <= 3 && n > 0) { this.beeps = n; for (const c of this.corners) c.card.hidden = true; this.view.popAt(String(n), '#ffd23f', 0, 3.6, 1.4, 0.8); box.count(0); if (n === 3) this.comment('start', 0); } }
   /** One boxer to admire: while choosing, and at the very end. */

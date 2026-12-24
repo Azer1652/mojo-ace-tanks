@@ -86,8 +86,10 @@ export class Scene3D {
     this.camera.aspect = w / h; this.camera.fov = this.fov[w < h ? 0 : 1]; this.camera.updateProjectionMatrix();
   }
   /** Another game was on this screen; now it is ours, or the other way round. */
-  enter() { this.tagBox.hidden = false; this.sun.castShadow = gfx.shadows; this.resize(); }
-  leave() { this.tagBox.hidden = true; }
+  enter() { this.thrift(this.took); this.took = null; this.tagBox.hidden = false; this.sun.castShadow = gfx.shadows; this.resize(); }
+  leave() { if (this.had) { this.took = { ...gfx }; Object.assign(gfx, this.had); this.had = null; } this.tagBox.hidden = true; }
+  /** This game wants to be quicker than the others. What it gives up for that, it gives back when it leaves the screen. */
+  thrift(t) { if (!t) return; this.had = this.had || { ratio: gfx.ratio, shadows: gfx.shadows }; gfx.ratio = Math.min(gfx.ratio, t.ratio); gfx.shadows = gfx.shadows && t.shadows; }
   /** Has the phone taken the graphics chip away? */
   lost() { return this.r.getContext().isContextLost(); }
   /** Height of the ground, for things that fall and bounce. */
@@ -101,8 +103,9 @@ export class Scene3D {
   adapt(dt) {
     this.jolts = dt > 0.09 ? (this.jolts || 0) + 1 : 0; if (this.jolts && this.jolts < 10) return; // one long wait says nothing, ten in a row do
     this.slow = lerp(this.slow, dt, this.jolts ? 0.3 : 0.03); this.settled = (this.settled || 0) + dt;
-    if (this.settled < (this.jolts ? 1.2 : 3) || this.slow < 0.027) return;
-    if (gfx.ratio > 1) { gfx.ratio = Math.max(1, gfx.ratio - 0.35); this.resize(); } else if (gfx.shadows) this.sun.castShadow = gfx.shadows = false; else if (gfx.ratio > 0.7) { gfx.ratio = 0.7; this.resize(); } else if (!gfx.plain) { gfx.plain = true; this.scene.environment = null; this.hemi.intensity /= 0.62; } else if (gfx.ratio > 0.5 && this.slow > 0.06) { gfx.ratio = 0.5; this.resize(); }
+    const fine = this.slow < 0.027; if (this.settled < (this.jolts ? 1.2 : 3) || (fine && this.slow < (this.pace || 0.027))) return; // pace: a game that has to be quicker than that gives up sharpness and shadows sooner
+    if (fine) this.thrift(gfx); else this.had = null;
+    if (gfx.ratio > 1) { gfx.ratio = Math.max(1, gfx.ratio - 0.35); this.resize(); } else if (gfx.shadows) this.sun.castShadow = gfx.shadows = false; else if (fine) return; else if (gfx.ratio > 0.7) { gfx.ratio = 0.7; this.resize(); } else if (!gfx.plain) { gfx.plain = true; this.scene.environment = null; this.hemi.intensity /= 0.62; } else if (gfx.ratio > 0.5 && this.slow > 0.06) { gfx.ratio = 0.5; this.resize(); }
     this.settled = 0;
   }
 

@@ -12,11 +12,15 @@ import { MOVES, wind, paused } from './sim.js';
 const FAR = 15, TURN = 0.5, GAP = 1.42; // how far away the camera is; how much boxers turn towards it; half the distance between them
 const HIGH = 4.5, WIDE = 5.6; // what must fit in the picture
 const REACH = 3.1; // how far from the middle a boxer can be driven
-const ON_TWOS = 1 / 14; // seconds between two pictures of a film with clay figures
+const SOFT = { idle: 0.07, rise: 0.06, win: 0.09 }; // how fast the last pose melts into this one, in seconds; whatever a button does, or a glove, is quicker
+const BANGS = { jab: ['BIFF!', 'POW!', 'TOK!', 'BAM!'], wallop: ['KAPOW!', 'WALLOP!', 'BONK!'] }, RED = '#ff5a36', YELLOW = '#ffc53a', BLUE = '#7fd0ff', LILAC = '#c77dff';
 const RZ = 4;
 const rnd = (a, b) => a + Math.random() * (b - a), v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const part = (dt, soft) => 1 - Math.exp(-dt / soft); // of the way to go, however many pictures a second this phone draws
+const HANDY = [['cane', 'cane', 0.62, [0, -0.3, -0.1], [Math.PI, 0, 0]], ['rock', 'rock', 1.2, [0, -0.45, -0.1], null], ['tinsel', 'tinselwrap', 0.45, [0, -0.45, 0], null], ['pepper', 'shaker', 1.1, [0, -0.5, -0.1], [Math.PI, 0, 0]], ['lights', 'lightwrap', 0.45, [0, -0.45, 0], null]]; // what they hold behind their back
 const CRUMBS = { santa: ['#ffffff', '#dd2a2c'], mrs: ['#c98a4b', '#e0a868', '#fff6e2'], snowman: ['#ffffff', '#dcecff'], nut: ['#a8703f', '#ffbe3d'], ginger: ['#bd743a', '#a05d2b', '#fffaf0'], turkey: ['#7a4a2c', '#9d6538', '#e8c896'], deer: ['#a4693a', '#d9ab7a'], yeti: ['#eef6ff', '#c2d9f0'] };
 
+const TOLD = { cane: 'HOOKED!', poke: 'POKE!', rock: 'CLONK!', tinsel: 'GIFT WRAPPED!', pepper: 'PEPPER!', pudding: 'LOADED!', wedgie: 'WEDGIE!', lights: 'BZZZZT!' };
 /** Words that burst out of a punch, as in a comic. */
 const words = new Map();
 function word(text, fill, edge = '#2b1220') {
@@ -36,7 +40,7 @@ function canvas(size) {
 export class View extends Scene3D {
   constructor(canvasEl, tags) {
     super(canvasEl, tags, { reach: 9, near: 1, far: 120 }); this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.normalBias = 0.05; Object.assign(this.sun.shadow.camera, { near: 1, far: 60 });
-    this.mine = new Set(); this.leaders = new Set(); this.men = []; this.loose = []; this.pops = []; this.air = new Map(); this.halves = [{ x: 0, y: 0, w: 1, h: 1 }]; this.age = 0; this.beat = 0; this.zoom = 1; this.at = 0; this.held = 0;
+    this.mine = new Set(); this.leaders = new Set(); this.men = []; this.loose = []; this.pops = []; this.air = new Map(); this.halves = [{ x: 0, y: 0, w: 1, h: 1 }]; this.age = 0; this.zoom = 1; this.soon = []; this.pace = 0.0185; this.nose = v3(); this.at = 0; this.held = 0;
     this.stage = new T.Group(); this.hall = new T.Group(); this.scene.add(this.stage, this.hall, this.sun.target); this.partMesh.removeFromParent(); this.stage.add(this.partMesh);
     this.mood({ sun: 0xffe9c8, sunI: 3.1, sky: 0xffdcc0, ground: 0x6a4058, hemi: 1.15, dir: [-5, 17, 12], bg: ['#5b2f43', '#1f1024'], glow: ['#ffb04a', '#ff6b3d', '#ffd98a', '#7fd0ff', '#8dff9a'], lamp: ['#ffe2a8'] }); this.bright = { sun: this.sun.intensity, hemi: this.hemi.intensity };
     this.build();
@@ -76,7 +80,7 @@ export class View extends Scene3D {
   fight(two, seats = []) {
     for (const k of this.men) k.fig.dispose(); for (const l of this.loose.splice(0)) l.m.removeFromParent(); for (const p of this.pops.splice(0)) p.s.removeFromParent(); for (const a of this.air.values()) a.m.removeFromParent(); this.air.clear(); this.parts = [];
     this.men = two.map((p) => { const fig = new Figure(p.man, p.color); this.stage.add(fig.root); return { fig, man: fig.man, color: COLORS[p.color % 8].hex, act: '', since: 0, yaw: 0, spin: 0, lift: 0, x: 0, extra: {}, trick: '', gone: false }; });
-    this.done = null; this.dark = 0; this.held = 0; this.zoom = 1; this.at = 0; this.ref.prop && this.ref.prop.removeFromParent(); this.ref.prop = null; this.ref.what = '';
+    this.done = null; this.dark = 0; this.held = 0; this.zoom = 1; this.at = 0; this.mid = undefined; if (two.length > 1) this.prepare(two); this.ref.prop && this.ref.prop.removeFromParent(); this.ref.prop = null; this.ref.what = '';
     for (const s of this.seats || []) { s.m.removeFromParent(); s.sign.material.dispose(); }
     // Whoever is waiting sits right behind the ropes.
     this.seats = seats.slice(0, 6).map((p, i) => {
@@ -102,10 +106,10 @@ export class View extends Scene3D {
     switch (e.e) {
       case 'hit': {
         const strong = e.a === 'wallop' || e.pudding; star(strong ? 16 : 7, strong ? 11 : 7); this.crumbs(o, strong ? 16 : 5, strong ? 6 : 3.5); this.jolt(strong ? 0.5 : 0.16); this.wild = Math.min(1, this.wild + (strong ? 0.4 : 0.12)); O.extra = {};
-        const t = e.pudding ? 'SPLAT!' : e.how === 'counter' ? 'GOTCHA!' : e.how === 'smash' ? 'CRUNCH!' : e.how === 'weak' ? 'puff' : e.how === 'open' ? 'SMACK!' : strong ? ['KAPOW!', 'WALLOP!', 'BONK!'][e.k % 3] : ['BIFF!', 'POW!', 'TOK!', 'BAM!'][e.k % 4]; this.pop(t, strong ? '#ff5a36' : e.how === 'weak' ? '#b8c4d8' : '#ffc53a', o, strong ? 1.25 : e.how === 'weak' ? 0.6 : 0.85);
+        const t = e.pudding ? 'SPLAT!' : e.how === 'counter' ? 'GOTCHA!' : e.how === 'smash' ? 'CRUNCH!' : e.how === 'weak' ? 'puff' : e.how === 'open' ? 'SMACK!' : strong ? BANGS.wallop[e.k % 3] : BANGS.jab[e.k % 4]; this.pop(t, strong ? RED : e.how === 'weak' ? '#b8c4d8' : YELLOW, o, strong ? 1.25 : e.how === 'weak' ? 0.6 : 0.85);
         if (e.pudding) this.burst(face, 2.4, 0.2, 22, 6, ['#5d3119', '#41200f', '#fffaf0'], { size: 0.2, g: 14, life: 1.2 }); break;
       }
-      case 'blocked': star(5, 4); this.popAt('BLOCKED', '#7fd0ff', (K.x + O.x) / 2, 3.2, 0.75); this.jolt(0.08); break;
+      case 'blocked': star(5, 4); this.popAt('BLOCKED', BLUE, (K.x + O.x) / 2, 3.2, 0.75); this.jolt(0.08); break;
       case 'miss': this.pop('WHOOSH', '#cfd8ea', w, 0.65); break;
       case 'trick': this.trick(e, w, o); break;
       case 'caught': this.wipe(); if (e.n < 3) this.popAt(['', 'CHEATER!', 'LAST WARNING!', 'OUT!'][Math.min(3, e.n)], '#ff4a3c', K.x, 3.5, 1.15, 1.4); this.ref.slap = { w, t: 0 }; this.wild = 1; break;
@@ -120,7 +124,7 @@ export class View extends Scene3D {
   }
   trick(e, w, o) {
     const K = this.men[w], O = this.men[o], side = w ? -1 : 1; O.trick = e.trick; this.wild = Math.min(1, this.wild + 0.6); this.jolt(0.4);
-    const say = { cane: 'HOOKED!', poke: 'POKE!', rock: 'CLONK!', tinsel: 'GIFT WRAPPED!', pepper: 'PEPPER!', pudding: 'LOADED!', wedgie: 'WEDGIE!', lights: 'BZZZZT!' }[e.trick]; this.pop(say, '#c77dff', e.trick === 'pudding' ? w : o, 1.25);
+    this.pop(TOLD[e.trick], LILAC, e.trick === 'pudding' ? w : o, 1.25);
     if (e.trick === 'pepper') this.burst(O.x - side * 0.3, 2.5, 0.2, 40, 2.6, ['#d43a2a', '#5b2b20', '#e8c896'], { size: 0.09, g: 1.5, life: 1.5, drag: 1.5 }); else if (e.trick === 'rock') { this.burst(O.x, 2.5, 0.2, 26, 6, ['#ffffff', '#dcecff', '#8388a6'], { size: 0.17, g: 14, life: 1 }); this.throwOff('rock', O.x, 2.6, side * 3, 5); } else if (e.trick === 'lights') this.zap = { w: o, t: 0.75 }; else if (e.trick === 'pudding') this.burst(K.x, 1.9, 0.3, 12, 2, ['#5d3119', '#fffaf0'], { size: 0.12, g: 8 }); else this.crumbs(o, 12, 5);
   }
   /** Something small that flies off and rolls away. */
@@ -150,9 +154,9 @@ export class View extends Scene3D {
     if (D.how === 'bell') { p = posed({ act: 'idle' }, 0, t, { tired: true }); p.hx = 0.6; return p; }
     switch (k.man) {
       case 'santa': { // up through the roof, and back again some time later
-        if (t < 0.35) return null; const q = clamp((t - 0.35) / 2, 0, 1); k.lift = q < 1 ? Math.sin(q * Math.PI) * 13 : Math.abs(Math.sin((t - 2.35) * 7)) * Math.max(0, 0.9 - (t - 2.35) * 0.9); p = flat({}); if (q < 1) { p = { ...p, fall: 0.2, l: 2.4 + Math.sin(t * 22), r: 2.4 - Math.sin(t * 22), a: Math.sin(t * 20), b: -Math.sin(t * 20) }; k.spin = q * 9; } else { k.spin = 0; p.sq = 1 - k.lift * 0.1; } if (once(1, 2.35)) { this.jolt(0.9); this.popAt('BOING!', '#ffd23f', k.x, 2.4, 1.2); this.burst(k.x, 0.3, 0.2, 24, 5, ['#f3e6cc', '#ffffff'], { size: 0.24, life: 0.8 }); } return p;
+        if (t < 0.35) return null; const q = clamp((t - 0.35) / 2, 0, 1); k.lift = q < 1 ? Math.sin(q * Math.PI) * 13 : Math.abs(Math.sin((t - 2.35) * 7)) * Math.max(0, 0.9 - (t - 2.35) * 0.9); p = flat({}); if (q < 1) { p = { ...p, fall: 0.2, l: 2.4 + Math.sin(t * 22), r: 2.4 - Math.sin(t * 22), a: Math.sin(t * 20), b: -Math.sin(t * 20) }; k.spin = q * Math.PI * 4; } else { k.spin = 0; p.sq = 1 - k.lift * 0.1; } if (once(1, 2.35)) { this.jolt(0.9); this.popAt('BOING!', '#ffd23f', k.x, 2.4, 1.2); this.burst(k.x, 0.3, 0.2, 24, 5, ['#f3e6cc', '#ffffff'], { size: 0.24, life: 0.8 }); } return p;
       }
-      case 'mrs': { const q = clamp(t / 2.3, 0, 1); k.spin = (1 - (1 - q) * (1 - q)) * Math.PI * 12; if (q < 1) { if (Math.random() < 0.5) this.burst(k.x, 1.9, 0, 2, 6, CRUMBS.mrs, { size: 0.17, g: 13, life: 1.3 }); p = posed({ act: 'win' }, 0, t); p.l = p.r = 1.6; p.lo = p.ro = 1.5; p.up = 0; p.tilt = Math.sin(t * 11) * 0.12; return p; } k.spin = 0; return flat({}); }
+      case 'mrs': { const q = clamp(t / 2.3, 0, 1); k.spin = (1 - (1 - q) * (1 - q)) * Math.PI * 12; if (q < 1) { if (Math.random() < this.dt * 8) this.burst(k.x, 1.9, 0, 2, 6, CRUMBS.mrs, { size: 0.17, g: 13, life: 1.3 }); p = posed({ act: 'win' }, 0, t); p.l = p.r = 1.6; p.lo = p.ro = 1.5; p.up = 0; p.tilt = Math.sin(t * 11) * 0.12; return p; } k.spin = 0; return flat({}); }
       case 'snowman': { p = posed({ act: 'idle' }, 0, t); const h = k.fig.head, arms = (up, out) => { p.l = p.r = up; p.lo = p.ro = out; p.le = p.re = 0.35; p.twist = 0; };
         if (t < 1.9) { arms(1.3, 0.6); p.l += Math.sin(t * 6) * 0.5; p.r -= Math.sin(t * 6) * 0.5; p.twist = Math.sin(t * 3) * 0.7; } else if (t < 3.3) { // he feels around for his head, finds it, and puts it on. Backwards.
           if (once(1, 1.9)) { this.loose = this.loose.filter((l) => l.m !== h); this.from = { p: h.position.clone(), q: h.quaternion.clone() }; } const q = clamp((t - 2) / 1.1, 0, 1), up = q * q * (3 - 2 * q), f = this.from; arms(lerp(0.4, 2.7, up), 0.25); p.lean = 0.9 * (1 - up) * Math.min(1, (t - 1.9) * 6);
@@ -175,33 +179,34 @@ export class View extends Scene3D {
   facing(w, turn = TURN) { return w ? Math.PI / 2 + turn * this.side : -Math.PI / 2 - turn * this.side; }
   /** s: { F, tick, solo (one boxer to admire), enter (0 to 1: on their way to the middle), belt (this is the last bout), throws: buttons of the crowd still in the air, slow } */
   frame(dt, s) {
-    this.time += dt; this.adapt(dt); const F = s.F; if (this.done) this.done.t += dt * (this.done.t < 0.5 && this.done.how === 'ko' ? 0.45 : 1);
-    if (this.held > 0) this.held -= dt; else { this.age += dt; this.beat += dt; }
-    if (this.beat >= ON_TWOS) { this.beat %= ON_TWOS; this.act(F, s); }
+    this.time += dt; this.dt = dt; this.adapt(dt); if (this.soon.length) this.soon.shift()(); const F = s.F; if (this.done) this.done.t += dt * (this.done.t < 0.5 && this.done.how === 'ko' ? 0.45 : 1);
+    this.act(F, s, dt); if (this.held > 0) this.held -= dt; else this.age += dt;
     this.fly(dt, s); this.effects(dt, F);
     this.wild = Math.max(0.08, this.wild - dt * 0.22); this.cheerUp(dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.stepParticles(dt);
     // The camera goes along with the two of them, and comes closer when it gets exciting.
     const [a, b] = this.men, flat = this.men.findIndex((k) => !k.gone && k.fig.now.fall > 0.4), mid = !a ? 0 : !b ? a.x : this.done && this.done.how === 'cards' && this.done.t > 0.9 ? this.men[this.done.w].x * 0.6 : (a.x + b.x) / 2 + (flat < 0 ? 0 : flat ? 0.75 : -0.75); if (flat >= 0 && !this.zap) this.zoom = 0.84; else if (this.done) this.zoom = 0.95; this.at = lerp(this.at, clamp(mid, -3, 3), 1 - Math.exp(-3.5 * dt)); this.near = lerp(this.near || 1, this.zoom, 1 - Math.exp(-4 * dt));
     this.draw();
   }
-  /** The clay figures move: a dozen times a second, not more. */
-  act(F, s) {
-    const calm = !F;
+  /** The boxers move, in every picture, also between two ticks of the fight. When a punch lands both of them stand still for a moment, so that
+      you feel it. But whoever does something else in the meantime is not kept waiting. */
+  act(F, s, dt) {
+    const calm = !F, bit = calm ? 0 : clamp(s.tick - F.k, -1, 2), still = this.held > 0 && this.icy; this.icy = this.held > 0; this.mid = calm ? 0 : lerp(this.mid === undefined ? F.mid : this.mid, F.mid, part(dt, 0.07));
     this.men.forEach((k, w) => {
-      if (k.gone) return; const f = calm ? { act: s.act || 'idle', t: s.t || 0, stun: 13, meter: 0 } : F.men[w], fig = k.fig, d = w ? 1 : -1, D = this.done;
+      if (k.gone) return; const f = calm ? { act: s.act || 'idle', t: s.t || 0, stun: 13, meter: 0 } : F.men[w], fig = k.fig, d = w ? 1 : -1, D = this.done, same = k.was === f.act, now = Math.max(0, f.t + bit + (D ? D.t * 60 : 0)), wait = still && same && now > k.t - 3, t = wait ? k.t : now;
+      const fresh = !same || (!wait && Math.abs(t - k.t - dt * 60) > 3); k.was = f.act; k.t = t; k.meter = f.act === 'down' ? lerp(k.meter || 0, f.meter, part(dt, 0.06)) : 0;
       let p, eyes = 'open', mouth = 'grin'; k.spin = k.lift = 0;
-      if (D && w === 1 - D.w) { p = this.exit(k, w, D.t) || posed({ act: 'down', meter: 0 }, Math.min(33, D.t * 60), this.age); eyes = 'dizzy'; mouth = 'ouch'; if (k.gone) return; } else if (D) { p = D.t > 0.8 ? posed({ act: 'win' }, 0, this.age + w) : posed(f, f.t, this.age + w); this.belt(k, s.belt && D.t > 1.4); } else p = posed(f, f.t, this.age + w * 1.7, { wind: calm ? 0 : wind(f), tired: !calm && (f.air < 22 || f.hp < 130) });
+      if (D && w === 1 - D.w) { p = this.exit(k, w, D.t) || posed({ act: 'down', meter: 0 }, Math.min(33, D.t * 60), this.age); if (D.how === 'ko' && D.t < 0.35 && !['santa', 'ginger'].includes(k.man)) p = mix(p, posed({ act: 'hurt', stun: 13 }, 0, 0), 1 - D.t / 0.35); eyes = 'dizzy'; mouth = 'ouch'; if (k.gone) return; } else if (D) { p = D.t > 0.8 ? posed({ act: 'win' }, 0, this.age + w) : posed(f, t, this.age + w * 1.7); this.belt(k, s.belt && D.t > 1.4); } else p = posed(f.act === 'down' ? { act: 'down', meter: k.meter } : f, t, this.age + w * 1.7, { wind: calm ? 0 : wind(f), tired: !calm && (f.air < 22 || f.hp < 130) });
       if (!D && !calm) {
         if (f.act === 'down') { eyes = f.meter > 60 ? 'open' : 'dizzy'; mouth = 'ouch'; } else if (f.act === 'hurt' || f.act === 'trip') { eyes = 'shut'; mouth = 'ouch'; } else if (f.act === 'slap' || f.act === 'rise') { eyes = 'dizzy'; mouth = 'ouch'; } else if (f.act === 'open' || f.act === 'tied') { eyes = 'wide'; mouth = 'ouch'; } else if (f.act === 'achoo') { eyes = 'shut'; mouth = f.t < 10 ? 'ouch' : 'teeth'; } else if (MOVES[f.act] || f.act === 'block') { eyes = 'mean'; mouth = 'teeth'; } else if (f.hp < 350) { eyes = 'wide'; mouth = 'teeth'; } else if (Math.floor(this.age * 14) % 41 < 2) eyes = 'shut';
         if (f.blind && f.act !== 'down') eyes = 'shut'; if (f.act !== 'down' && !F.over) this.whole(k, f);
       }
       if (calm) this.belt(k, s.belt); if (calm && s.act && MOVES[s.act]) { eyes = 'mean'; mouth = 'teeth'; }
-      const fast = !fig.was || fig.was !== f.act; fig.was = f.act; fig.bend(D ? p : mix(fig.now, p, fast ? 0.8 : 0.72)); fig.face(eyes, mouth);
+      fig.flow(p, dt, fresh, D ? 0.05 : SOFT[f.act], !!D); fig.face(eyes, mouth);
       // From their corner to the middle, and where the fight has driven them.
-      const mid = calm ? 0 : (F.mid / 100) * (REACH - 0.6), out = s.enter === undefined ? 0 : (1 - s.enter) * 3.2; k.home = s.solo ? 0 : mid + d * (GAP + out); k.x = k.home - d * fig.now.step * 0.95 + (k.away || 0);
+      const mid = (this.mid / 100) * (REACH - 0.6), out = s.enter === undefined ? 0 : (1 - s.enter) * 3.2; k.home = s.solo ? 0 : mid + d * (GAP + out); k.x = k.home - d * fig.now.step * 0.95 + (k.away || 0);
       this.dress(k, w, calm ? null : f, F);
     });
-    this.penguin(F, s);
+    this.penguin(F, s, dt);
   }
   /** A late button may have undone what broke somebody. */
   whole(k, f) { if (k.fig.gone && f.act !== 'rise') this.together(k); }
@@ -211,20 +216,22 @@ export class View extends Scene3D {
     const zap = this.zap && this.zap.w === w; on('tied', f && f.act === 'tied', hips('tinselwrap', 0.62, 1.05)); on('lights', f && f.act === 'hurt' && k.trick === 'lights', hips('lightwrap', 0.62, 1.1)); if (zap) fig.hips.rotation.z = Math.sin(this.age * 60) * 0.12;
     on('pants', f && f.blind > 0 && k.trick === 'wedgie' && f.act !== 'down', () => { const m = piece('pants', k.color); m.position.set(0, 0.32, 0); m.scale.set(1.3, 1.35, 1.3); fig.head.add(m); return m; });
     on('pudding', f && f.loaded > 0, () => { const m = new T.Mesh(toy('hat-pudding'), shared); m.scale.setScalar(0.42); m.position.set(0, -0.36, -0.12); m.rotation.x = Math.PI; fig.arms[1].g.add(m); return m; });
-    const has = f && f.act === 'dirty' && f.trick ? f.trick : '', names = { cane: ['cane', 0.62, [0, -0.3, -0.1], [Math.PI, 0, 0]], rock: ['rock', 1.2, [0, -0.45, -0.1]], tinsel: ['tinselwrap', 0.45, [0, -0.45, 0]], pepper: ['shaker', 1.1, [0, -0.5, -0.1], [Math.PI, 0, 0]], lights: ['lightwrap', 0.45, [0, -0.45, 0]] };
-    for (const [id, [name, size, at, turn]] of Object.entries(names)) on('has-' + id, has === id, () => { const m = name === 'cane' ? new T.Mesh(toy('cane'), shared) : piece(name, k.color); m.scale.setScalar(size); m.position.set(...at); if (turn) m.rotation.set(...turn); fig.arms[1].g.add(m); return m; });
+    const has = f && f.act === 'dirty' && f.trick ? f.trick : '';
+    for (const [id, name, size, at, turn] of HANDY) on('has-' + id, has === id, () => { const m = name === 'cane' ? new T.Mesh(toy('cane'), shared) : piece(name, k.color); m.scale.setScalar(size); m.position.set(...at); if (turn) m.rotation.set(...turn); fig.arms[1].g.add(m); return m; });
   }
   belt(k, yes) { if (!yes || k.extra.belt) return; const m = (k.extra.belt = piece('belt', 0xffffff)); m.position.set(0, 0.3, -(MEN[k.man].thick + 0.24)); m.rotation.x = -0.08; m.scale.setScalar(0.85); k.fig.hips.add(m); this.burst(k.x, 4, 0.2, 40, 5, ['#ffd23f', '#ff5a36', '#7fd0ff', '#8dff9a', '#ffffff'], { size: 0.14, g: 5, life: 2.4, drag: 1.2 }); }
 
   /** The referee: strict, but easily distracted. */
-  penguin(F, s) {
+  penguin(F, s, dt) {
     const r = this.ref, t = this.age, R = F ? F.ref : { s: 'watch', why: 0, t: 99 }, away = R.s === 'away', D = this.done, down = F && F.men.findIndex((f) => f.act === 'down');
     r.g.visible = !s.solo; let x = this.at * 0.5, look = 0, turn = 0, w0 = 0.15 + Math.sin(t * 3) * 0.06, w1 = w0, up = Math.abs(Math.sin(t * 7)) * 0.04;
-    if (r.slap) { const k = this.men[r.slap.w]; r.slap.t += ON_TWOS; const q = r.slap.t; x = k.x + (r.slap.w ? -1.05 : 1.05); w1 = q < 0.3 ? 2.4 : 1.2 + Math.sin(q * 26) * 0.9; look = r.slap.w ? -0.9 : 0.9; if (q > 0.95) r.slap = null; if (q > 0.22 && q < 0.3) { this.jolt(0.3); if (!this.done) this.pop('FLOP!', '#7fd0ff', this.men.indexOf(k), 0.9); } } else if (D && D.t > 0.8) { const k = this.men[D.w]; x = k.x + (D.w ? -1.2 : 1.2); w0 = w1 = D.t < 4 ? 2.6 : 0.3; look = 0; } else if (F && down >= 0) { x = this.men[down].x * 0.8; w1 = 1.2 + (F.men[down].t % 45 < 14 ? 1.2 : 0); look = down ? -0.5 : 0.5; } else if (away) { turn = Math.PI * 0.82; look = Math.sin(t * 1.7) * 0.25; if (R.why === 3) { look = 0.5; up = 0; } w0 = w1 = 1.1; } else if (R.s === 'turn') { look = 1.3; turn = 0.5; } else if (R.s === 'back') { look = -0.9 * this.side; turn = Math.PI * 0.4; w0 = w1 = 0.6; } else look = Math.sin(t * 1.9) * 0.55;
-    r.x = lerp(r.x, x, r.slap ? 0.75 : 0.35); r.yaw = lerp(r.yaw, turn, 0.6); r.up = r.slap ? 0 : lerp(r.up || 0, r.high, 0.6); r.g.position.y = r.up + up; r.stand.visible = !s.solo; r.head.rotation.set(away && R.why === 3 ? -0.5 : away ? -0.35 : 0, look, 0); r.wings[0].rotation.set(w0 * (away ? 1 : 0.2), 0, -w0 * (away ? 0.2 : 1)); r.wings[1].rotation.set(w1 * (away ? 1 : r.slap ? 1 : 0.2), 0, w1 * (away || r.slap ? 0.2 : 1));
+    if (r.slap) { const k = this.men[r.slap.w]; r.slap.t += dt; const q = r.slap.t; x = k.x + (r.slap.w ? -1.05 : 1.05); w1 = q < 0.3 ? 2.4 : 1.2 + Math.sin(q * 26) * 0.9; look = r.slap.w ? -0.9 : 0.9; if (q > 0.22 && !r.slap.hit) { r.slap.hit = true; this.jolt(0.3); if (!this.done) this.pop('FLOP!', '#7fd0ff', this.men.indexOf(k), 0.9); } if (q > 0.95) r.slap = null; } else if (D && D.t > 0.8) { const k = this.men[D.w]; x = k.x + (D.w ? -1.2 : 1.2); w0 = w1 = D.t < 4 ? 2.6 : 0.3; look = 0; } else if (F && down >= 0) { x = this.men[down].x * 0.8; w1 = 1.2 + (F.men[down].t % 45 < 14 ? 1.2 : 0); look = down ? -0.5 : 0.5; } else if (away) { turn = Math.PI * 0.82; look = Math.sin(t * 1.7) * 0.25; if (R.why === 3) { look = 0.5; up = 0; } w0 = w1 = 1.1; } else if (R.s === 'turn') { look = 1.3; turn = 0.5; } else if (R.s === 'back') { look = -0.9 * this.side; turn = Math.PI * 0.4; w0 = w1 = 0.6; } else look = Math.sin(t * 1.9) * 0.55;
+    const go = (key, v, soft) => (r[key] = lerp(r[key] || 0, v, part(dt, soft))), a = away ? 1 : 0.2, b = away ? 0.2 : 1, c = away || r.slap ? 1 : 0.2, e = away || r.slap ? 0.2 : 1, h = r.g.position, H = r.head.rotation, W = r.wings;
+    go('x', x, r.slap ? 0.05 : 0.16); go('yaw', turn, 0.08); go('up', r.slap ? 0 : r.high, 0.06); h.y = r.up + go('hop', up, 0.04); r.stand.visible = !s.solo; H.set(go('nod', away && R.why === 3 ? -0.5 : away ? -0.35 : 0, 0.07), go('look', look, 0.06), 0);
+    W[0].rotation.set(go('w0x', w0 * a, 0.05), 0, go('w0z', -w0 * b, 0.05)); W[1].rotation.set(go('w1x', w1 * c, 0.03), 0, go('w1z', w1 * e, 0.03));
     // What is so interesting over there?
     const what = r.slap ? 'herring' : away ? ['knitting', 'herring', '', '', 'book', '', 'herring'][R.why] : ''; if (what !== r.what) { r.what = what; if (r.prop) r.prop.removeFromParent(); r.prop = null; if (what) { r.prop = piece(what, 0xffffff); if (r.slap) { r.prop.position.set(0, -0.75, -0.5); r.prop.scale.setScalar(1.25); r.wings[1].add(r.prop); } else { r.prop.position.set(0, 0.95, -0.75); r.prop.rotation.set(what === 'book' ? 0.7 : 0, what === 'herring' ? Math.PI / 2 : 0, 0); r.g.add(r.prop); } } }
-    if (away && R.why === 3 && Math.random() < 0.12) this.popAt('z', '#cfd8ea', r.x + rnd(-0.3, 0.5), 2.9, 0.5, 1.4);
+    if (away && R.why === 3 && Math.random() < dt * 1.7) this.popAt('z', '#cfd8ea', r.x + rnd(-0.3, 0.5), 2.9, 0.5, 1.4);
   }
 
   /** Loose pieces, and what the crowd throws. */
@@ -247,10 +254,10 @@ export class View extends Scene3D {
   }
   /** Fans hop, higher when it gets wild. */
   cheerUp(dt) {
-    this.hop = (this.hop || 0) + dt; if (dt && this.hop - (this.hopped || 0) < 0.07) return; this.hopped = this.hop; const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = v3(1, 1, 1), p = v3();
+    const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = v3(1, 1, 1), p = v3();
     for (const f of this.fans) { f.own.forEach(([x, y, z, o], i) => { const a = this.time * (5 + (o % 3)) + o * 3; m.compose(p.set(x, y + Math.abs(Math.sin(a)) * this.wild * 0.55, z), q.setFromEuler(e.set(0, Math.PI + Math.sin(o * 9) * 0.35 - x * 0.03, Math.sin(a) * 0.09 * (0.4 + this.wild))), one); f.m.setMatrixAt(i, m); }); f.m.instanceMatrix.needsUpdate = true; }
     if (this.beams) this.beams.forEach((b, i) => { b.rotation.z = (i ? -1 : 1) * (0.38 + Math.sin(this.time * 0.8 + i * 2) * 0.07 * (1 + this.wild)); b.visible = !this.dark; });
-    for (const s of this.seats || []) { s.jump = Math.max(0, (s.jump || 0) - 0.12); s.m.position.y = s.y + Math.abs(Math.sin(this.time * 6 + s.m.position.x)) * this.wild * 0.3 + s.jump * 0.5; }
+    for (const s of this.seats || []) { s.jump = Math.max(0, (s.jump || 0) - dt * 1.7); s.m.position.y = s.y + Math.abs(Math.sin(this.time * 6 + s.m.position.x)) * this.wild * 0.3 + s.jump * 0.5; }
   }
 
   // ---------- the camera, once or twice ----------
@@ -260,12 +267,15 @@ export class View extends Scene3D {
   /** Everything as seen from side 1 (the first boxer on the left) or -1. */
   aim(side) {
     this.side = side; this.stage.rotation.y = side > 0 ? 0 : Math.PI;
-    this.men.forEach((k, w) => { k.fig.root.rotation.y = this.facing(w, k.fig.now.fall > 0.5 ? 0.35 : TURN) + k.spin; k.fig.root.position.set(k.x, k.lift, 0); });
+    this.men.forEach((k, w) => {
+      const n = k.fig.now, d = w ? 1 : -1, o = this.men[1 - w], all = d * side * TURN + n.twist, open = all - clamp(all, -0.9, 0.9), g = k.fig.root; // open: with this punch they would turn too far from each other
+      g.rotation.y = this.facing(w, TURN - 0.15 * clamp(n.fall, 0, 1)) - open * Math.min(1, Math.max(n.al, n.ar)) + k.spin; g.position.set(k.x, k.lift, 0); if (!k.gone) k.fig.aim(this.stage.localToWorld(this.nose.set(o ? o.home : k.home - d * GAP * 2, o ? o.fig.m.hip + o.fig.m.neck + 0.45 : 2.45, 0)), d);
+    });
     const r = this.ref; r.g.position.x = r.x; r.g.position.z = (r.slap ? 0.5 : -2) * side; r.stand.position.set(r.x, r.slap ? -0.02 : 0, -2 * side); r.g.rotation.y = (side > 0 ? Math.PI : 0) + r.yaw * side; this.sun.target.position.set(this.at * side, 0, 0); const q = this.sun.position; q.set(-7 + this.at * side, 23, 16);
   }
   see(half, W, H, flip) {
     const c = this.camera, u = Math.max(HIGH / half.h, WIDE / half.w) / this.near, sh = this.shake * this.shake * 0.35; this.unit = H / 2 / ((H * u) / 2 / FAR); this.broad = (half.w * u) / 2;
-    c.position.set(this.at * this.side + rnd(-sh, sh), 3.7 + rnd(-sh, sh), FAR); c.lookAt(this.at * this.side, 1.78, 0); c.aspect = W / H; c.fov = (2 * Math.atan((H * u) / 2 / FAR) * 180) / Math.PI; c.setViewOffset(W, H, W / 2 - (half.x + half.w / 2), H / 2 - (half.y + half.h / 2), W, H);
+    c.position.set(this.at * this.side + Math.sin(this.time * 83) * sh, 3.7 + Math.sin(this.time * 97 + 1) * sh, FAR); c.lookAt(this.at * this.side, 1.78, 0); c.aspect = W / H; c.fov = (2 * Math.atan((H * u) / 2 / FAR) * 180) / Math.PI; c.setViewOffset(W, H, W / 2 - (half.x + half.w / 2), H / 2 - (half.y + half.h / 2), W, H);
     if (flip) { const f = this.flipped || (this.flipped = new T.Matrix4().makeScale(-1, -1, 1)); c.projectionMatrix.premultiply(f); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
   }
   resize() { super.resize(); this.camera.clearViewOffset(); }
@@ -273,6 +283,12 @@ export class View extends Scene3D {
     const l = this.halves, r = this.r, two = l.length > 1, W = this.w, H = two ? this.h / 2 : this.h; r.setScissorTest(two);
     l.forEach((half, i) => { this.aim(half.side || 1); this.see(half, W, H, i === 1); if (two) { const y = i ? H : 0; r.setViewport(0, y, W, H); r.setScissor(0, y, W, H); } else r.setViewport(0, 0, W, H); this.partMat.uniforms.px.value = this.dot(); r.render(this.scene, this.camera); });
     if (two) { r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); }
+  }
+  /** Whatever takes a moment to make is made before the bell, a bit in every picture. Otherwise the first punch of every kind would stutter. */
+  prepare(two) {
+    const say = (l, c) => l.map((t) => () => this.r.initTexture(word(t, c)));
+    this.soon = [...say([...BANGS.jab, 'SMACK!'], YELLOW), ...say([...BANGS.wallop, 'GOTCHA!', 'CRUNCH!', 'DOWN!', 'K.O.!', 'FIGHT!'], RED), ...say(['BLOCKED', 'FLOP!'], BLUE), ...say(['WHOOSH'], '#cfd8ea'), ...say(['puff'], '#b8c4d8'), ...say(['3', '2', '1'], '#ffd23f'), ...say(['CHEATER!', 'LAST WARNING!'], '#ff4a3c'), ...say(Object.values(TOLD), LILAC),
+      ...two.flatMap((p) => ['tinselwrap', 'lightwrap', 'pants', 'rock', 'shaker', 'eyes-mean', 'eyes-shut', 'eyes-wide', 'eyes-dizzy', 'mouth-teeth', 'mouth-ouch'].map((n) => () => shape(n, COLORS[p.color % 8].hex, n.startsWith('eyes') ? (MEN[p.man] || MEN.santa).lid : undefined))), ...['herring', 'knitting', 'book'].map((n) => () => shape(n, 0xffffff))];
   }
   enter() { super.enter(); this.sun.shadow.needsUpdate = true; }
   leave() { super.leave(); this.r.setScissorTest(false); this.r.setViewport(0, 0, this.w, this.h); this.fight([]); }
