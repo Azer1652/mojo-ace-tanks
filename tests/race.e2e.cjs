@@ -9,7 +9,7 @@
 //   node tests/race.e2e.cjs jump      a jump on the mountain, as seen on the phone that jumps and on two other screens
 //   KIND=kart node tests/race.e2e.cjs solo (or any of the above)      the same with gift boxes
 //   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
-const { assert, BASE, ROOM, CROWD, test, phone: device, room, snapper } = require('./kit.cjs'), { play, hurry } = require('./players.cjs');
+const { assert, BASE, ROOM, CROWD, test, phone: device, room, listed, snapper } = require('./kit.cjs'), { play, hurry } = require('./players.cjs');
 const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
 const phone = (b, o = {}) => device(b, { size: [w, h], ...(/net|drop|items|jump/.test(part) && { draw: CROWD }), ...o }), picture = snapper(shots, part + '-'), snap = (p, n) => picture(p, `${w}-${n}`);
 const until = (p, f, a, ms = 60000) => p.waitForFunction(f, a, { timeout: ms });
@@ -153,7 +153,7 @@ const parts = {
     assert.ok(await tv.evaluate((d) => { const h = window.__game.ses.host, k = h.cars[h.S.players.findIndex((p) => p.name === 'Tom')]; return !k.here && k.c.dist > d; }, on.d - 5), 'Tom drives again, from where his car was');
     // Someone who comes in halfway watches this one.
     const late = await phone(b); await late.goto(`${U}&room=${code}`); await late.fill('#join-me input', 'Late'); await late.click('#join-go'); await until(late, () => /next race/.test(document.getElementById('status').textContent)); await snap(late, 'late');
-    await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over, null, 20000); // now Late is in
+    await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await listed(tv, 3); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over, null, 20000); // now Late is in
   },
 };
 test(parts[part]);

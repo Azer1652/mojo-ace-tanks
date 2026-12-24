@@ -65,7 +65,7 @@ const seats = []; // out here: whatever goes wrong, they get closed
   // And then the other games, in the same room.
   for (const kind of Object.keys(PLAYERS).filter((k) => k !== 'tanks' && GAMES.includes(k))) {
     await host.evaluate(() => { window.__game.ses.host.toLobby(); }); await Promise.all(all.map((p) => until(p.nick + ' back in the lobby', () => p.evaluate(() => !document.getElementById('lobby').hidden))));
-    const { Track, ...set } = PLAYERS[kind].set; await choose(host, kind, until, set); await host.click('#b-start'); const t = Date.now(); // on any track
+    const { Track, ...set } = PLAYERS[kind].set; await choose(host, kind, until, set); await until('everyone is still on the list', async () => (await st(host)).seats === all.length); await host.click('#b-start'); const t = Date.now(); // on any track
     await Promise.all(all.map((p) => until(`${p.nick} is in the ${kind}`, () => inside(p, kind), 120000))); for (const p of all) await play(p, kind);
     await Promise.all(all.map((p) => until(`${p.nick} sees everyone play`, () => going(p, kind), 150000)));
     if (kind !== 'golf') for (const p of all) await hurry(p, kind); // the rest of the laps would only take time, but every hole is another one

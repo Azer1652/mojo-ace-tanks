@@ -3,7 +3,7 @@
 //   alone    against elves: every setting, upright and sideways, a page that reloads halfway, the results, and once more
 //   shared   two people and one phone, which goes round
 //   phones   a TV that hosts and two phones, one of which drops out and comes back. The same results everywhere, and then another game
-const { assert, test, open, room, outside, screens, until, snapper, ROOM } = require('./kit.cjs'), { PLAYERS, choose, inside, play, going, who, hurry, stop, results } = require('./players.cjs');
+const { assert, test, open, room, listed, outside, screens, until, snapper, ROOM } = require('./kit.cjs'), { PLAYERS, choose, inside, play, going, who, hurry, stop, results } = require('./players.cjs');
 const [kind, part = 'alone', shots] = process.argv.slice(2), snap = snapper(shots, `${kind}-${part}-`), HUD = '#hud button, #round, #clock, #status, #chips .chip, #race canvas'; assert.ok(PLAYERS[kind], `tests/players.cjs has no "${kind}"`);
 const starts = (p) => until(`${p.nick} is in the ${kind}`, () => inside(p, kind)), fine = async (p, what) => assert.deepEqual(await outside(p, HUD), [], what);
 const over = (p) => until(`${p.nick} sees the results`, () => results(p), 150000);
@@ -35,7 +35,7 @@ const parts = {
     await tom.goto('about:blank'); await tom.waitForTimeout(1500); await tom.goto(`${ROOM}&room=${tv.code}`); await tom.waitForFunction(() => window.__game); if (await tom.isVisible('#join-go')) await tom.click('#join-go'); await starts(tom); await until('Tom has a seat again', () => tv.evaluate(() => window.__game.ses.host.roster.filter((r) => r.on && !r.bot).length === 2)); await play(tom, kind); await until('Tom plays on', () => going(tom, kind), 120000);
     for (const p of all) await hurry(p, kind); await Promise.all(all.map(over)); await tv.waitForTimeout(1500); const ends = await Promise.all(all.map(results)); for (const e of ends) assert.equal(e, ends[0], 'the same results everywhere'); assert.match(ends[0], /Gran/); assert.match(ends[0], /Tom/); await snap(tv, 'results');
     // And on to another game, in the same room.
-    const next = kind === 'tanks' ? 'race' : 'tanks'; for (const p of all) await stop(p); await tv.evaluate(() => window.__game.ses.host.toLobby()); await choose(tv, next, until); await tv.click('#b-start'); await Promise.all(all.map((p) => until(`${p.nick} is in the ${next}`, () => inside(p, next))));
+    const next = kind === 'tanks' ? 'race' : 'tanks'; for (const p of all) await stop(p); await tv.evaluate(() => window.__game.ses.host.toLobby()); await choose(tv, next, until); await listed(tv, 2); await tv.click('#b-start'); await Promise.all(all.map((p) => until(`${p.nick} is in the ${next}`, () => inside(p, next))));
   },
 };
 test(parts[part]);

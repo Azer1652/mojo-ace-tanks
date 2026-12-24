@@ -33,6 +33,8 @@ async function room(b, [first, ...names], { host: extra = {}, ...o } = {}) {
   const guests = []; for (const n of names) guests.push(await join(b, n, host.code, o));
   await until('everyone in the lobby', () => host.evaluate((n) => window.__game.ses.host.roster.filter((r) => r.on && !r.bot).length >= n, names.length)); return [host, ...guests];
 }
+/** So many people are on the host's list. A phone that says nothing for ten seconds is taken off it, until it is back: on a computer that stands still now and then, look before the next match starts. */
+const listed = (host, n) => until(`${n} people are on the list`, () => host.evaluate((n) => window.__game.ses.host.roster.filter((r) => r.on && !r.bot).length === n, n));
 async function join(b, name, code, o = {}) { const p = await open(b, name, { url: `${ROOM}&room=${code}`, draw: CROWD, ...o }); await p.click('#join-go'); await p.waitForSelector('#lobby:not([hidden])', { timeout: 30000 }); return p; }
 
 /** Which screens are open. */
@@ -63,4 +65,4 @@ async function test(play, args = []) {
   if (b) await Promise.race([b.close(), sleep(10000)]); process.exit();
 }
 
-module.exports = { assert, BASE, ROOM, CROWD, light, errs, wrong, sleep, until, launch, phone, open, room, join, screens, outside, touch, swipe, snapper, test };
+module.exports = { assert, BASE, ROOM, CROWD, light, errs, wrong, sleep, until, launch, phone, open, room, join, listed, screens, outside, touch, swipe, snapper, test };
