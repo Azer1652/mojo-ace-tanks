@@ -4,7 +4,7 @@
 // Browsers: chromium, firefox and, on a Mac, safari or iphone (Safari in a simulator; one of these at a time)
 const pw = require('playwright'), safari = require('./safari.cjs');
 const assert = require('node:assert/strict');
-const [base = 'http://localhost:8123/', ...kinds] = process.argv.slice(2);
+const [base = 'http://localhost:8123/', ...kinds] = process.argv.slice(2), QUERY = process.env.QUERY || ''; // QUERY='?peer=127.0.0.1:9000' for a server of your own
 const ARGS = { chromium: { args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } /* these machines cannot look each other up by name */, firefox: { headless: false /* it has no 3D otherwise; use xvfb-run */, firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disable-fail-if-major-performance-caveat': true, 'media.peerconnection.ice.obfuscate_host_addresses': false } } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, fn, ms = 90000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await sleep(200); } };
@@ -23,7 +23,7 @@ let report = async () => {};
   }).catch((e) => String(e))]))); };
   // First every browser checks itself, as a phone would.
   for (const { p, kind } of seats.filter((s, i) => seats.findIndex((q) => q.kind === s.kind) === i)) {
-    await p.goto(base + 'check.html'); await p.waitForFunction('window.__check && window.__check.done', null, { timeout: 120000 }); const { results: r, out } = await p.evaluate(() => ({ results: window.__check.results, out: { fps: window.__check.out.fps, relay: window.__check.out.relay, hard: window.__check.out.hard, kinds: window.__check.out.kinds } }));
+    await p.goto(base + 'check.html' + QUERY); await p.waitForFunction('window.__check && window.__check.done', null, { timeout: 120000 }); const { results: r, out } = await p.evaluate(() => ({ results: window.__check.results, out: { fps: window.__check.out.fps, relay: window.__check.out.relay, hard: window.__check.out.hard, kinds: window.__check.out.kinds } }));
     console.log('---', kind, JSON.stringify(out)); for (const id in r) console.log({ ok: '✅', meh: '⚠️ ', bad: '❌' }[r[id].state], id + ':', r[id].text);
     for (const id of ['rules', 'draw', 'server', 'link']) if (r[id].state === 'bad') soft.push(`${kind} ${id}: ${r[id].text}`);
   }
@@ -31,8 +31,8 @@ let report = async () => {};
   // Then they play each other.
   const [host, ...guests] = seats.map((s) => s.p), all = [host, ...guests];
   const st = (p) => p.evaluate(() => { const { game: g, ses } = window.__game, S = g.S; return { phase: g.phase, stage: g.stage, demo: g.demo, n: S && S.n, ready: performance.now() > g.readyAt, cur: !!g.cur, players: S && JSON.stringify(S.players.map((q) => [q.id, q.hp, q.shield, q.score, q.x, q.y, q.z])), seats: ses && ses.last ? ses.last.roster.filter((r) => r.on).length : 0 }; });
-  await host.goto(base); await host.fill('#home-me input', 'Host'); await host.click('#b-host'); await host.waitForSelector('#lobby:not([hidden])'); const code = await host.textContent('#code'); console.log('room open on the real server');
-  for (const [k, p] of guests.entries()) { await p.goto(base + '?room=' + code); await p.fill('#join-me input', 'Guest ' + (k + 1)); const t = Date.now(); await p.click('#join-go'); await p.waitForSelector('#lobby:not([hidden])', { timeout: 250000 }); /* as long as the game itself keeps knocking: a Mac that also runs an iPhone can stand still for a minute */ console.log('ok', p.nick, 'joined in', ((Date.now() - t) / 1000).toFixed(1), 's'); }
+  await host.goto(base + QUERY); await host.fill('#home-me input', 'Host'); await host.click('#b-host'); await host.waitForSelector('#lobby:not([hidden])'); const code = await host.textContent('#code'); console.log('room open on the real server');
+  for (const [k, p] of guests.entries()) { await p.goto(base + (QUERY ? QUERY + '&' : '?') + 'room=' + code); await p.fill('#join-me input', 'Guest ' + (k + 1)); const t = Date.now(); await p.click('#join-go'); await p.waitForSelector('#lobby:not([hidden])', { timeout: 250000 }); /* as long as the game itself keeps knocking: a Mac that also runs an iPhone can stand still for a minute */ console.log('ok', p.nick, 'joined in', ((Date.now() - t) / 1000).toFixed(1), 's'); }
   await until('everyone in the lobby', async () => (await st(host)).seats === all.length); await host.evaluate(() => [...document.querySelectorAll('#settings button')].find((b) => b.textContent === 'No limit').click()); await host.click('#b-start');
   const fired = {}, tap = (p, stage) => p.evaluate((move) => { const g = window.__game.game, c = g.cur; if (move) { c.x += Math.random() * 2 - 1; c.z += Math.random() * 2 - 1; } else { c.yaw = Math.random() * 360; c.pitch = 30 + Math.random() * 40; c.power = 30 + Math.random() * 60; const h = g.S.players[c.i].hand; c.w = h[Math.floor(Math.random() * h.length)] || 'snowball'; } g.fire(); }, stage === 'move');
   // Still, or again, in the previous stage with the controls in hand: the connection dropped while they tapped. A person taps again.
@@ -47,6 +47,29 @@ let report = async () => {};
     if (stage === 'aim') console.log('ok volley', n + 1, 'fired by', kinds.join(' + '));
   }
   await Promise.all(all.map((p) => until(p.nick + ' at the end', async () => { const s = await st(p); if (s.n === 3) return true; await nudge(p, s); return false; }, 120000))); const end = await Promise.all(all.map(st)); for (const s of end) assert.equal(s.players, end[0].players);
+  // And then the other games, in the same room.
+  const click = (p, sel, text) => p.evaluate(([q, t]) => { const b = [...document.querySelectorAll(q)].find((e) => e.offsetParent && (t === null || (e.querySelector('b') || e).textContent === t)); if (b) b.click(); return !!b; }, [sel, text === undefined ? null : text]);
+  const list = (p) => p.evaluate(() => [...document.querySelectorAll('#res-list li')].map((e) => e.textContent).join(' | '));
+  for (const [kind, name, opt, val] of [['race', 'Race', 'Laps', '2'], ['kart', 'Kart race', 'Laps', '2'], ['golf', 'Mini golf', 'Holes', '3']]) {
+    await host.evaluate(() => { window.__game.ses.host.toLobby(); }); await Promise.all(all.map((p) => until(p.nick + ' back in the lobby', () => p.evaluate(() => !document.getElementById('lobby').hidden))));
+    await until(name + ' can be picked', () => click(host, '#games-row button', name)); await until(`${opt}: ${val}`, () => host.evaluate(([o, v]) => { const w = [...document.querySelectorAll('.opt')].find((e) => e.textContent.startsWith(o)), b = w && [...w.querySelectorAll('button')].find((e) => e.textContent === v); if (b) b.click(); return !!b; }, [opt, val]));
+    await click(host, '#b-start'); const t = Date.now();
+    await Promise.all(all.map((p) => until(`${p.nick} is in the ${name}`, () => p.evaluate((k) => { const g = window.__game.game; return document.body.dataset.game === k && !g.demo && !!g.S; }, kind), 120000)));
+    if (kind === 'golf') {
+      // Everyone putts like a clever elf, by the same road as a finger does.
+      for (const p of all) await p.evaluate(() => { Promise.all(['js/golf/bot.js', 'js/golf/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { window.__putts = 0; window.__golfer = setInterval(() => {
+        const g = window.__game.game; if (!g.C || !g.S || !g.can || !g.can() || g.view.course !== g.C) return; const ball = g.balls.get(g.turn), hit = B.decide(g.C, ball, 'hard', R.cupOf(g.who(g.turn).boost), Math.ceil(g.now()) + 5), v = Math.hypot(hit.vx, hit.vz); let lo = 0, hi = 1; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (R.speedOf(m) < v) lo = m; else hi = m; }
+        g.aim = { yaw: Math.atan2(hit.vx, hit.vz), pull: lo }; g.shoot(); window.__putts++; }, 900); }); });
+    } else {
+      for (const p of all) await p.evaluate(() => { import(new URL('js/race/car.js', location.href)).then((C) => { const g = window.__game.game; g.hands = () => { if (!g.S || !g.cars[g.S.me]) return { steer: 0, brake: false }; const a = C.autopilot(g.cars[g.S.me].c, g.t); return { steer: Math.abs(a.steer) > 0.35 ? Math.sign(a.steer) : 0, brake: !!a.brake }; }; }); });
+      await Promise.all(all.map((p) => until(`${p.nick} sees everyone race`, () => p.evaluate((n) => { const g = window.__game.game; return g.S && g.cars.length >= n && g.cars.every((k) => k.c.dist > 60 || k.done); }, all.length), 150000)));
+      // The rest of the laps would only take time: put each car just before the finish, on its own device.
+      for (const p of all) await p.evaluate(() => { const g = window.__game.game, S = g.S, c = g.cars[S.me].c; c.dist += (S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; });
+    }
+    await Promise.all(all.map((p) => until(`${p.nick} sees the results of the ${name}`, () => p.evaluate(() => !document.getElementById('results').hidden && document.querySelectorAll('#res-list li').length > 0), 260000)));
+    await sleep(1500); const ends = await Promise.all(all.map(list)); for (const e of ends) assert.equal(e, ends[0], `the same results in the ${name}`); for (const p of all) await p.evaluate(() => { clearInterval(window.__golfer); });
+    console.log('ok', name, 'played by', kinds.join(' + '), 'in', ((Date.now() - t) / 1000).toFixed(0), 's:', ends[0].slice(0, 160));
+  }
   for (const { p } of seats) if (p.errors) errs.push(...await p.errors());
   assert.deepEqual(errs, []); for (const { b } of seats) await b.close(); console.log('ALL OK live', kinds.join(' '));
 })().catch(async (e) => { console.error('FAIL', String(e.stack || e).slice(0, 1500)); await report().catch(() => {}); process.exit(1); });
