@@ -24,22 +24,24 @@ export class KartDrive extends Drive {
     if (m.t === 'got') { K.boxes[m.k] = m.back; this.view.open(m.k); if (mine && m.item) { K.item = m.item; K.from = performance.now(); sfx.drum(); } }
     else if (m.t === 'gone') K.things = K.things.filter((e) => e.id !== m.e);
     else if (m.t === 'use') {
-      if (m.e) { K.things = K.things.filter((e) => e.id !== m.e.id).concat(m.e); if (this.near(m.i)) sfx.toss(); if (m.e.to === S.me && own) { this.toast(`${p.name}'s reindeer is after you!`, p.color); sfx.gallop(); } }
+      if (m.e) { K.things = K.things.filter((e) => e.id !== m.e.id).concat(m.e); if (this.near(m.i) && !mine) sfx.toss(m.e.kind); if (m.e.to === S.me && own) { this.toast(`${p.name}'s reindeer is after you!`, p.color); sfx.gallop(); } }
       if (m.item === 'storm') { this.toast(`${p.name} made it snow!`, p.color); if (own && !S.fin && m.on.includes(S.me) && snowIn(own.c)) sfx.gust(); }
       if (m.item === 'star' && !mine && this.near(m.i)) sfx.star();
     } else if (m.t === 'hit') {
-      K.things = K.things.filter((e) => e.id !== m.e); const by = S.players[m.by], k = this.cars[m.i]; if (k && k.on) this.view.splat(m.i, m.kind, m.saved);
+      K.things = K.things.filter((e) => e.id !== m.e); const by = S.players[m.by], k = this.cars[m.i]; if (k && k.on) { this.view.splat(m.i, m.kind, m.saved); if (!mine && this.near(m.i)) sfx.clash(this.gap(m.i) / 45); }
       if (!m.saved && m.by === S.me && !mine) { this.toast(`You got ${p.name}! ${ITEMS[m.kind].icon}`, p.color); sfx.yes(); } else if (mine && !m.saved && m.by !== m.i) this.toast(`${ITEMS[m.kind].icon} from ${by.name}`, by.color); else if (mine && !m.saved) this.toast('Your own pudding!', p.color);
     }
     this.button();
   }
-  near(i) { const a = this.cars[i] && this.cars[i].c, l = this.S.me >= 0 ? this.S.me : this.standing()[0], b = this.cars[l] && this.cars[l].c; return !!a && !!b && Math.hypot(a.x - b.x, a.z - b.z) < 45; }
+  /** How far a car is from the one we look at. */
+  gap(i) { const a = this.cars[i] && this.cars[i].c, l = this.S.me >= 0 ? this.S.me : this.standing()[0], b = this.cars[l] && this.cars[l].c; return a && b ? Math.hypot(a.x - b.x, a.z - b.z) : 1e9; }
+  near(i) { return this.gap(i) < 45; }
 
   // ---------- my car ----------
   pace(c) { return pace(c); }
   use() {
     const S = this.S, K = this.K, own = S && this.cars[S.me]; if (!own || !K.item || S.fin || S.over || S.wait || performance.now() - K.from < DRUM || own.c.spin > 0) return;
-    enjoy(own.c, K.item); if (K.item === 'candy') sfx.turbo(); else if (K.item === 'star') sfx.star(); else if (K.item === 'shield') sfx.shield(); else sfx.toss();
+    enjoy(own.c, K.item); if (K.item === 'candy') sfx.munch(); else if (K.item === 'star') sfx.star(); else if (K.item === 'shield') sfx.shield(); else sfx.toss(K.item);
     K.item = null; this.send(S.players[S.me].id, { t: 'use', n: S.id }); this.button();
   }
   extra(c, at) {
@@ -48,7 +50,7 @@ export class KartDrive extends Drive {
       if (i === me || !o.on || o.bits & BITS.done || S.done[i] || Math.abs(o.c.x - c.x) > 3 || Math.abs(o.c.z - c.z) > 3) return; const b = bump(c, o.c, o.bits & BITS.star);
       if (b < 0) { if (strike(c) === 'spin') { this.hurt(); this.send(id, { t: 'ram', n: S.id, o: i }); } } else if (b > 1.5 && at - K.hurtBy > 250) { K.hurtBy = at; sfx.bump(Math.min(1, b / 10)); this.view.clash(me, i); }
     });
-    const b = boxAt(c, this.t, K.boxes, at); if (b >= 0) { K.boxes[b] = at + BACK; this.view.open(b); this.send(id, { t: 'box', n: S.id, k: b }); }
+    const b = boxAt(c, this.t, K.boxes, at); if (b >= 0) { K.boxes[b] = at + BACK; this.view.open(b); sfx.box(); this.send(id, { t: 'box', n: S.id, k: b }); }
     // Driving into something: my screen decides, and tells the others.
     for (const e of K.things) if (!K.sent.has(e.id) && touches(e, me, c, at, this.t)) { const w = strike(c); if (!w) continue; K.sent.set(e.id, 1); this.send(id, { t: 'hit', n: S.id, e: e.id, saved: w === 'saved' }); if (w === 'spin') this.hurt(e.kind); else { sfx.crack(); this.view.splat(me, 'shield', true); } }
   }
@@ -60,6 +62,7 @@ export class KartDrive extends Drive {
     this.view.things(K.things.map((e) => { const o = e.to >= 0 && this.cars[e.to] ? this.cars[e.to].c : null, p = where(e, at, this.t, o); return p && !K.sent.has(e.id) ? { id: e.id, kind: e.kind, x: p.x, y: p.y, z: p.z, h: p.h } : null; }).filter(Boolean), dt);
     const c = this.cars[S.me] && this.cars[S.me].c, snowed = !!c && c.storm > 0; if (snowed !== this.snowed) { this.snowed = snowed; document.body.classList.toggle('snowed', snowed); this.view.fog(snowed); }
     if (K.item && performance.now() - K.from < DRUM + 60) this.button();
+    if (!S.over) { let v = 0; this.cars.forEach((k, i) => { if (k.on && k.bits & BITS.star) { const g = this.gap(i); v = Math.max(v, g > 0 ? 0.6 * (1 - g / 45) : 1); } }); if (v > 0.02) sfx.shine(v); }
   }
   /** The button with what I am holding. While the drum rolls it shows this and that. */
   button() {

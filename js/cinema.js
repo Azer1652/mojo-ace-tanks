@@ -135,7 +135,7 @@ export class Podium extends Film {
   }
   land(p, i) {
     const V = this.view, first = p.rank === 1; p.landed = true;
-    V.burst(p.x, p.y + 0.3, p.z, 46, 11, [0xffffff, 0xdff1ff, 0xffd23f], { g: 15, life: 1.1, size: 0.6, up: 4 }); V.addShake(p.x, p.y, p.z, 1); sfx.boom(first ? 6 : 3); buzz(60);
+    V.burst(p.x, p.y + 0.3, p.z, 46, 11, [0xffffff, 0xdff1ff, 0xffd23f], { g: 15, life: 1.1, size: 0.6, up: 4 }); V.addShake(p.x, p.y, p.z, 1); sfx.boom(first ? 6 : 3, 'snowball'); buzz(60);
     if (!first) { this.text('Family Cup', `${p.rank === 2 ? 'Second' : 'Third'}: ${p.name}`, `${p.pts} points`); this.game.speak(i, line(p.rank === 2 ? 'second' : 'third', this.cup.at + i)); return; }
     if (this.won) return;
     this.won = true; this.bang = this.time + 0.3; V.leaders = new Set(this.S.players.filter((q) => q.rank === 1).map((q) => q.id));

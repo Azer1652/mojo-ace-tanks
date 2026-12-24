@@ -5,6 +5,7 @@ import { COLORS, css } from '../models.js';
 import { getTrack, spot, wrap, locate } from './track.js';
 import { DT, TOP, newCar, stepCar, slipstream, autopilot, helped, faster, mercy, speed, pack, unpack, ahead, bitsOf, BITS } from './car.js';
 import { race as sfx, engine, hushEngine } from './sounds.js';
+import { setHurry } from '../audio.js';
 
 const TICK = DT * 1000;
 const NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
@@ -20,7 +21,7 @@ export class Drive extends Play {
   // ---------- what the host says ----------
   handle(m) {
     if (m.t === 'start' || m.t === 'snap') return this.begin(m);
-    const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) this.view.say(i, EMOTES[m.k] || ''); return; }
+    const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) { sfx.pop(); this.view.say(i, EMOTES[m.k] || ''); } return; }
     if (m.n !== S.id) return;
     if (m.t === 'cars') { this.heard(m.at); for (const [i, ...p] of m.l) this.news(i, p); }
     else if (m.t === 'go') { if (S.wait) this.t0 = this.best = performance.now() - m.clock; else this.heard(m.clock); S.wait = false; $('pass').hidden = true; }
@@ -38,7 +39,7 @@ export class Drive extends Play {
     const c = this.cars[S.me], k = c && c.c, now = this.clock(); this.ran = Math.max(0, Math.floor(now / TICK)); this.sent = 0; this.lost = 0; this.beeps = now < 0 ? Math.ceil(-now / 1000) : 0;
     this.lap = same && old.me === S.me ? this.lap : { n: k ? Math.max(0, Math.floor(k.dist / t.len)) : 0, at: k && k.dist < t.len && now < 0 ? 0 : null, best: null };
     if (same && old.fin && !S.done[S.me]) { S.fin = old.fin; this.tell(); } else if (same) S.fin = old.fin;
-    this.touches.clear(); this.hud(true);
+    this.touches.clear(); this.hud(true); setHurry(this.lap.n === S.laps - 1 && S.laps > 1 && !S.fin && S.me >= 0 ? undefined : 1);
     const p = S.players[S.me];
     if (S.wait && p && !this.demo) this.veil(p, p.name, () => { this.send(p.id, { t: 'ready', n: S.id }); }); else $('pass').hidden = true;
     if (now < -3600 && !S.wait && !this.demo) this.banner(t.name, [`${S.laps} laps`, this.note].filter(Boolean).join('. '));
@@ -120,13 +121,13 @@ export class Drive extends Play {
   pace() { return 1; }
   extra() {}
   dress() {}
-  felt(e, c) { if (e === 'wall') { sfx.wall(); this.view.thud(this.S.me); } else if (e === 'spark') sfx.spark(Math.abs(c.hold) > 1); else if (e === 'turbo' || e === 'pad') sfx.turbo(); }
+  felt(e, c) { if (e === 'wall') { sfx.wall(clamp(speed(c) / TOP, 0.2, 1)); this.view.thud(this.S.me); } else if (e === 'spark') sfx.spark(Math.abs(c.hold) > 1); else if (e === 'turbo') sfx.turbo(); else if (e === 'pad') sfx.pad(); }
   crossed(n, at) {
     const S = this.S, L = this.lap; if (L.at !== null) { const lap = at - L.at; L.best = L.best ? Math.min(L.best, lap) : lap; if (n < S.laps) this.view.float(this.cars[S.me].c.x, this.cars[S.me].c.y + 4, this.cars[S.me].c.z, lapTime(lap)); } L.n = n; L.at = at;
     if (n >= S.laps) {
-      S.fin = { time: at, best: L.best }; this.tell(); sfx.home(); this.view.cheer(S.me);
+      S.fin = { time: at, best: L.best }; this.tell(); setHurry(1); sfx.home(); this.view.cheer(S.me);
       const place = 1 + S.done.filter((d, i) => d && i !== S.me && (!S.heats || this.cars[i].news) && d.time < at).length; this.banner(S.heats ? lapTime(at) : NTH[place] + '!', S.heats ? 'Your time' : lapTime(at));
-    } else if (n === S.laps - 1) { this.banner('Last lap!', ''); sfx.last(); } else sfx.lap();
+    } else if (n === S.laps - 1) { this.banner('Last lap!', ''); sfx.last(); setHurry(); } else sfx.lap();
   }
 
   // ---------- on the screen ----------

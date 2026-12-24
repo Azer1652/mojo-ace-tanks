@@ -6,7 +6,7 @@ import { Replay, Podium } from './cinema.js';
 import { TWISTS, JOKES, CRACKER } from './twists.js';
 import { WEAPONS } from './weapons.js';
 import { COLORS, css } from './models.js';
-import { sfx, buzz } from './audio.js';
+import { sfx, buzz, drone } from './audio.js';
 import { drawSlice, pullLength, relative } from './slice.js';
 import { Guide } from './guide.js';
 import { Play, $, el, clamp, EMOTES } from './play.js';
@@ -55,7 +55,7 @@ export class Game extends Play {
       case 'locked': if (this.S && m.n === this.S.n) { const more = m.ids.length > this.locked.size; this.locked = new Set(m.ids); if (more && !this.demo) sfx.tap(); this.chips(); this.status(); } break;
       case 'live': if (this.S && m.n === this.S.n && m.stage === this.S.stage && m.a && !this.seats.has(m.id)) this.live[m.id] = { ...this.live[m.id], ...m.a }; break;
       case 'shot': this.shot = m.shot; break;
-      case 'emote': if (this.S) this.view.say(this.S.players.findIndex((p) => p.id === m.id), EMOTES[m.k] || ''); break;
+      case 'emote': if (this.S) sfx.bloop(); if (this.S) this.view.say(this.S.players.findIndex((p) => p.id === m.id), EMOTES[m.k] || ''); break;
     }
   }
   begin(S, fresh) {
@@ -236,6 +236,7 @@ export class Game extends Play {
     const x = c.x + dx * d, z = c.z + dz * d, grade = (sim.heightAt(S.H, c.x + dx * 0.8, c.z + dz * 0.8) - sim.heightAt(S.H, c.x, c.z)) / 0.8;
     if (grade > 1.25 || (Math.hypot(x, z) > sim.landLimit(S.land) && Math.hypot(x, z) > Math.hypot(c.x, c.z))) return;
     for (const p of S.players) if (p.alive && p.id !== c.id) { const o = this.pose(p), n = Math.hypot(o.x - x, o.z - z); if (n < 3.1 && n < Math.hypot(o.x - c.x, o.z - c.z)) return; }
+    drone('treads', 0.4 + mag * 0.6, 0.75 + mag * 0.35);
     c.x = x; c.z = z; c.fuel = Math.max(0, c.fuel - d * (1 + Math.max(0, grade) * 0.7)); this.dirty = true;
     for (const k of S.crates) if (!this.asked.has(k.id) && Math.hypot(k.x - x, k.z - z) < sim.REACH) { this.asked.add(k.id); this.send(c.id, { t: 'grab', n: S.n, stage: 'move', crate: k.id }); }
   }
@@ -323,7 +324,7 @@ export class Game extends Play {
     const S = this.S, nm = (i) => S.players[i].name, sunk = new Set(), lines = this.demo || !S.events.length ? [] : this.ear.hear(S.events, S);
     for (const ev of S.events) {
       this.view.event(ev);
-      if (ev.e === 'boom') { this.focus = { x: ev.x, y: ev.y, z: ev.z, t: this.view.time, mine: ev.o === this.me, far: ev.r > 12 ? 2 : 1 }; (WEAPONS[ev.w].dig === 0 && sfx[ev.w] ? sfx[ev.w] : sfx.boom)(ev.r); if (ev.o === this.me) buzz(Math.min(120, ev.r * 14)); }
+      if (ev.e === 'boom') { this.focus = { x: ev.x, y: ev.y, z: ev.z, t: this.view.time, mine: ev.o === this.me, far: ev.r > 12 ? 2 : 1 }; (WEAPONS[ev.w].dig === 0 && sfx[ev.w] ? sfx[ev.w] : sfx.boom)(ev.r, ev.w); if (ev.o === this.me) buzz(Math.min(120, ev.r * 14)); }
       else if (ev.e === 'dmg') {
         if (ev.soak) { this.view.floater(ev.i, ev.soak, 'soak'); sfx.soak(); }
         if (ev.amt) this.view.floater(ev.i, ev.amt, ev.i === this.me ? 'ouch' : '');
@@ -338,7 +339,7 @@ export class Game extends Play {
       } else if (ev.e === 'drain') { this.view.floater(ev.i, ev.amt, 'heal'); sfx.heal(); this.chips(); }
       else if (ev.e === 'freeze') { this.toast(`${nm(ev.i)} is frozen: no driving next round`, S.players[ev.i].color); sfx.freeze(); }
       else if (ev.e === 'swap') { this.toast(`${nm(ev.i)} and ${nm(ev.j)} swapped places`, S.players[ev.i].color); sfx.swap(); }
-      else if (ev.e === 'fire') { if (ev.last) this.toast(`${nm(ev.i)} gets one last shot`, S.players[ev.i].color); this.follow = null; this.focus = null; this.shotW = ev.w; sfx.fire(); this.chips(); this.status(); if (WEAPONS[ev.w].tier === 4 && !this.demo) { this.banner(WEAPONS[ev.w].name, `with love from ${nm(ev.i)}`); sfx.overkill(); } }
+      else if (ev.e === 'fire') { if (ev.last) this.toast(`${nm(ev.i)} gets one last shot`, S.players[ev.i].color); this.follow = null; this.focus = null; this.shotW = ev.w; sfx.fire(ev.w, WEAPONS[ev.w]); this.chips(); this.status(); if (WEAPONS[ev.w].tier === 4 && !this.demo) { this.banner(WEAPONS[ev.w].name, `with love from ${nm(ev.i)}`); sfx.overkill(); } }
       else if (ev.e === 'cracker') { if (!this.demo) this.cracker(ev); }
       else if (ev.e === 'shrink') { this.focus = null; sfx.crack(); if (this.seats.size) buzz([60, 40, 60, 40, 120]); }
       else if (ev.e === 'plunge') { sunk.add(ev.i); this.toast(`${nm(ev.i)} fell off the edge`, S.players[ev.i].color); sfx.splash(); }

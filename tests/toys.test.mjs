@@ -1,5 +1,5 @@
 // The modelled toys: every one unpacks into a sound shape, and everything that flies has one.
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 import { toy, toyNames } from '../js/toys.js'; import { shotModel, makeTank, makeGhost, hatOn, bake, COLORS } from '../js/models.js'; import { WEAPONS } from '../js/weapons.js';
 
 test('every toy unpacks into whole triangles with colours and a sensible size', () => {
@@ -16,4 +16,9 @@ test('every weapon that flies has its own model', () => {
 });
 test('every tank and ghost can be built, in every colour and hat', () => {
   for (let c = 0; c < COLORS.length; c++) for (let h = 0; h < 8; h++) { assert.ok(makeTank(c, h).turret.geometry.attributes.position.count > 500); assert.ok(makeGhost(c, h).geometry.attributes.position.count > 500); assert.ok(bake(hatOn(h, 0, 0, 0)).attributes.position.count > 50); }
+});
+
+test('publishing takes every folder along that the game needs', () => {
+  const at = new URL('../', import.meta.url), cp = readFileSync(new URL('.github/workflows/pages.yml', at), 'utf8').match(/cp -r (.*) _site/)[1].split(' ');
+  for (const d of readdirSync(at, { withFileTypes: true })) if (d.isDirectory() && !d.name.startsWith('.') && !['art', 'tests', 'node_modules'].includes(d.name)) assert.ok(cp.includes(d.name), `${d.name} is not published`);
 });

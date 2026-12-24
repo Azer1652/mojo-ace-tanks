@@ -88,6 +88,7 @@ To add a hole, describe it in `js/golf/courses.js` and run `npm test`, which che
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
 - If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
 - If the host's browser closes, open the game again on that device and tap **Go back to hosting**. The others wait and reconnect by themselves. The same works for a match on one shared phone.
+- Carols are off until you switch them on, under **Menu** or in the lobby. Do that on one device only, such as the laptop or the TV.
 - The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
 
 ## Publish
@@ -106,7 +107,9 @@ What every game shares:
 | `js/play.js` | What each device does in any game: who plays here, short messages, passing the phone. |
 | `js/scene.js` | The 3D basics: light, particles, labels, coping with slow phones. |
 | `js/toys.js`, `js/toys/` | The modelled toys, and the code that unpacks and paints them. |
-| `js/models.js`, `js/audio.js` | Puts the toys together into tanks, shots and scenery. Sounds. |
+| `js/models.js` | Puts the toys together into tanks, shots and scenery. |
+| `js/audio.js`, `js/samples.js`, `js/soundlist.js` | All sounds of the tanks and the menus, the player behind them, and the list of what is where in `sounds/`. |
+| `js/music.js` | The carols: notes, arrangements, and which game gets which. |
 | `js/cup.js` | The Family Cup's points and table. |
 | `js/main.js` | Menus, lobby and results. |
 
@@ -138,7 +141,7 @@ The race, in `js/race/`:
 | `car.js` | How a car drives, how the elves drive it, and how it travels between phones. |
 | `host.js` | The referee: start, laps, times, dropped-out drivers, turns on a shared phone. |
 | `play.js` | Steering, your own car and the HUD. |
-| `view.js`, `models.js`, `sounds.js` | The landscape, the cars, the cameras and the engine. |
+| `view.js`, `models.js`, `sounds.js` | The landscape, the cars, the cameras, and the sounds with the engine. |
 
 The kart race, in `js/kart/`, adds to the race:
 
@@ -165,13 +168,17 @@ Mini golf:
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
 
+### Sounds
+
+The sounds in `sounds/` are made by scripts in `art/sound/`: bangs, engines and creaks are worked out from scratch, and the instruments come from the FluidR3 GM soundfont. `python3 art/sound/build.py` makes them all again in about half a minute; the top of that file says what it needs. A phone fetches them after the first tap, first what every game uses and then the game at hand, and the orchestra only if the carols are on. Until a sound is there, the game makes a simple one itself. The carols are played note by note, so to change one, edit `js/music.js`.
+
 Run locally with `npm start`, then open http://localhost:8080.
 
 ## Tests
 
 | Command | What it proves |
 | --- | --- |
-| `npm test` | The rules, on every map and in every mode, and on every hole. |
+| `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
 | `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart` or `golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -181,7 +188,8 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/live.e2e.cjs` | All four games over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |
+| `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need. `.github/workflows/check.yml` runs the rules, the evenings and the real-server matches on every change to a `claude/` branch, and (without the Safari ones) every morning in December against the live game.
 
-Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL).
+Libraries in `vendor/`: three.js, PeerJS and qrcode-generator (MIT); Lilita One and Nunito fonts (OFL). Instruments in `sounds/`: FluidR3 GM soundfont by Frank Wen (MIT, see `sounds/LICENSE.txt`). The carols are traditional.

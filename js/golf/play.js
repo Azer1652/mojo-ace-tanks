@@ -5,7 +5,7 @@ import { $, el, clamp, EMOTES, Play } from '../play.js';
 import { COLORS, css } from '../models.js';
 import { sfx, buzz } from '../audio.js';
 import { hole } from './courses.js';
-import { newBall, putt, step, cupOf, speedOf, ahead, TPS, CUP } from './sim.js';
+import { newBall, putt, step, cupOf, speedOf, ahead, moverAt, sailsAt, TPS, CUP } from './sim.js';
 import { total, parOf, standings, aces, praise, versus, star } from './score.js';
 import { golf } from './sounds.js';
 
@@ -34,7 +34,7 @@ export class Golf extends Play {
       case 'start': case 'snap': case 'hole': case 'card': case 'end': this.take(m); break;
       case 'putt': this.heard(m); break;
       case 'ready': this.ready = new Set(m.ids); this.cardFoot(); break;
-      case 'emote': this.view.say(m.id, EMOTES[m.k] || EMOTES[0]); sfx.tap(); break;
+      case 'emote': this.view.say(m.id, EMOTES[m.k] || EMOTES[0]); sfx.bloop(); break;
     }
   }
   /** The whole state of the match. Everything on the screen follows from this. */
@@ -90,8 +90,19 @@ export class Golf extends Play {
     if (this.ending && !rolling) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.finishUp(); } }
     this.takeTurns(dt); this.clock();
     if (this.steer(dt)) this.preview();
-    const p = this.turn && this.who(this.turn), watch = this.watching();
+    const p = this.turn && this.who(this.turn), watch = this.watching(); this.around(tick, watch || this.turn);
     this.view.frame(dt, { balls: this.balls, tick, turn: this.turn, watch, aim: this.aim, trail: this.trail, whole: this.whole || (!this.turn && !watch), tour: !!this.tourTill && performance.now() < this.tourTill, cup: p ? cupOf(p.boost) : CUP });
+  }
+  /** The ball rolling, and the windmill and the train, louder from close by. */
+  around(tick, id) {
+    const b = this.balls.get(id), was = this.heardAt || 0; this.heardAt = tick; if (!b || this.demo || tick <= was || tick - was > 60) return;
+    if (b.roll && !b.pipe) golf.rolling(Math.hypot(b.vx, b.vz));
+    const near = (x, z) => Math.max(0, 1 - Math.hypot(b.x - x, b.z - z) / 16), nth = (k) => Math.floor(k);
+    for (const g of this.C.gates) { const v = near((g.ax + g.bx) / 2, (g.az + g.bz) / 2); if (v > 0.1 && nth(sailsAt(g, tick) / 90) !== nth(sailsAt(g, was) / 90)) golf.mill(v); }
+    for (const m of this.C.movers) {
+      if (m.k === 'spin') { const v = near(m.x, m.z), at = (t) => nth((Math.abs(m.turn) * t) / TPS / 180); if (v > 0.1 && at(tick) !== at(was)) golf.mill(v * 0.7); continue; }
+      const a = moverAt(m, tick), o = moverAt(m, was), v = near(a.x, a.z), go = Math.hypot(a.x - o.x, a.z - o.z) > 0.001; if (v > 0.1 && go && !this.trainWent) golf.toot(v); if (v > 0.1 && go && nth(tick / 13) !== nth(was / 13)) golf.chuff(v); this.trainWent = go;
+    }
   }
   /** Nobody's turn here? Then watch a ball from this phone, on its way or still on the tee; or else, null: everybody. */
   watching() { if (this.tourTill && this.mine().length) return this.mine()[0].id; for (const p of this.mine()) { const b = this.balls.get(p.id); if (b && (b.roll || (b.in && this.pause > 0))) return p.id; } return null; }
@@ -100,12 +111,12 @@ export class Golf extends Play {
     if (e.e === 'wall' || e.e === 'knock') { golf.wall(mine ? v : v * 0.5); this.view.hitAt(e.x, e.z, v, 'wall'); } else if (e.e === 'bump') { golf.bump(); this.view.hitAt(e.x, e.z, v, 'bump'); if (mine) buzz(15); } else if (e.e === 'splash') { golf.splash(); this.view.splash(e.x, e.z); if (mine) { this.view.float(e.x, 1.5, e.z, '+1', 'ouch'); buzz(60); } } else if (e.e === 'pipe') { golf.suck(); this.view.smoke(e.x, e.z); } else if (e.e === 'pop') { golf.pop(); this.view.smoke(e.x, e.z); } else if (e.e === 'in') { golf.drop(); this.holed(id, b); }
   }
   landed(id, b) {
-    if (this.seats.has(id)) { this.pause = b.in ? 1.7 : this.mine().length > 1 ? REST : 0.25; if (b.wet && b.wet !== b.wasWet) { b.wasWet = b.wet; this.toast('Splash! One extra stroke, and back you go.', this.who(id).color); } if (b.done && !b.in) { this.toast(`${this.who(id).name} picks up the ball: ${many(this.C.limit, 'stroke')}`, this.who(id).color); b.gone = true; } } else if (b.done && !b.in) b.gone = true;
+    if (this.seats.has(id)) { this.pause = b.in ? 1.7 : this.mine().length > 1 ? REST : 0.25; if (b.wet && b.wet !== b.wasWet) { b.wasWet = b.wet; this.toast('Splash! One extra stroke, and back you go.', this.who(id).color); } if (b.done && !b.in) { this.toast(`${this.who(id).name} picks up the ball: ${many(this.C.limit, 'stroke')}`, this.who(id).color); golf.pick(); b.gone = true; } } else if (b.done && !b.in) b.gone = true;
     this.correct(b); this.chips(); this.status();
   }
   holed(id, b) {
     const p = this.who(id), n = b.n, big = n === 1, mine = this.seats.has(id), text = praise(n, this.C.par);
-    this.view.cheer(big); if (big) (sfx.tada || sfx.win)(); else if (mine) golf.good();
+    this.view.cheer(big); if (big) golf.ace(); else if (mine) golf.good();
     if (mine || big) { this.banner(text, this.mine().length > 1 || !mine ? `${p.name}, ${many(n, 'stroke')}` : many(n, 'stroke')); if (mine) buzz(big ? [40, 60, 40, 60, 160] : [30, 40, 60]); } else this.toast(`${p.name} is in: ${many(n, 'stroke')}`, p.color);
   }
   /** Whose turn is it here? On a shared phone everyone putts once, then the next. */

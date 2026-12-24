@@ -1,0 +1,397 @@
+"""Every effect in the game, one function each. See build.py for how to turn them into files.
+
+@sound(sheet, name, level, n): which file it goes in, what the game calls it, how loud it should
+be (LUFS at its loudest), and how many versions to make of a sound that is heard often.
+"""
+from kit import *
+
+ALL = []
+def sound(sheet, name, level, n=1, loop=None):
+    def keep(f): ALL.append((sheet, name, level, n, loop, f)); return f
+    return keep
+def pick(a, b): return rng.uniform(a, b)
+
+SLEIGH, SNARE, KICK, CRASH, SPLASH, TRI = 83, 38, 36, 49, 55, 81
+CELESTA, GLOCK, VIBES, MARIMBA, TUBULAR, HARP, TIMPANI, STRINGS, CHOIR, TRUMPET, TROMBONE, HORNS, BRASS, PICCOLO = 8, 9, 11, 12, 14, 46, 47, 48, 52, 56, 57, 60, 61, 72
+def drum(notes, d): return inst('drums', notes, d)
+def chord(at, notes, l, v=0.8): return [(at, n, l, v) for n in notes]
+def tune(notes, step, at=0.0, v=0.85, hold=1.0):
+    """[(note, beats)] as something to play."""
+    out = []
+    for n, b in notes:
+        for q in (n if isinstance(n, (list, tuple)) else [n]):
+            if q: out.append((at, q, b * step * hold, v))
+        at += b * step
+    return out
+
+
+# ============================================================ building blocks
+def snow(d=0.45, heavy=1.0):
+    """A load of snow landing: a soft thump and the crunch of the crust."""
+    puff = moving(coloured(d, -0.6), [(0, 2600), (0.06, 1200), (d, 260)]) * decay(d, 0.07 * heavy, 0.002)
+    crunch = grains(d * 0.8, 170, _crumb, lambda u: (1 - u) ** 2.2)
+    thump = sweep([(0, 170), (0.05, 95), (d, 60)], d) * decay(d, 0.05 * heavy)
+    return mix((puff, 0, 0.9), (bp(white(d), 300, 1100) * decay(d, 0.035 * heavy, 0.002), 0, 0.6), (crunch, 0.004, 0.4), (thump, 0, 0.55 * heavy))
+def _crumb():
+    d = pick(0.004, 0.012); return bp(white(d + 0.004), pick(900, 2200), pick(3200, 6500)) * np.hanning(secs(d + 0.004))
+def shards(d, rate, lo=2200, hi=7000, power=2.0): return grains(d, rate, lambda: glass(pick(lo, hi), 0.28, pick(0.03, 0.11)) * 0.6, lambda u: (1 - u) ** power)
+def blast(size):
+    """size 1: a snowball. 3: the big one."""
+    d = 0.55 + 0.42 * size
+    crack = hp(white(d), 1400) * decay(d, 0.01)
+    body = moving(coloured(d, -0.8), [(0, 5200), (0.05, 2400), (0.12 + 0.08 * size, 700), (d, 130)]) * decay(d, 0.07 + 0.065 * size, 0.002)
+    mid = bp(white(d), 260, 1000) * decay(d, 0.04 + 0.03 * size)
+    low = sweep([(0, 190 - 20 * size), (0.04, 105 - 8 * size), (0.16 + 0.05 * size, 52), (d, 36)], d) * decay(d, 0.09 + 0.07 * size, 0.003)
+    clods = grains(d * 0.9, 34 + 14 * size, lambda: lp(white(0.02), pick(500, 1900)) * np.hanning(secs(0.02)) * 1.6, lambda u: (u > 0.12) * (1 - u) ** 1.4)
+    x = drive(mix((crack, 0, 0.5), (body, 0, 1.05), (mid, 0, 1.0), (low, 0, 0.8)), 2.2)
+    return fade(room(mix((x, 0, 1), (clods, 0.05, 0.3)), 0.32, 0.5 + 0.35 * size, 1500, 5), 0.25)
+def whoosh(d, a, b, c, q=1.2, peak_at=0.45):
+    return moving(white(d), [(0, a), (d * peak_at, b), (d, c)], 'band', q) * np.sin(np.pi * np.linspace(0, 1, secs(d)) ** (np.log(0.5) / np.log(peak_at))) ** 1.5
+def sleigh(times, d, v=0.8): return drum([(t, SLEIGH, 0.3, v * pick(0.8, 1)) for t in times], d)
+def slide(a, b, d, wob=0.0):
+    """A slide whistle."""
+    t = T(d); hz = a * (b / a) ** (t / d) * (1 + wob * np.sin(2 * np.pi * 9 * t)); ph = 2 * np.pi * np.cumsum(hz) / SR
+    x = np.sin(ph) + 0.22 * np.sin(2 * ph) + 0.1 * np.sin(3 * ph) + 0.05 * bp(white(d), 1500, 5000); return fade(x, 0.05, 0.015)
+def hoof(k): return mix((wood(pick(300, 350) * (1 if k % 3 < 2 else 1.28), 0.16, 0.022, 1800), 0, 0.9), (lp(white(0.12), 900) * decay(0.12, 0.022), 0, 0.7), (_crumb(), 0.01, 0.3))
+def tear(d):
+    """Wrapping paper."""
+    t = T(d); rip = np.abs(lp(white(d), 90, 1)); return bp(white(d), 1600, 7500) * (0.25 + rip / rip.max()) * points(d, [(0, 0.2), (0.05, 1), (d * 0.7, 0.8), (d, 0)])
+def voice(d, f0, vowels, breath=0.03, rough=0.0):
+    """A throat with formants. f0 and vowels: lists of (time, value); vowels are 'a', 'e', 'i', 'o' or 'u'."""
+    F = {'a': (850, 1350, 2700), 'e': (520, 1850, 2600), 'i': (320, 2300, 3100), 'o': (500, 900, 2600), 'u': (340, 760, 2500), 'm': (260, 1000, 2100)}
+    src = sweep(f0, d, 'saw') * (1 + rough * lp(white(d), 60)) + breath * white(d); out = np.zeros(secs(d))
+    for k, (g, q) in enumerate([(1, 5), (0.6, 8), (0.28, 10)]): out += g * moving(src, [(t, F[v][k]) for t, v in vowels], 'band', q)
+    return hp(out, 180)
+
+
+# ============================================================ shared by all games, loaded first
+@sound('common', 'tap', -30, 3)
+def tap(k): return mix((bar([830, 900, 965][k], 0.16, 0.035, 2600), 0, 1), (wood(1500, 0.05, 0.006), 0, 0.25))
+@sound('common', 'lock', -27)
+def lock(k): return fade(room(mix((inst(MARIMBA, [(0, 79, 0.3, 0.9), (0.085, 86, 0.5, 0.95)], 0.7), 0, 1), (inst(GLOCK, [(0.085, 86, 0.5, 0.5)], 0.7), 0, 0.5)), 0.12, 0.5), 0.2)
+@sound('common', 'tick', -28, 2)
+def tick(k): return wood([1180, 1010][k], 0.09, 0.014, 5000)
+@sound('common', 'turn', -26)
+def turn(k): return fade(room(mix((inst(CELESTA, [(0, 79, 0.5, 0.9), (0.085, 83, 0.5, 0.9), (0.17, 86, 0.8, 1)], 1.1), 0, 1), (inst(VIBES, [(0, 67, 0.5, 0.6), (0.17, 74, 0.8, 0.6)], 1.1), 0, 0.6), (sleigh([0.17], 1.1), 0, 0.25)), 0.18, 0.7), 0.3)
+@sound('common', 'join', -27)
+def join(k): return fade(room(mix((inst(VIBES, [(0, 72, 0.4, 0.9), (0.13, 79, 0.9, 0.95)], 1.0), 0, 1), (sleigh([0.0, 0.13], 1.0), 0, 0.4)), 0.15, 0.6), 0.3)
+@sound('common', 'bloop', -26)
+def bloop(k): return mix((sweep([(0, 380), (0.07, 880)], 0.09) * decay(0.09, 0.05, 0.006), 0, 1), (sweep([(0, 620), (0.06, 1350)], 0.09) * decay(0.09, 0.04, 0.006), 0.075, 0.8))
+@sound('common', 'tada', -19)
+def tada(k):
+    hit = [(0, 0.13), (0.17, 1.15)]; up = lambda ns: [n for at, l in hit for n in chord(at, ns, l, 0.95)]
+    return fade(band([(TRUMPET, up([67, 72, 76, 79])), (BRASS, up([60, 64, 67])), (TROMBONE, up([48, 55])), (STRINGS, up([72, 76, 84])), (TIMPANI, up([36, 43])), (GLOCK, [(0.17, 84, 1, 0.7), (0.17, 91, 1, 0.6)]), ('drums', [(0, SNARE, 0.1, 0.7), (0.17, CRASH, 1.2, 0.75), (0.17, KICK, 0.2, 0.9)])], 1.9), 0.4)
+@sound('common', 'fanfare', -18)
+def fanfare(k):
+    s = 0.27; mel = [(84, 2), (83, 1.5), (81, 0.5), (79, 3), (77, 1), (76, 2), (74, 2), (72, 4)]; th = [(76, 2), (74, 1.5), (72, 0.5), (71, 3), (69, 1), (67, 2), (65, 2), (64, 4)]; ba = [(48, 2), (48, 2), (43, 3), (41, 1), (43, 2), (43, 2), (48, 4)]
+    end = 16 * s; hits = [(0, 48), (2 * s, 48), (4 * s, 43), (8 * s, 48), (10 * s, 43), (12 * s, 48)]
+    roll = [(12 * s + j * 0.055, 48 if j % 2 else 36, 0.1, 0.45 + 0.03 * min(j, 16)) for j in range(17)]
+    return fade(band([(TRUMPET, tune(mel, s, 0, 1, 0.95) + tune([(n - 12, b) for n, b in mel], s, 0, 0.7, 0.95)), (BRASS, tune(th, s, 0, 0.85, 0.95)), (HORNS, tune([(n - 12, b) for n, b in th], s, 0, 0.8)), (TROMBONE, tune(ba, s, 0, 0.9, 0.95)), (STRINGS, chord(end, [60, 64, 67, 72, 76, 84], 1.2, 0.8)), (TIMPANI, [(t, n, 0.5, 0.95) for t, n in hits] + roll + [(end, 36, 1, 1)]), (TUBULAR, tune([(72, 4), (67, 4), (72, 4), (72, 4)], s, 0, 0.6)), (TRUMPET, chord(end, [72, 76, 79, 84], 1.2, 1)), (GLOCK, tune([(n + 12 if n < 80 else n, b) for n, b in mel], s, 0, 0.55)), ('drums', [(0, CRASH, 1, 0.7), (end, CRASH, 1.5, 0.95), (end, KICK, 0.3, 1)] + [(j * s, SLEIGH, 0.2, 0.55) for j in range(0, 16)])], 6.4), 0.8)
+@sound('common', 'win', -19)
+def win(k):
+    s = 0.155; mel = [(86, 1), (88, 1), (89, 1), (86, 1), (88, 3), (86, 1), (84, 2), (83, 2), (84, 4)]; end = 12 * s
+    lo = [(77, 1), (79, 1), (81, 1), (77, 1), (79, 3), (77, 1), (76, 2), (74, 2), (76, 4)]
+    return fade(band([(TRUMPET, tune([(n - 12, b) for n, b in mel], s, 0, 0.95, 0.85)), (PICCOLO, tune(mel, s, 0, 0.6, 0.9)), (BRASS, tune([(n - 12, b) for n, b in lo], s, 0, 0.8, 0.85)), (TROMBONE, tune([(55, 4), (48, 4), (55, 4), (48, 4)], s, 0, 0.9, 0.7)), (GLOCK, tune(mel, s, 0, 0.7)), (TIMPANI, [(0, 43, 0.3, 0.7), (4 * s, 36, 0.3, 0.7), (8 * s, 43, 0.3, 0.8), (end, 36, 1, 1)]), (STRINGS, chord(end, [60, 67, 72, 76, 84], 1.0, 0.8)), ('drums', [(j * s * 2, SNARE, 0.1, 0.45) for j in range(6)] + [(end, CRASH, 1.2, 0.85), (end, KICK, 0.2, 1)] + [(j * s, SLEIGH, 0.2, 0.55) for j in range(12)])], 3.4), 0.6)
+@sound('common', 'drumroll', -21)
+def roll(k):
+    t, hits = 0.0, []
+    while t < 2.95: u = t / 2.95; hits.append((t, 38 if len(hits) % 2 else 40, 0.06, 0.16 + 0.62 * u ** 1.5 + pick(-0.05, 0.05))); t += 0.043 + pick(-0.004, 0.004)
+    return fade(room(drum(hits, 3.0), 0.16, 0.6), 0.02, 0.05)[:secs(3.0)]
+@sound('common', 'slow', -22)
+def slow(k):
+    d = 1.7; return fade(room(mix((lp(sweep([(0, 420), (0.5, 210), (d, 62)], d, 'saw'), 1500) * points(d, [(0, 0), (0.05, 1), (1.0, 0.7), (d, 0)]), 0, 0.55), (moving(white(d), [(0, 4200), (0.6, 1100), (d, 160)], 'low') * points(d, [(0, 0), (0.12, 1), (d, 0)]), 0, 0.35), (sweep([(0, 150), (d, 60)], d, 'tri') * points(d, [(0, 0), (0.1, 1), (d, 0)]), 0, 0.4)), 0.3, 1.2, 2200), 0.4)
+@sound('common', 'firework', -20, 2)
+def firework(k):
+    up = 0.42 + 0.08 * k; t = T(up); climb = np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, up], [900, 2500 + 300 * k]) * (1 + 0.012 * np.sin(2 * np.pi * 31 * t))) / SR) * points(up, [(0, 0), (0.1, 0.5), (up, 0.12)])
+    stars = grains(1.1, 60, lambda: hp(white(0.006), 2500) * np.hanning(secs(0.006)) * 1.5, lambda u: (u > 0.06) * (1 - u) ** 1.3)
+    return fade(mix((climb, 0, 0.16), (blast(1.5) * 0.9, up, 1), (stars, up + 0.08, 0.4), (shards(0.9, 26, 2500, 6000), up + 0.1, 0.12)), 0.3)
+@sound('common', 'applause', -21)
+def applause(k): x = inst(126, [(0, 60, 3.6, 0.9), (0.2, 64, 3.4, 0.7)], 3.8); return fade(hp(x, 150), 1.6, 0.12)
+@sound('common', 'ko', -21)
+def ko(k):
+    x = band([(TROMBONE, [(0.02, 67, 0.17, 0.9), (0.22, 66, 0.17, 0.9), (0.42, 65, 0.17, 0.9), (0.62, 64, 0.55, 1)]), (58, [(0.02, 55, 0.17, 0.7), (0.22, 54, 0.17, 0.7), (0.42, 53, 0.17, 0.7), (0.62, 52, 0.55, 0.8)])], 1.5)
+    n = np.arange(len(x)) / SR; w = np.maximum(0, n - 0.66); warp = n - 0.0035 * np.sin(2 * np.pi * 6 * w) * (w > 0) * np.minimum(1, w * 6) # the last note wobbles
+    return fade(np.interp(warp, n, x), 0.35)
+@sound('common', 'snow', -22, 3)
+def snowfall(k): return fade(room(snow(0.42 + 0.06 * k, 1 + 0.15 * k), 0.1, 0.4, 2000), 0.1)
+@sound('common', 'smash', -22, 2)
+def smash(k): return fade(room(mix((hp(white(0.05), 2500) * decay(0.05, 0.006), 0, 0.6), (glass(1900 + 500 * k, 0.6, 0.09), 0, 0.8), (shards(0.75, 85), 0.004, 0.55)), 0.18, 0.7, 6000), 0.25)
+@sound('common', 'splat', -23, 2)
+def splat(k):
+    d = 0.42; return fade(mix((moving(white(d), [(0, 2600), (0.05, 1100), (d, 300)], 'band', 1.1) * decay(d, 0.045, 0.002), 0, 1.5), (sweep([(0, 420 + 80 * k), (0.07, 150), (d, 90)], d) * decay(d, 0.045), 0, 0.8), (grains(0.26, 34, lambda: sweep([(0, pick(500, 900)), (0.03, pick(900, 1600))], 0.035) * np.hanning(secs(0.035)), lambda u: (1 - u) ** 1.5), 0.05, 0.2)), 0.08)
+@sound('common', 'shield', -24)
+def shield(k): return fade(room(mix((inst(CELESTA, [(0, 64, 0.6, 0.8), (0.06, 71, 0.6, 0.85), (0.12, 78, 0.8, 0.9), (0.18, 83, 0.8, 0.8)], 1.2), 0, 1), (inst(CHOIR, chord(0, [64, 71, 76], 0.45, 0.6), 1.2), 0, 0.35), (whoosh(0.5, 1500, 5200, 7000, 2), 0, 0.12)), 0.25, 0.9), 0.4)
+@sound('common', 'gust', -23)
+def gust(k):
+    d = 2.3; e = points(d, [(0, 0), (0.35, 0.7), (0.75, 1), (1.2, 0.55), (1.55, 0.85), (d, 0)]); w = [(0, 420), (0.7, 1500), (1.2, 700), (1.6, 1250), (d, 380)]
+    return mix((moving(white(d), w, 'band', 1.1) * e, 0, 1), (moving(white(d), [(t, f * 1.45) for t, f in w], 'band', 16) * e ** 2, 0, 0.75), (moving(white(d), [(t, f * 0.83) for t, f in w], 'band', 22) * e ** 2, 0, 0.6), (lp(white(d), 260) * e, 0, 0.7))
+@sound('common', 'gallop', -21)
+def gallop(k):
+    d = 2.75; x = np.zeros(secs(d + 0.3))
+    for j in range(27): i = secs(j // 3 * 0.3 + (j % 3) * 0.085 + pick(0, 0.008)); h = hoof(j) * pick(0.75, 1); x[i:i + len(h)] += h
+    return fade(room(mix((x, 0, 1), (sleigh([q * 0.15 for q in range(18)], d, 0.75), 0, 0.22)), 0.1, 0.5, 2200), 0.25)[:secs(d + 0.2)]
+@sound('common', 'splash', -21)
+def splash(k):
+    d = 1.15; bubbles = grains(0.8, 40, lambda: sweep([(0, pick(350, 900)), (0.05, pick(700, 2000))], 0.055) * np.hanning(secs(0.055)), lambda u: (u > 0.1) * (1 - u))
+    return fade(room(mix((moving(white(d), [(0, 1200), (0.05, 5200), (0.3, 1900), (d, 500)], 'low') * points(d, [(0, 0), (0.012, 1), (0.12, 0.5), (0.4, 0.16), (d, 0)]), 0, 0.75), (sweep([(0, 260), (0.12, 80)], 0.2) * decay(0.2, 0.05), 0, 0.8), (bubbles, 0.06, 0.24)), 0.15, 0.7), 0.3)
+@sound('common', 'pop', -25, 2)
+def pop(k): return mix((sweep([(0, 240 + 60 * k), (0.035, 920)], 0.05) * np.hanning(secs(0.05)), 0, 1), (hp(white(0.02), 1800) * decay(0.02, 0.003), 0.012, 0.5))
+@sound('common', 'whoosh', -26)
+def swish(k): return whoosh(0.4, 600, 2600, 900, 1.3)
+@sound('common', 'paper', -26, 2)
+def paper(k): return fade(tear(0.42 + 0.08 * k), 0.08)
+
+
+# ============================================================ tanks
+@sound('tanks', 'fire', -20, 3)
+def fire(k):
+    d = 0.6; tube = [300, 330, 275][k]
+    x = drive(mix((hp(white(d), 1500) * decay(d, 0.006), 0, 0.5), (moving(coloured(d, -0.6), [(0, 4200), (0.05, 1500), (d, 220)]) * decay(d, 0.06, 0.002), 0, 0.9), (sweep([(0, 260), (0.03, 140), (0.15, 70), (d, 48)], d) * decay(d, 0.075), 0, 0.9), (modal(d, [(tube, 1, 0.05), (tube * 2.05, 0.6, 0.04), (tube * 3.1, 0.4, 0.03)], 3000), 0, 0.75)), 2.2)
+    return fade(room(x, 0.2, 0.7, 1600, 7), 0.2)
+@sound('tanks', 'firebig', -17)
+def firebig(k):
+    d = 1.0; x = drive(mix((hp(white(d), 1200) * decay(d, 0.01), 0, 0.5), (moving(coloured(d, -0.8), [(0, 4600), (0.08, 1500), (d, 160)]) * decay(d, 0.13, 0.002), 0, 1.0), (sweep([(0, 200), (0.05, 98), (0.25, 50), (d, 36)], d) * decay(d, 0.15), 0, 0.9), (modal(d, [(190, 1, 0.09), (395, 0.6, 0.06), (640, 0.5, 0.05)], 2500), 0, 0.85)), 2.4)
+    return fade(room(x, 0.3, 1.1, 1400, 7), 0.3)
+@sound('tanks', 'launch', -21)
+def launch(k):
+    d = 1.05; e = points(d, [(0, 0.2), (0.04, 1), (0.3, 0.8), (d, 0)])
+    return fade(mix((moving(white(d), [(0, 500), (0.25, 1900), (d, 3400)], 'band', 0.9) * e, 0, 1), (grains(d * 0.9, 70, _crumb, lambda u: 1 - u), 0, 0.35), (sweep([(0, 160), (0.1, 70)], 0.2) * decay(0.2, 0.05), 0, 0.9), (sweep([(0, 700), (d, 1900)], d) * e, 0, 0.05)), 0.2)
+@sound('tanks', 'shot', -24, 3)
+def shot(k): return mix((wood([620, 700, 780][k], 0.14, 0.018, 4500), 0, 0.9), (sweep([(0, 210), (0.06, 80)], 0.14) * decay(0.14, 0.025), 0, 0.9), (hp(white(0.05), 2200) * decay(0.05, 0.006), 0, 0.45))
+@sound('tanks', 'boom1', -18, 3)
+def boom1(k): return blast(0.9 + 0.1 * k)
+@sound('tanks', 'boom2', -15, 3)
+def boom2(k): return blast(1.8 + 0.12 * k)
+@sound('tanks', 'boom3', -12, 1)
+def boom3(k): return blast(3.2)
+@sound('tanks', 'glass', -25, 3)
+def ping(k): f = [1240, 1480, 1660][k]; return fade(room(mix((glass(f, 0.9, 0.24), 0, 1), (wood(900, 0.05, 0.006), 0, 0.3)), 0.22, 0.9, 7000), 0.3)
+@sound('tanks', 'candy', -24, 2)
+def candy(k): return grains(0.26, 48, lambda: wood(pick(1700, 3600), 0.05, 0.006, 8000), lambda u: (1 - u) ** 1.3)
+@sound('tanks', 'knock', -22, 2)
+def knock(k): return mix((wood(210 + 50 * k, 0.3, 0.05, 1600), 0, 1), (wood(390, 0.2, 0.03), 0.055, 0.5), (sweep([(0, 130), (0.1, 60)], 0.2) * decay(0.2, 0.04), 0, 0.6))
+@sound('tanks', 'ring', -24)
+def ringing(k): return fade(mix((tin(1310, 0.9, 0.22), 0, 0.6), (glass(2350, 0.9, 0.26), 0.02, 0.6)), 0.2)
+@sound('tanks', 'flame', -22)
+def flame(k):
+    d = 1.1; return fade(mix((moving(coloured(d, -0.5), [(0, 300), (0.12, 1500), (0.5, 700), (d, 260)]) * points(d, [(0, 0), (0.07, 1), (0.4, 0.55), (d, 0)]) * (1 + 0.4 * lp(white(d), 18) * 6), 0, 0.7), (grains(d, 38, _crumb, lambda u: 1 - u * 0.8), 0, 0.5)), 0.3)
+@sound('tanks', 'crate', -21)
+def crate(k): return fade(room(mix((tear(0.36), 0, 0.5), (inst(CELESTA, [(0.12 + j * 0.06, n, 0.5, 0.85) for j, n in enumerate([72, 76, 79, 84, 88])], 1.3), 0, 1), (inst(HARP, [(0.12 + j * 0.03, n, 0.6, 0.6) for j, n in enumerate([60, 64, 67, 72, 76, 79, 84])], 1.3), 0, 0.5), (sleigh([0.12, 0.27, 0.42], 1.3, 0.7), 0, 0.35)), 0.15, 0.7), 0.35)
+@sound('tanks', 'hush', -22)
+def hush(k):
+    n = [(0, 79, 0.7, 0.8), (0.62, 81, 0.3, 0.75), (0.86, 79, 0.5, 0.75), (1.3, 76, 1.5, 0.8)]
+    return fade(band([(10, n), (CELESTA, [(a, b, c, v * 0.7) for a, b, c, v in n]), (CHOIR, chord(0, [60, 64, 67], 1.25, 0.4) + chord(1.3, [60, 64, 67, 72], 1.3, 0.45)), (STRINGS, chord(0, [48, 55], 2.6, 0.3))], 3.3), 0.9)
+@sound('tanks', 'overkill', -17)
+def overkill(k):
+    s = 0.125; m = [(67, 1), (67, 1), (67, 1), (63, 7)]; dn = lambda o: tune([(n - o, b) for n, b in m], s, 0, 1, 0.9)
+    return fade(band([(STRINGS, dn(0) + dn(12) + dn(24)), (BRASS, dn(0) + dn(12)), (TROMBONE, dn(12) + dn(24)), (HORNS, dn(12)), (TIMPANI, [(0, 43, 0.1, 0.8), (s, 43, 0.1, 0.8), (2 * s, 43, 0.1, 0.9), (3 * s, 39, 1, 1)]), ('drums', [(3 * s, CRASH, 1, 0.7), (3 * s, KICK, 0.3, 1)])], 1.7), 0.4)
+@sound('tanks', 'creak', -25)
+def creak(k):
+    d = 0.85; t = T(d); hz = np.interp(t, [0, 0.3, 0.38, d], [26, 58, 30, 88]) * (1 + 0.1 * lp(white(d), 14) * 9); ph = np.cumsum(hz) / SR; pulses = np.diff(np.floor(ph), prepend=0) * rng.uniform(0.5, 1, len(t))
+    x = sum(g * ring(pulses, f, q) for f, q, g in [(420, 14, 1), (910, 18, 0.9), (1650, 22, 0.7), (2700, 20, 0.35)]); return fade(x * points(d, [(0, 0.3), (0.28, 1), (0.36, 0.3), (0.8, 1), (d, 0)]), 0.04)
+@sound('tanks', 'snap', -17)
+def snap(k):
+    bang = drive(mix((hp(white(0.2), 1200) * decay(0.2, 0.012), 0, 1), (bp(white(0.2), 400, 2500) * decay(0.2, 0.025), 0, 0.9), (sweep([(0, 260), (0.05, 90)], 0.2) * decay(0.2, 0.04), 0, 0.8)), 2)
+    return fade(room(mix((bang, 0, 1), (tear(0.5) * 0.6, 0.08, 0.25), (inst(GLOCK, [(0.12 + j * 0.055, n, 0.5, 0.8) for j, n in enumerate([84, 88, 91, 96])], 1.2), 0, 0.5)), 0.22, 0.8, 4500), 0.3)
+@sound('tanks', 'rimshot', -20)
+def rimshot(k): return fade(room(drum([(0, 38, 0.1, 0.85), (0.15, 45, 0.2, 0.95), (0.3, 43, 0.2, 0.9), (0.5, KICK, 0.2, 0.9), (0.5, SPLASH, 1.0, 0.95), (0.5, 37, 0.1, 0.8)], 1.7), 0.12, 0.5), 0.5)
+@sound('tanks', 'ghost', -23)
+def ghost(k):
+    d = 1.6; f = lambda m: [(0, 300 * m), (0.4, 560 * m), (0.75, 520 * m), (1.2, 330 * m), (d, 250 * m)]; e = points(d, [(0, 0), (0.25, 1), (1.0, 0.8), (d, 0)]); t = T(d); vib = 1 + 0.006 * np.sin(2 * np.pi * 5.5 * t)
+    return fade(room(mix((voice(d, f(1), [(0, 'u'), (0.45, 'o'), (d, 'u')], 0.12) * e, 0, 1), (voice(d, f(1.012), [(0, 'u'), (0.45, 'o'), (d, 'u')], 0.1) * e, 0.03, 0.8), (np.interp(t * vib, t, sweep(f(1), d)) * e, 0, 0.12)), 0.6, 1.8, 2500), 0.7)[:secs(2.4)]
+@sound('tanks', 'soak', -25, 2)
+def soak(k): return fade(mix((glass(760 + 130 * k, 0.4, 0.09), 0, 1), (sweep([(0, 300), (0.08, 140)], 0.15) * decay(0.15, 0.03), 0, 0.7), (whoosh(0.2, 3000, 5000, 6000, 2, 0.2), 0, 0.12)), 0.1)
+@sound('tanks', 'freeze', -23)
+def freeze(k): d = 1.0; return fade(room(mix((grains(0.5, 60, lambda: glass(pick(1800, 6500), 0.25, 0.05), lambda u: u ** 0.7), 0, 0.5), (inst(CELESTA, [(0.05 * j, n, 0.6, 0.7) for j, n in enumerate([81, 85, 88, 93])], d), 0, 0.8), (grains(0.5, 50, lambda: wood(pick(1400, 3000), 0.04, 0.004, 9000), lambda u: 1 - u), 0.1, 0.35)), 0.25, 0.9, 7000), 0.35)
+@sound('tanks', 'zap', -23, 2)
+def zap(k):
+    d = 0.45; t = T(d); hz = np.interp(t, [0, 0.06, d], [1700, 700 + 200 * k, 130]) * (1 + 0.5 * lp(white(d), 700) * 2.2); buzz = np.sign(np.sin(2 * np.pi * np.cumsum(np.abs(hz)) / SR)); gate = 0.35 + 0.65 * (np.sin(2 * np.pi * 105 * t) > -0.2)
+    return fade(mix((lp(buzz, 5200) * gate * decay(d, 0.13), 0, 0.5), (hp(white(d), 3000) * gate * decay(d, 0.08), 0, 0.3), (hp(white(0.02), 1500) * decay(0.02, 0.003), 0, 0.8)), 0.08)
+@sound('tanks', 'swap', -24)
+def swap(k): return fade(room(mix((slide(380, 1300, 0.28), 0, 0.4), (slide(1300, 380, 0.28), 0.2, 0.4), (whoosh(0.45, 700, 3000, 900), 0, 0.5), (inst(GLOCK, [(0.02, 84, 0.4, 0.5), (0.3, 91, 0.5, 0.6)], 0.8), 0, 0.4)), 0.2, 0.7), 0.25)
+@sound('tanks', 'hop', -24)
+def hop(k): return fade(room(mix((slide(260, 1500, 0.34), 0, 0.5), (moving(white(0.45), [(0, 2600), (0.45, 400)], 'low') * decay(0.45, 0.1, 0.01), 0.28, 0.6)), 0.15, 0.6), 0.15)
+@sound('tanks', 'leap', -25)
+def leap(k): d = 0.36; t = T(d); return fade(mix((np.sin(2 * np.pi * np.cumsum(260 * 2 ** (t / d * 1.3) * (1 + 0.09 * np.sin(2 * np.pi * 24 * t))) / SR) * decay(d, 0.16, 0.005), 0, 1), (whoosh(d, 700, 1900, 900), 0, 0.3)), 0.06)
+@sound('tanks', 'lay', -27)
+def lay(k): return mix((sweep([(0, 760), (0.05, 330)], 0.07) * np.hanning(secs(0.07)), 0, 1), (sweep([(0, 300), (0.03, 700)], 0.04) * np.hanning(secs(0.04)), 0.06, 0.7))
+@sound('tanks', 'sneeze', -20)
+def sneeze(k):
+    a = 0.42; b = 0.75; inhale = moving(white(a), [(0, 900), (a, 2600)], 'band', 1.6) * points(a, [(0, 0), (0.3, 1), (a, 0)]); ah = voice(a, [(0, 260), (a, 420)], [(0, 'a'), (a, 'a')], 0.1) * points(a, [(0, 0), (0.25, 0.7), (a, 0.1)])
+    choo = moving(white(b), [(0, 5600), (0.12, 3000), (b, 700)], 'band', 0.8) * points(b, [(0, 0), (0.012, 1), (0.15, 0.6), (b, 0)]); oo = voice(b, [(0, 480), (b, 210)], [(0, 'u'), (0.2, 'u')], 0.1) * points(b, [(0, 0), (0.05, 1), (0.35, 0.4), (b, 0)])
+    return fade(room(mix((inhale, 0, 0.3), (ah, 0, 0.35), (choo, a, 1.3), (oo, a + 0.02, 0.8), (sweep([(0, 170), (0.1, 60)], 0.2) * decay(0.2, 0.06), a, 0.7)), 0.2, 0.9), 0.3)
+@sound('tanks', 'bell', -15)
+def bell(k):
+    f = 196; m = [(0.5, 0.55, 2.4), (1, 0.9, 1.7), (1.19, 0.75, 1.3), (1.5, 0.4, 1.0), (2, 1.0, 1.1), (2.51, 0.5, 0.7), (2.66, 0.45, 0.6), (3.01, 0.5, 0.5), (4.17, 0.4, 0.35), (5.43, 0.28, 0.25), (6.8, 0.2, 0.17), (8.2, 0.12, 0.12)]
+    return fade(room(mix((modal(3.3, [(f * r, a, q) for r, a, q in m], 6000, 0.0025), 0, 1), (tin(900, 0.2, 0.03), 0, 0.35), (wood(260, 0.15, 0.03), 0, 0.5)), 0.25, 1.6, 3000), 1.2)[:secs(3.4)]
+@sound('tanks', 'heal', -25)
+def heal(k): return fade(room(mix((inst(HARP, [(j * 0.045, n, 0.8, 0.75) for j, n in enumerate([60, 64, 67, 71, 74, 79])], 1.3), 0, 1), (inst(CHOIR, chord(0.05, [60, 67, 71, 76], 0.6, 0.5), 1.3), 0, 0.5)), 0.2, 0.9), 0.4)
+@sound('tanks', 'vortex', -22)
+def vortex(k):
+    d = 1.6; t = T(d); spin = 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, d], [3, 15])) / SR); e = points(d, [(0, 0), (0.3, 0.7), (1.4, 1), (d, 0)])
+    return mix((moving(white(d), [(0, 300), (d, 2300)], 'band', 3) * spin * e, 0, 1.4), (moving(white(d), [(0, 460), (d, 3700)], 'band', 12) * spin * e, 0, 0.7), (sweep([(0, 60), (d, 190)], d, 'tri') * e, 0, 0.5))
+@sound('tanks', 'dig', -26, 2)
+def dig(k): return grains(0.17, 95, lambda: mix((_crumb(), 0, 1), (lp(white(0.02), 700) * np.hanning(secs(0.02)), 0, 1.2)), lambda u: 1 - u * 0.6)[:secs(0.24)]
+@sound('tanks', 'crack', -15)
+def crack(k):
+    d = 2.3; x = np.zeros(secs(d))
+    for at, g in [(0, 1), (0.13, 0.7), (0.31, 0.85), (0.38, 0.5), (0.62, 0.6), (0.95, 0.35)]: c = mix((hp(white(0.25), 900) * decay(0.25, 0.01), 0, 0.9), (modal(0.25, [(pick(500, 900), 1, 0.03), (pick(1500, 2500), 0.7, 0.02)], 7000), 0, 0.8), (sweep([(0, 180), (0.2, 50)], 0.25) * decay(0.25, 0.06), 0, 1)); i = secs(at); x[i:i + len(c)] += c * g
+    return fade(room(mix((x, 0, 1), (lp(coloured(d, -1), 240) * points(d, [(0, 0.4), (0.5, 1), (d, 0)]), 0, 0.5), (grains(d * 0.8, 40, lambda: glass(pick(1300, 4200), 0.2, 0.03), lambda u: (1 - u)), 0.05, 0.2)), 0.35, 1.5, 2600), 0.6)[:secs(2.6)]
+@sound('tanks', 'split', -24)
+def split(k): return fade(mix((pop(0), 0, 1), (snow(0.2, 0.6), 0.01, 0.6), (shards(0.35, 40, 3000, 7000), 0.02, 0.25)), 0.1)
+@sound('tanks', 'mound', -20)
+def mound(k): d = 1.0; return fade(mix((lp(coloured(d, -1), 420) * points(d, [(0, 0), (0.2, 1), (0.6, 0.6), (d, 0)]), 0, 0.7), (grains(0.8, 130, _crumb, lambda u: np.sin(np.pi * min(1, u * 1.4)) ** 0.7), 0, 0.35), (snow(0.4, 1.3), 0, 0.5)), 0.2)
+@sound('tanks', 'flare', -26)
+def flare(k): d = 0.9; return fade(moving(white(d), [(0, 1500), (0.1, 4500), (d, 2600)], 'band', 1.0) * points(d, [(0, 0), (0.03, 1), (0.3, 0.45), (d, 0)]) * (1 + 1.5 * np.abs(lp(white(d), 45)) * 5), 0.2)
+@sound('tanks', 'toot', -23)
+def toot(k):
+    d = 0.75; e = lambda a, l: points(d, [(0, 0), (a, 0), (a + 0.03, 1), (a + l, 0.9), (a + l + 0.05, 0), (d, 0)] if a else [(0, 0), (0.03, 1), (l, 0.9), (l + 0.05, 0), (d, 0)]); reed = sum(sweep([(0, f * 0.96), (0.05, f), (d, f)], d) + 0.35 * sweep([(0, f * 1.92), (0.05, 2 * f), (d, 2 * f)], d) for f in (466, 587, 698)) / 3 + 0.1 * bp(white(d), 900, 4000)
+    return fade(room(reed * (e(0, 0.13) + e(0.22, 0.35)), 0.25, 0.8, 4000), 0.2)
+@sound('tanks', 'honk', -25)
+def honk(k):
+    def one(d, f): return voice(d, [(0, f * 0.85), (0.04, f * 1.1), (d, f * 0.9)], [(0, 'e'), (d, 'a')], 0.05, 1.0) * points(d, [(0, 0), (0.02, 1), (d * 0.7, 0.8), (d, 0)])
+    return mix((one(0.14, 400), 0, 1), (one(0.2, 440), 0.19, 1))
+@sound('tanks', 'chirp', -27)
+def chirp(k): return mix(*[(sweep([(0, a), (l * 0.5, b), (l, c)], l) * np.hanning(secs(l)), at, g) for at, l, a, b, c, g in [(0, 0.07, 3200, 4300, 3500, 0.8), (0.09, 0.05, 3900, 4600, 4000, 0.7), (0.16, 0.09, 3000, 4700, 3300, 1), (0.28, 0.12, 4200, 3500, 4500, 0.8)]])
+SYL = [('m', 'a'), ('b', 'o'), ('d', 'i'), ('n', 'e'), ('w', 'a'), ('p', 'u'), ('l', 'a'), ('g', 'o')]
+@sound('tanks', 'say', -25, 8)
+def say(k):
+    c, v = SYL[k]; d = 0.135; onset = {'m': 0.045, 'n': 0.04, 'l': 0.03, 'w': 0.05}.get(c, 0.012); start = {'m': 'm', 'n': 'm', 'w': 'u', 'l': 'e'}.get(c, 'u' if c in 'bpg' else 'i')
+    x = voice(d, [(0, 430), (0.05, 470), (d, 400)], [(0, start), (onset, start), (onset + 0.03, v), (d, v)], 0.04) * points(d, [(0, 0), (0.008, 0.45 if c in 'mnlw' else 0.05), (onset, 0.5), (onset + 0.015, 1), (d * 0.7, 0.85), (d, 0)])
+    return mix((x, 0, 1), (bp(white(0.012), 800, 4000) * np.hanning(secs(0.012)), 0, 0.35 if c in 'bpdg' else 0))
+@sound('tanks', 'treads', -27, 1, loop=1.0)
+def treads(P):
+    n = secs(P); x = np.zeros(3 * n)
+    for j in range(3 * 22): i = j * n // 22; r = np.random.default_rng(j % 22); p = modal(0.09, [(118 + r.uniform(-6, 6), 1, 0.02), (240, 0.6, 0.014), (520, 0.35, 0.009)], 1800) * r.uniform(0.7, 1); p = p[:3 * n - i]; x[i:i + len(p)] += p
+    for j in range(3 * 11): i = j * n // 11 + 700; r = np.random.default_rng(50 + j % 11); c = np.asarray(modal(0.05, [(1500 + 500 * r.uniform(), 0.5, 0.006), (2900, 0.3, 0.004)], 9000)) * r.uniform(0.3, 1); c = c[:max(0, 3 * n - i)]; x[i:i + len(c)] += c * 0.5
+    return hp(lp(drive(np.tile(x[n:2 * n], 3), 1.6), 5000), 150)[n:2 * n]
+
+
+# ============================================================ race and kart race
+def motor(P, pulses, tone, bright, whine):
+    """A toy two-stroke. The same `pulses` puffs in every P seconds."""
+    n = secs(P); f0 = pulses / P; x = np.zeros(3 * n)
+    for j in range(3 * pulses):
+        i = int(j * n / pulses); r = np.random.default_rng(j % pulses + pulses); d = min(0.05, 2.2 / f0); t = np.arange(secs(d)) / SR
+        p = sum(a * np.exp(-t / q) * np.sin(2 * np.pi * f * (1 + 0.02 * r.standard_normal()) * t) for f, a, q in [(tone, 1, 0.011), (tone * 2.3, 0.6, 0.007), (tone * 4.6, 0.35 * bright, 0.004), (tone * 8.2, 0.2 * bright, 0.002)]) + 0.25 * bright * r.standard_normal(len(t)) * np.exp(-t / 0.0022)
+        p = p[:3 * n - i]; x[i:i + len(p)] += p * r.uniform(0.82, 1.0) * (1.12 if j % 2 else 1)
+    t = np.arange(3 * n) / SR; w = round(f0 * 8.5 * P) / P; x += whine * (np.sin(2 * np.pi * w * t + 1.5 * np.sin(2 * np.pi * f0 / 2 * t)) + 0.4 * np.sin(2 * np.pi * 2 * w * t))
+    y = np.tile(x[n:2 * n], 3); return lp(hp(drive(y, 1.8), 130), 6500)[n:2 * n] # a phone cannot play what is lower
+@sound('race', 'motor1', -24, 1, loop=0.8)
+def motor1(P): return motor(P, 44, 165, 0.5, 0.03)
+@sound('race', 'motor2', -24, 1, loop=0.8)
+def motor2(P): return motor(P, 80, 215, 0.8, 0.06)
+@sound('race', 'motor3', -24, 1, loop=0.8)
+def motor3(P): return motor(P, 128, 290, 1.0, 0.09)
+def texture(P, seed, f):
+    n = secs(P); r = np.random.default_rng(seed).standard_normal(n); return f(np.tile(r, 3))[n:2 * n]
+@sound('race', 'skid', -27, 1, loop=1.0)
+def skid(P):
+    n = secs(P); t = np.arange(n) / SR; am = 0.75 + 0.25 * texture(P, 5, lambda x: lp(x, 14)) / 0.02 * 0.4
+    return texture(P, 4, lambda x: bp(x, 1300, 3600)) * am + 0.9 * texture(P, 6, lambda x: ring(x, 1180, 28)) + 0.6 * texture(P, 7, lambda x: ring(x, 1570, 30))
+@sound('race', 'deep', -26, 1, loop=1.0)
+def deep(P):
+    n = secs(P); x = np.zeros(3 * n); r = np.random.default_rng(11); spots = [(int(r.uniform(0, n)), r.uniform(0.3, 1), r.uniform(0.006, 0.014), r.uniform(700, 2200)) for _ in range(120)]
+    for i, g, d, f in spots:
+        c = np.random.default_rng(i).standard_normal(secs(d)) * np.hanning(secs(d)) * g; c = bp(c, f, 4200, 1)
+        for q in range(3): a = i + q * n; b = c[:max(0, 3 * n - a)]; x[a:a + len(b)] += b
+    x = x[n:2 * n]; y = texture(P, 12, lambda y: lp(y, 700)); return x / np.abs(x).max() + 0.5 * y / np.abs(y).max()
+@sound('race', 'count', -22)
+def count(k): return fade(room(mix((inst(VIBES, [(0, 69, 0.3, 1)], 0.6), 0, 1), (inst(TIMPANI, [(0, 45, 0.3, 0.9)], 0.6), 0, 1.6), (drum([(0, SNARE, 0.1, 0.6)], 0.6), 0, 0.5)), 0.12, 0.5), 0.2)
+@sound('race', 'go', -18)
+def go(k): return fade(band([(TRUMPET, chord(0, [69, 73, 76, 81], 0.6, 1)), (BRASS, chord(0, [57, 64, 69], 0.6, 0.9)), (TROMBONE, chord(0, [45, 52], 0.6, 0.9)), (GLOCK, chord(0, [81, 88], 0.8, 0.8)), (TIMPANI, [(0, 45, 0.6, 1)]), ('drums', [(0, CRASH, 1, 0.8), (0, KICK, 0.3, 1), (0, SLEIGH, 0.3, 0.8), (0.12, SLEIGH, 0.3, 0.8), (0.24, SLEIGH, 0.3, 0.8)])], 1.3), 0.4)
+@sound('race', 'spark', -26)
+def spark(k): return fade(mix((grains(0.3, 90, _crumb, lambda u: 1 - u), 0, 0.5), (glass(1750, 0.4, 0.09), 0, 0.6), (glass(2350, 0.4, 0.09), 0.05, 0.6)), 0.1)
+@sound('race', 'gold', -24)
+def gold(k): return fade(mix((grains(0.4, 110, _crumb, lambda u: 1 - u), 0, 0.5), *[(glass(f, 0.5, 0.13), j * 0.045, 0.55) for j, f in enumerate([1570, 1975, 2350, 3140])]), 0.15)
+@sound('race', 'turbo', -19)
+def turbo(k):
+    d = 1.0; e = points(d, [(0, 0), (0.03, 1), (0.35, 0.75), (d, 0)])
+    return fade(mix((moving(white(d), [(0, 600), (0.15, 2400), (d, 900)], 'band', 0.8) * e, 0, 1.2), (lp(sweep([(0, 95), (0.3, 260), (d, 150)], d, 'saw'), 1800) * e, 0, 0.45), (sweep([(0, 190), (0.12, 60)], 0.25) * decay(0.25, 0.07), 0, 1), (grains(d * 0.8, 60, _crumb, lambda u: 1 - u), 0, 0.3)), 0.25)
+@sound('race', 'pad', -21)
+def pad(k): d = 0.7; return fade(mix((whoosh(d, 700, 4200, 1500, 1.0, 0.25), 0, 1), (inst(GLOCK, [(j * 0.04, n, 0.3, 0.8) for j, n in enumerate([76, 81, 85, 88])], d), 0, 0.8), (sweep([(0, 160), (0.25, 520)], 0.3, 'tri') * decay(0.3, 0.12, 0.01), 0, 0.5)), 0.2)
+@sound('race', 'wall', -19, 2)
+def wall(k): return fade(mix((snow(0.5, 1.3), 0, 1), (tin(330 + 60 * k, 0.45, 0.06), 0, 0.5), (tin(820, 0.3, 0.05), 0.06, 0.25)), 0.12)
+@sound('race', 'lap', -22)
+def lap(k): return fade(room(mix((inst(TUBULAR, [(0, 79, 0.4, 0.9), (0.12, 84, 0.9, 1)], 1.2), 0, 1), (inst(GLOCK, [(0, 91, 0.3, 0.6), (0.12, 96, 0.8, 0.7)], 1.2), 0, 0.25), (sleigh([0, 0.12, 0.24], 1.2), 0, 0.2)), 0.12, 0.6), 0.4)
+@sound('race', 'last', -19)
+def last(k):
+    s = 0.105; m = [(76, 1), (76, 1), (76, 2), (76, 1), (76, 1), (76, 2), (76, 1), (79, 1), (84, 4)]; end = 10 * s
+    return fade(band([(TRUMPET, tune(m, s, 0, 0.95, 0.8)), (BRASS, tune([(n - 4, b) for n, b in m[:-1]] + [([72, 76], 4)], s, 0, 0.8, 0.8)), (TROMBONE, tune([(48, 4), (48, 4), (55, 2), (48, 4)], s, 0, 0.9, 0.5)), (GLOCK, tune([(n + 12, b) for n, b in m], s, 0, 0.8)), ('drums', [(j * s, SLEIGH, 0.2, 0.8) for j in range(0, 14)] + [(j * 2 * s, SNARE, 0.1, 0.5) for j in range(5)] + [(end, CRASH, 0.8, 0.8), (end, KICK, 0.3, 1)])], 2.1), 0.45)
+@sound('race', 'home', -18)
+def home(k):
+    s = 0.15; m = [(79, 1), (79, 1), (77, 1), (74, 1), (72, 2), (79, 1), (84, 4)]; end = 7 * s; lo = [(76, 1), (76, 1), (74, 1), (71, 1), (67, 2), (76, 1), ([76, 79], 4)]
+    return fade(band([(TRUMPET, tune(m, s, 0, 1, 0.85)), (BRASS, tune(lo, s, 0, 0.85, 0.85)), (TROMBONE, tune([(55, 2), (43, 2), (48, 2), (55, 1), (48, 4)], s, 0, 0.95, 0.8)), (GLOCK, tune([(n + 12, b) for n, b in m], s, 0, 0.8)), (STRINGS, chord(end, [60, 67, 72, 76, 84], 1.1, 0.8)), (TIMPANI, [(0, 43, 0.3, 0.8), (4 * s, 36, 0.3, 0.8), (end, 36, 1, 1)]), ('drums', [(j * s, SLEIGH, 0.2, 0.85) for j in range(12)] + [(j * s, SNARE, 0.1, 0.5) for j in range(4)] + [(end, CRASH, 1.3, 0.9), (end, KICK, 0.3, 1)])], 2.7), 0.6)
+@sound('race', 'other', -27)
+def other(k): return fade(room(inst(CELESTA, [(0, 76, 0.3, 0.8), (0.09, 79, 0.6, 0.9)], 0.8), 0.15, 0.6), 0.3)
+@sound('race', 'drum', -23)
+def roulette(k): return fade(mix((inst(MARIMBA, [(j * 0.095, [72, 76, 79, 74, 77, 81, 76, 79, 83][j], 0.12, 0.6 + 0.04 * j) for j in range(9)], 1.35), 0, 1), (inst(GLOCK, [(0.87, 84, 0.4, 0.9), (0.87, 91, 0.4, 0.8)], 1.35), 0, 0.8), (sleigh([0.87], 1.35), 0, 0.4)), 0.25)
+@sound('race', 'box', -23)
+def box(k): return fade(mix((tear(0.3), 0, 0.5), (pop(0), 0, 0.9), (inst(CELESTA, [(0.02, 84, 0.3, 0.7), (0.07, 91, 0.4, 0.7)], 0.6), 0, 0.6)), 0.12)
+@sound('race', 'toss', -23)
+def toss(k): return fade(mix((whoosh(0.38, 500, 2400, 1000, 1.2, 0.35), 0, 1), (sweep([(0, 230), (0.2, 520)], 0.24) * decay(0.24, 0.08, 0.01), 0, 0.4)), 0.08)
+@sound('race', 'plop', -23)
+def plop(k): d = 0.45; t = T(d); return fade(mix((sweep([(0, 520), (0.06, 170), (0.14, 260)], 0.16) * decay(0.16, 0.05, 0.004), 0, 1), (np.sin(2 * np.pi * np.cumsum(150 * (1 + 0.25 * np.sin(2 * np.pi * 13 * t))) / SR) * decay(d, 0.1, 0.01), 0.05, 0.6), (splat(0), 0, 0.35)), 0.08)
+@sound('race', 'star', -23, 1, loop=2.4)
+def star(P):
+    s = P / 32; arp = [72, 76, 79, 84, 79, 76, 72, 79, 74, 77, 81, 86, 81, 77, 74, 81, 71, 74, 79, 83, 79, 74, 71, 79, 72, 76, 79, 84, 88, 84, 79, 76]; n = secs(P)
+    notes = lambda o, v: [(q * P + j * s, a + o, s * 1.2, v * (1 if j % 4 == 0 else 0.75)) for q in range(3) for j, a in enumerate(arp)]
+    beat = [(q * P + j * s, KICK if j % 8 == 0 else SNARE, 0.1, 0.8 if j % 8 == 0 else 0.5) for q in range(3) for j in range(0, 32, 4)] + [(q * P + j * s, SLEIGH, 0.1, 0.55) for q in range(3) for j in range(0, 32, 2)]
+    bass = [(q * P + j * s, b, s * 1.6, 0.9) for q in range(3) for j, b in zip(range(0, 32, 4), [48, 55, 50, 57, 43, 55, 48, 52])]
+    return play([(GLOCK, notes(12, 0.6)), (MARIMBA, notes(0, 0.8)), (TRUMPET, [(q * P + j * s, a, s * 1.5, 0.5) for q in range(3) for j, a in zip(range(0, 32, 4), [76, 79, 77, 81, 74, 79, 76, 84])]), (34, bass), ('drums', beat)], 3 * P).mean(0)[n:2 * n]
+@sound('race', 'bump', -20, 3)
+def bump(k): f = [190, 230, 165][k]; return mix((modal(0.26, [(f, 1, 0.035), (f * 1.7, 0.7, 0.025), (f * 2.9, 0.5, 0.018), (f * 5.1, 0.3, 0.01)], 2600), 0, 1), (tin(f * 4.2, 0.2, 0.025), 0.008, 0.3), (lp(white(0.1), 2200) * decay(0.1, 0.012), 0, 0.5))
+@sound('race', 'hit', -19)
+def hit(k): return fade(mix((snow(0.5, 1.4), 0, 1), (slide(1050, 260, 0.6, 0.05), 0.08, 0.28), (inst(GLOCK, [(0.12 + j * 0.09, n, 0.2, 0.6) for j, n in enumerate([91, 88, 92, 87, 90])], 0.9), 0, 0.3)), 0.15)
+@sound('race', 'slip', -20)
+def slip(k): return fade(mix((splat(1), 0, 1), (voice(0.35, [(0, 210), (0.2, 480)], [(0, 'u'), (0.2, 'a')], 0.3) * points(0.35, [(0, 0), (0.05, 1), (0.35, 0)]), 0.02, 0.5), (slide(480, 1350, 0.22), 0.12, 0.3), (slide(1350, 240, 0.55, 0.06), 0.34, 0.32)), 0.15)
+@sound('race', 'trample', -19)
+def trample(k): return fade(mix(*[(hoof(j), j * 0.075, 1) for j in range(6)], (wood(330, 0.3, 0.05, 1500), 0.12, 1.1), (sleigh([0, 0.15, 0.3, 0.45], 1.0, 0.9), 0, 0.6), (slide(900, 260, 0.45, 0.05), 0.25, 0.28)), 0.15)
+@sound('race', 'bonk', -19)
+def bonk(k): return fade(mix((modal(0.4, [(420, 1, 0.06), (930, 0.8, 0.045), (1510, 0.5, 0.03)], 3500), 0, 1), (sweep([(0, 260), (0.08, 90)], 0.15) * decay(0.15, 0.04), 0, 0.9), (slide(1200, 300, 0.45, 0.06), 0.1, 0.26)), 0.12)
+@sound('race', 'yes', -23)
+def yes(k): return fade(room(inst(GLOCK, [(0, 74, 0.3, 0.9), (0.07, 79, 0.3, 0.9), (0.14, 86, 0.6, 1)], 0.8), 0.12, 0.5), 0.25)
+@sound('race', 'warn', -20)
+def warn(k): return fade(band([(BRASS, [(0, 70, 0.14, 0.95), (0, 64, 0.14, 0.9), (0.18, 70, 0.3, 1), (0.18, 64, 0.3, 1)]), (TROMBONE, [(0, 52, 0.14, 0.9), (0.18, 52, 0.3, 1)])], 0.9), 0.25)
+@sound('race', 'munch', -24)
+def munch(k): return mix((candy(0), 0, 1), (candy(1), 0.16, 0.8))
+
+
+# ============================================================ mini golf
+def club(f, soft): return mix((modal(0.16, [(f, 1, 0.016), (f * 1.9, 0.8, 0.011), (f * 3.3, 0.6, 0.007), (f * 5.6, 0.3, 0.004)], 3000 if soft else 7000), 0, 1), (sweep([(0, 260), (0.04, 120)], 0.1) * decay(0.1, 0.014), 0, 0.4), (hp(white(0.02), 2500) * decay(0.02, 0.002), 0, 0.12 if soft else 0.4))
+@sound('golf', 'putt', -28, 2)
+def putt(k): return club(980 + 70 * k, True)
+@sound('golf', 'chip', -22, 2)
+def driver(k): return mix((club(1120 + 90 * k, False), 0, 1), (whoosh(0.3, 900, 2200, 900, 1.2, 0.3), 0.01, 0.2))
+@sound('golf', 'plank', -24, 4)
+def wooden(k): return mix((wood([430, 480, 385, 520][k], 0.2, 0.03, 3000), 0, 1), (modal(0.08, [(2100, 0.5, 0.006), (3300, 0.3, 0.004)], 7000), 0, 0.5))
+@sound('golf', 'boing', -22, 2)
+def boing(k):
+    d = 0.55; t = T(d); f = (190 + 30 * k) * (1 + 0.55 * np.exp(-t * 7) * np.sin(2 * np.pi * 17 * t + 1.2)); x = np.sin(2 * np.pi * np.cumsum(f) / SR); return fade(mix(((x + 0.7 * np.sin(4 * np.pi * np.cumsum(f) / SR) + 0.4 * np.sin(6 * np.pi * np.cumsum(f) / SR)) * decay(d, 0.15, 0.003), 0, 1), (splat(k), 0, 0.4)), 0.08)
+@sound('golf', 'drop', -21, 2)
+def drop(k):
+    x = [(modal(0.18, [(pick(560, 700), 1, 0.02), (pick(1250, 1500), 0.7, 0.014), (pick(2400, 2900), 0.4, 0.008)], 5000), at + pick(0, 0.006), g) for at, g in [(0, 1), (0.085, 0.72), (0.15, 0.5), (0.2, 0.36), (0.238, 0.26), (0.268, 0.18), (0.29, 0.12)]]
+    return fade(room(mix(*x, (sweep([(0, 200), (0.08, 90)], 0.15) * decay(0.15, 0.04), 0, 0.6)), 0.2, 0.3, 3000), 0.12)
+@sound('golf', 'suck', -23)
+def suck(k): d = 0.75; e = points(d, [(0, 0), (0.1, 1), (0.5, 0.7), (d, 0)]); return fade(room(mix((moving(white(d), [(0, 500), (d, 2700)], 'band', 4) * e, 0, 1.3), (sweep([(0, 220), (d, 820)], d) * e, 0, 0.4), (wood(260, 0.1, 0.02), 0, 0.7)), 0.3, 0.5, 2500), 0.15)
+@sound('golf', 'cork', -21)
+def cork(k): return fade(room(mix((sweep([(0, 180), (0.05, 760)], 0.075) * np.hanning(secs(0.075)), 0, 1.2), (lp(white(0.12), 1800) * decay(0.12, 0.02), 0.03, 0.5)), 0.25, 0.4, 3000), 0.1)
+@sound('golf', 'stretch', -32, 3)
+def stretch(k): d = 0.07; return fade(ring(np.diff(np.floor(np.arange(secs(d)) / SR * (110 + 30 * k)), prepend=0) * 1.0, 520 + 130 * k, 6), 0.02)
+@sound('golf', 'good', -22)
+def good(k): return fade(room(mix((inst(CELESTA, [(0.05 + j * 0.07, n, 0.6, 0.85) for j, n in enumerate([76, 79, 83, 88])], 1.3), 0, 1), (inst(HARP, [(0.05 + j * 0.07, n, 0.6, 0.6) for j, n in enumerate([64, 67, 71, 76])], 1.3), 0, 0.6)), 0.15, 0.6), 0.35)
+@sound('golf', 'ace', -18)
+def ace(k):
+    up = [60, 64, 67, 72, 76, 79, 84, 88]; at = len(up) * 0.045
+    return fade(band([(HARP, [(j * 0.045, n, 0.6, 0.9) for j, n in enumerate(up)]), (GLOCK, [(j * 0.045, n + 12 if n < 85 else n, 0.4, 0.8) for j, n in enumerate(up)] + chord(at, [84, 91, 96], 1, 0.8)), (TRUMPET, chord(at, [72, 76, 79, 84], 0.18, 0.95) + chord(at + 0.24, [72, 77, 81, 84], 0.18, 0.95) + chord(at + 0.48, [72, 76, 79, 88], 1.0, 1)), (BRASS, chord(at, [60, 64, 67], 0.18, 0.85) + chord(at + 0.24, [60, 65, 69], 0.18, 0.85) + chord(at + 0.48, [60, 64, 67], 1.0, 0.95)), (TIMPANI, [(at, 48, 0.2, 0.9), (at + 0.24, 41, 0.2, 0.9), (at + 0.48, 36, 1, 1)]), ('drums', [(at + 0.48, CRASH, 1.2, 0.85)] + [(at + j * 0.12, SLEIGH, 0.2, 0.8) for j in range(9)])], 2.5), 0.6)
+@sound('golf', 'mill', -27, 2)
+def mill(k): return fade(mix((creak(0)[:secs(0.3)], 0, 0.35), (wood(240 + 30 * k, 0.2, 0.03, 1500), 0.1, 1), (whoosh(0.45, 300, 800, 300, 1), 0, 0.4)), 0.1)
+@sound('golf', 'whistle', -25)
+def tooting(k): return toot(0)
+@sound('golf', 'chuff', -26, 2)
+def chuff(k): d = 0.24; return fade(mix((moving(white(d), [(0, 1500 + 400 * k), (d, 500)], 'band', 1.1) * points(d, [(0, 0), (0.03, 1), (0.1, 0.4), (d, 0)]), 0, 1), (tin(700, 0.1, 0.012), 0, 0.12)), 0.05)
+@sound('golf', 'rolling', -34, 1, loop=1.0)
+def rolling(P):
+    n = secs(P); t = np.arange(n) / SR; return (texture(P, 21, lambda x: bp(x, 180, 900)) + 0.35 * texture(P, 22, lambda x: bp(x, 1500, 3800))) * (1 + 0.35 * np.sin(2 * np.pi * 9 * t))
+@sound('golf', 'pick', -28)
+def pickup(k): return fade(inst(MARIMBA, [(0, 67, 0.2, 0.7), (0.1, 64, 0.2, 0.7), (0.2, 60, 0.3, 0.7)], 0.7), 0.2)
