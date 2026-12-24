@@ -2,7 +2,7 @@
 // Reads the simulation state, never changes it. What all games share is in scene.js.
 import * as T from '../vendor/three.min.js';
 import { N, CELL, HALF, DOME_R, DOME_Y, heightAt, gradAt, makeTerrain, dsin, dcos, landLimit, nextLand, MAX_SHIELD } from './sim.js';
-import { thrifty } from './toys.js';
+import { thrifty, simple } from './toys.js';
 import { WEAPONS } from './weapons.js';
 import { Scene3D, C, lerp, angLerp, snowy } from './scene.js';
 import { COLORS, css, shotModel, makeCrown, makeGhost, makeTank, makeCrate, makeStand, makeTable, props, toyMaterial, shared } from './models.js';
@@ -32,7 +32,7 @@ export class View extends Scene3D {
     this.frac = 0; this.calm = 0; this.rate = 1; // slow motion: progress between two ticks, softer following, thinner trails
 
     this.buildTerrain(); this.buildGlass(); this.buildSnow(); this.buildHelpers();
-    this.scene.add(makeStand());
+    this.stand = makeStand(); this.scene.add(this.stand);
     this.scene.add(makeTable(-14));
     this.world = new T.Group(); this.scene.add(this.world);
   }
@@ -281,14 +281,14 @@ export class View extends Scene3D {
     if (!this.propMeshes) {
       this.propMeshes = {}; const mat = toyMaterial();
       for (const [k, n] of [['tree', 84], ['xmas', 5], ['house', 6], ['snowman', 6], ['cane', 14]]) {
-        const m = thrifty(new T.InstancedMesh(props[k](), mat, n)); m.castShadow = true; m.receiveShadow = k === 'house'; m.frustumCulled = false;
-        this.propMeshes[k] = m; this.scene.add(m);
+        // Twice: in full for what stands close by, and simple for the rest.
+        this.propMeshes[k] = [0, 1].map((far) => { const g = props[k](), m = new T.InstancedMesh(far ? simple(g, true) : g, mat, n); if (!far) thrifty(m); m.most = n; m.castShadow = true; m.receiveShadow = k === 'house'; m.frustumCulled = false; this.scene.add(m); return m; });
       }
     }
     let seed = S.cfg.seed ^ 0x1234567;
     const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     this.props = [];
-    for (const [kind, m] of Object.entries(this.propMeshes)) for (let i = 0; i < m.count; i++) {
+    for (const [kind, [m]] of Object.entries(this.propMeshes)) for (let i = 0; i < m.most; i++) {
       const p = { kind, i, alive: false, s: 1, a: rnd() * 6.28, y: 0, x: 0, z: 0 };
       for (let tries = 0; tries < 12 && !p.alive; tries++) {
         const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 47, x = Math.sin(a) * r, z = Math.cos(a) * r, [gx, gz] = gradAt(this.H0, x, z), h = heightAt(this.H0, x, z);
@@ -306,14 +306,10 @@ export class View extends Scene3D {
   settle() { for (const c of this.S.crates) { const m = this.crates.get(c.id); if (m) m.position.y = heightAt(this.S.H, c.x, c.z); } }
   settleProps() {
     if (!this.props) return;
+    let same = true; for (const p of this.props) { const y = p.alive && !p.near ? heightAt(this.S.H, p.x, p.z) - 0.15 : -100, on = y + (p.away ? 1e4 : 0); if (on !== p.on) { p.on = on; p.y = y; same = false; } } if (same) return;
     const m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
-    for (const p of this.props) {
-      const y = p.alive && !p.near ? heightAt(this.S.H, p.x, p.z) - 0.15 : -100;
-      if (y === p.y) continue;
-      p.y = y;
-      this.propMeshes[p.kind].setMatrixAt(p.i, m.compose(v.set(p.x, y, p.z), q.setFromAxisAngle(up, p.a), s.setScalar(y > -100 ? p.s : 0.001)));
-      this.propMeshes[p.kind].instanceMatrix.needsUpdate = true;
-    }
+    for (const pair of Object.values(this.propMeshes)) for (const o of pair) { o.count = 0; o.instanceMatrix.needsUpdate = true; }
+    for (const p of this.props) if (p.y > -100) { const o = this.propMeshes[p.kind][p.away ? 1 : 0]; o.setMatrixAt(o.count++, m.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.a), s.setScalar(p.s))); }
   }
   /** Hides scenery standing between the camera and what it is looking at. */
   clearSight() {
@@ -328,6 +324,7 @@ export class View extends Scene3D {
         near = Math.hypot(p.x - c.x, p.z - c.z) < 8.5 || Math.hypot(p.x - c.x - dx * u, p.z - c.z - dz * u) < 2.6;
       }
       if (near !== !!p.near) { p.near = near; changed = true; }
+      const away = Math.hypot(p.x - c.x, this.camera.position.y - 5, p.z - c.z) > (p.away ? 25 : 28); if (away !== !!p.away) { p.away = away; changed = true; }
     }
     if (changed) this.settleProps();
   }
@@ -594,6 +591,7 @@ export class View extends Scene3D {
     if (this.S && Math.hypot(this.pos.x, this.pos.z) < EDGE) this.pos.y = Math.max(this.pos.y, heightAt(this.S.H, this.pos.x, this.pos.z) + 1.2);
     this.shake *= Math.exp(-4.5 * dt);
     const s = this.shake * 0.7;
+    this.stand.visible = Math.hypot(this.pos.x, this.pos.z) > 38 || this.pos.y > 24; // from down in the snow you cannot see what the globe stands on
     this.camera.position.set(this.pos.x + (Math.random() - 0.5) * s, this.pos.y + (Math.random() - 0.5) * s, this.pos.z + (Math.random() - 0.5) * s);
     this.camera.lookAt(this.lookAt);
     // Leave room for the bottom controls on phones.
