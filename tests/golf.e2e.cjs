@@ -20,11 +20,11 @@ test(async (b) => {
     }); assert.deepEqual(bad, [], what);
   };
   /** Drags back like a person would, for the putt that an elf of this level would make. */
-  const ball = (p) => p.evaluate(() => { const g = window.__game.game, b = g.balls.get(g.turn); return g.view.spot(b.x, b.z); });
+  const ball = (p) => p.evaluate(() => { const g = window.__game.game, b = g.balls.get(g.turn); return b ? g.view.spot(b.x, b.z) : 'gone'; });
   /** Once the view has come to rest: where the ball is on the screen. On a slow computer that takes a few new pictures, not just a moment. */
-  const settled = (p) => until('the view comes to rest', async () => { const a = await ball(p); await p.waitForTimeout(120); await p.evaluate(() => new Promise((ok) => { let n = 4; const next = () => (n-- ? requestAnimationFrame(next) : ok()); next(); })); const c = await ball(p); return a && c && Math.hypot(a.x - c.x, a.y - c.y) < 1.5 && c; });
+  const settled = (p) => until('the view comes to rest', async () => { const a = await ball(p); if (a === 'gone') return a; /* time was up for this hole */ await p.waitForTimeout(120); await p.evaluate(() => new Promise((ok) => { let n = 4; const next = () => (n-- ? requestAnimationFrame(next) : ok()); next(); })); const c = await ball(p); return a && c && Math.hypot(a.x - c.x, a.y - c.y) < 1.5 && c; });
   const swing = async (p, level = 'hard') => {
-    await settled(p);
+    if ((await settled(p)) === 'gone') return null;
     const g = await p.evaluate(async (level) => {
       const { decide } = await import('./js/golf/bot.js'), { cupOf, speedOf } = await import('./js/golf/sim.js'), { game: g } = window.__game, ball = g.balls.get(g.turn), hit = decide(g.C, ball, level, cupOf(g.who(g.turn).boost), Math.ceil(g.now()) + 30), v = Math.hypot(hit.vx, hit.vz); let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; }
       const at = g.view.spot(ball.x, ball.z), full = g.reach(at.y), a = Math.atan2(hit.vx, hit.vz) - g.view.yaw, L = 10 + Math.max(0.09, lo) * (full - 10); return { dx: Math.sin(a) * L, dy: Math.cos(a) * L, id: g.turn, n: ball.n, a, L, x: at.x, y: at.y };
@@ -38,7 +38,7 @@ test(async (b) => {
   const mine = (p, who) => until(p.nick + ' may putt', async () => { const s = await st(p); return s.can && (!who || s.turn === who) ? s : null; }).then((s) => { assert.ok(s.seen, 'the right hole on the screen'); return s; });
   const putted = async (p, g) => { await release(p); await until(p.nick + '’s putt counts', async () => (await st(p)).balls.some(([id, , , n]) => id === g.id && n > g.n), 5000).catch(async (e) => { console.error(JSON.stringify([g, await st(p)])); throw e; }); };
   /** Plays on until the scorecard or the results. */
-  const finish = async (p, level) => { for (;;) { const s = await st(p); if (s.card || s.results || s.phase === 'over') return s; if (s.can) { assert.ok(s.seen, 'the right hole on the screen'); const g = await swing(p, level); await putted(p, g).catch((e) => { errs.push(String(e)); throw e; }); } await p.waitForTimeout(150); } };
+  const finish = async (p, level) => { for (;;) { const s = await st(p); if (s.card || s.results || s.phase === 'over') return s; if (s.can) { assert.ok(s.seen, 'the right hole on the screen'); const g = await swing(p, level); if (g) await putted(p, g).catch((e) => { errs.push(String(e)); throw e; }); } await p.waitForTimeout(150); } };
   const agree = (a, c, what) => assert.deepEqual(a.map((r) => r.slice(0, 5)), c.map((r) => r.slice(0, 5)), what);
 
   if (part === 'solo') {

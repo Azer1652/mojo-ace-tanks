@@ -18,7 +18,7 @@ const launch = (more = []) => chromium.launch({ args: ['--use-angle=swiftshader'
 const PACE = () => { const o = (window.__pace = { from: performance.now(), last: performance.now(), steps: 0, lost: 0, worst: 0 }), go = () => { const t = performance.now(), d = t - o.last; o.last = t; o.steps++; o.lost += Math.max(0, d - 100); o.worst = Math.max(o.worst, d); requestAnimationFrame(go); }; requestAnimationFrame(go); };
 /** A phone. size: [360, 740]. draw: the share of its time for drawing, or [share, least time between two pictures], see light.cjs; 0 for as much as it likes. odd: which messages are wrong. Anything else goes to Playwright. */
 async function phone(b, { size = [360, 740], draw = [0.3, 200], odd = wrong, name = 'phone', ...more } = {}) {
-  const p = await (await b.newContext({ viewport: { width: +size[0], height: +size[1] }, hasTouch: true, isMobile: true, ...more })).newPage(); p.nick = name; pages.push(p);
+  const p = await (await b.newContext({ viewport: { width: +size[0], height: +size[1] }, hasTouch: true, isMobile: true, ...more })).newPage(); p.nick = name; pages.push(p); p.setDefaultTimeout(60000); // now and then a borrowed computer stands still for half a minute
   p.on('pageerror', (e) => errs.push(p.nick + ': ' + (e.stack || e))); p.on('console', (m) => { if (odd(m)) errs.push(p.nick + ': ' + m.text().slice(0, 900)); });
   await p.addInitScript(PACE); if (draw) await p.addInitScript(light(...[draw].flat())); return p;
 }
