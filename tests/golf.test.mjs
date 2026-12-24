@@ -162,3 +162,10 @@ test('a match survives a reload of the host', (t) => {
   assert.equal(two.phase, 'play'); assert.deepEqual(two.M.balls.a.n, 1); two.roster.forEach((r) => { r.on = true; }); const link = { send: (m) => log.push(m) }; two.catchUp(link); assert.equal(log.at(-1).t, 'snap'); assert.ok(log.at(-1).left > 60);
   go(6); tap(two, 'a', 0, 3); assert.equal(two.M.balls.a.n, 2); two.close(); delete globalThis.localStorage;
 });
+
+test('every part of a pull counts: half of it is about half a hole, and no part is all or nothing', () => {
+  const flat = { ...hole('snow'), segs: [], posts: [], hole: [0, -900] }, roll = (p) => { const b = newBall(flat); putt(b, 0, speedOf(p), 0); run(flat, b); return b.z; };
+  const far = HOLES.map((h) => { const C = hole(h.id); return toGo(C, ...C.tee); }).sort((a, b) => a - b), usual = far[far.length >> 1], full = roll(1); assert.ok(full > usual * 1.3, 'enough for the longest holes');
+  assert.ok(roll(0.5) > usual * 0.45 && roll(0.5) < usual * 0.65, `half a pull rolls ${roll(0.5).toFixed(1)} of ${usual}`); assert.ok(roll(0.1) < 1.6, 'a little tap stays a little tap');
+  for (let p = 0.2; p < 0.99; p += 0.1) { const more = roll(p + 0.1) - roll(p); assert.ok(more > full * 0.04 && more < full * 0.16, `from ${Math.round(p * 100)}% on, a tenth more pull adds ${more.toFixed(1)}`); }
+});

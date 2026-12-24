@@ -23,8 +23,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 /** How big the hole is for someone with this boost. */
 export const cupOf = (boost) => CUP * (1 + (boost || 0) / 130);
-/** Speed for a pull of 0..1. The first half is for the short putts. */
-export const speedOf = (pull) => VMAX * (0.35 * pull + 0.65 * pull * pull) + 0.6;
+/** Speed for a pull of 0..1. The ball simply follows the finger: half a pull rolls about half a hole, a full one as far as the longest holes need. */
+export const speedOf = (pull) => VMAX * pull + 0.6;
 
 // ---------- the course ----------
 export function inside(poly, x, z) {
