@@ -10,7 +10,7 @@ exports.launch = async (kind, port = 4444) => {
   console.log('driving', kind, s.capabilities.browserVersion, s.capabilities['safari:deviceName'] || '', s.capabilities['safari:platformVersion'] || ''); const S = '/session/' + s.sessionId;
   const evaluate = (f, arg) => call('POST', S + '/execute/sync', { script: typeof f === 'string' ? `return (${f})` : `return (${f})(arguments[0])`, args: arg === undefined ? [] : [arg] });
   const poll = async (what, fn, ms = 60000) => { const t = Date.now(); for (;;) { let v; try { v = await fn(); } catch (e) { if (Date.now() - t > ms) throw e; } if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await sleep(250); } };
-  const there = (sel) => poll(sel, () => evaluate((q) => { const e = document.querySelector(q); return !!e && e.getBoundingClientRect().width > 0; }, sel));
+  const there = (sel, o = {}) => poll(sel, () => evaluate((q) => { const e = document.querySelector(q); return !!e && e.getBoundingClientRect().width > 0; }, sel), o.timeout);
   return {
     kind, evaluate, goto: async (url) => { await call('POST', S + '/url', { url }); await evaluate(() => { window.__errs = []; window.addEventListener('error', (e) => window.__errs.push(e.message)); for (const k of ['warn', 'error']) { const o = console[k]; console[k] = (...a) => { const t = a.map((x) => (x && x.stack) || x).join(' '); if (/resync|Error/.test(t) && !/PeerJS/.test(t)) window.__errs.push(t); o.apply(console, a); }; } }); },
     errors: () => evaluate('window.__errs'), waitForSelector: there, waitForFunction: (f, _, o = {}) => poll(f, () => evaluate(f), o.timeout),

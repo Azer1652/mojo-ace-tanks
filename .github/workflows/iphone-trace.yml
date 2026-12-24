@@ -23,8 +23,6 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, guest: iphone }
-          - { os: macos-26, guest: iphone }
-          - { os: macos-latest, guest: safari }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -43,5 +41,5 @@ jobs:
           git fetch -q --depth 1 origin main; mkdir "$RUNNER_TEMP/live"; git archive FETCH_HEAD | tar x -C "$RUNNER_TEMP/live"
           python3 -m http.server 8123 >/dev/null 2>&1 & (cd "$RUNNER_TEMP/live" && python3 -m http.server 8127 >/dev/null 2>&1) &
           sleep 2; sysctl -n machdep.cpu.brand_string hw.ncpu; uptime
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/join.trace.cjs ${{ matrix.guest }} 3 live=http://localhost:8127/ new=http://localhost:8123/ new=http://localhost:8123/,nodraw
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/join.trace.cjs ${{ matrix.guest }} 4 new=http://localhost:8123/ live=http://localhost:8127/
           uptime
