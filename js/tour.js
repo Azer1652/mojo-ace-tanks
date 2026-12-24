@@ -7,6 +7,10 @@ import { HOLES, hole } from './golf/courses.js';
 import { newBall, CUP } from './golf/sim.js';
 import { MEN } from './box/men.js';
 import { newFight } from './box/sim.js';
+import { LEVEL, CELL } from './yule/level.js';
+import { floorAt } from './yule/world.js';
+import { newToys } from './yule/foes.js';
+import { GOODS } from './yule/arms.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -19,6 +23,9 @@ function worlds() {
   { const v = view('golf'); for (const { id } of HOLES) out.push([GAMES.golf.name, id, () => { const C = hole(id); v.setHole(C, who, false); v.frame(0.02, { balls: new Map(who.map((p) => [p.id, newBall(C)])), tick: 0, turn: who[0].id, watch: null, aim: null, trail: null, whole: false, tour: false, cup: CUP }); }]); }
   { const v = view('box'), men = Object.keys(MEN); men.forEach((man, k) => out.push([GAMES.box.name, MEN[man].name, () => { // each of them, and how they go down
     const F = newFight(1, 7, [{}, {}], true), see = () => v.frame(0.02, { F, tick: 0, enter: 1, throws: [] }); v.portrait(man, k); v.fight([{ man, color: k }, { man: men[(k + 1) % men.length], color: (k + 1) % 8 }], who.map((p, i) => ({ ...p, man: men[(k + 2 + i) % men.length] }))); v.layout([{ x: 0, y: 0, w: innerWidth, h: innerHeight, side: 1 }]); see(); v.over({ w: 1, how: 'ko' }); see(); }])); }
+  { const v = view('yule'), spots = [['The yard', ...LEVEL.starts[0]], ...LEVEL.checks.slice(1).map((c) => [LEVEL.parts[LEVEL.part[Math.floor(c.y / CELL) * LEVEL.w + Math.floor(c.x / CELL)]].name, c.x, c.y])]; spots.forEach(([name, x, y], k) => out.push([GAMES.yule.name, name, () => { // every room, with all the toys awake
+    v.enter(); v.heroes(who.map((p) => ({ color: 0x3aa0e0, hat: p.hat, name: p.name }))); v.layout({ x: 0, y: 0, w: innerWidth, h: innerHeight }); const W = newToys(LEVEL, 4, 'wild'), man = { x: x + 1, y, z: 0, a: 0, walked: 0 }; for (const f of W.foes) { f.act = 'walk'; f.walked = 0; }
+    for (let n = 0; n < 4; n++) { const a = (n * Math.PI) / 2; v.shoot('cane'); v.bang('fire', x + Math.cos(a) * 3, y + Math.sin(a) * 3, 1, 2); v.paper(x, y, 1, 20, 3); v.frame(0.2, { eye: { x, y, z: 1.3 + floorAt(LEVEL, x, y), a, p: 0 }, me: 0, arm: ['snow', 'cane', 'pud'][(n + k) % 3], hand: true, sway: 0, foes: W.foes, men: [man, man], shots: [], lobs: [], things: LEVEL.things.filter((t) => GOODS[t.kind]).map((t) => ({ kind: t.kind, x: t.x, y: t.y, z: 0 })), open: new Set() }); } v.leave(); }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */

@@ -45,6 +45,20 @@ const PLAYERS = {
     hurry: () => { const h = window.__game.ses.host; if (!h || h.short) return; h.short = setInterval(() => { const s = window.__game.ses; if (!s || s.host !== h) return clearInterval(h.short); const R = h.reel; if (h.phase !== 'fight' || !R || R.sure.over || R.F.over || R.sure.left < 480) return; R.sure.left = 300; R.rewind(); h.tell(); }, 400); },
   },
 };
+PLAYERS.yule = {
+  set: { 'The toys are': 'A bit cross', Start: 'Straight to the King' },
+  /** Walks, turns and shoots like a clever elf, with the same two thumbs as anybody. */
+  play: () => Promise.all(['js/yule/bot.js', 'js/yule/level.js', 'js/yule/world.js'].map((f) => import(new URL(f, location.href)))).then(([B, { LEVEL: L }, { paths, cellAt }]) => {
+    const g = window.__game.game, mind = B.newMind('hard'); g.pads.read = (dt) => {
+      const S = g.S, h = g.h; if (!S || !h || h.down || !g.live()) return { ahead: 0, side: 0, turn: 0, fire: false, looks: false }; const open = [...g.open], may = new Set([...L.doors.filter((d) => d.kind === 'door' || (d.kind === 'gold' && S.gold)).map((d) => d.id), ...open]), a = h.a; let way; const reach = (t) => (way ||= paths(L, [h], may))[cellAt(L, t.x, t.y)] < 40;
+      const d = B.think({ L, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away, bot: true })), gold: S.gold, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
+    };
+  }),
+  going: () => { const g = window.__game.game, S = g.S; return S.phase === 'won' || S.phase === 'over' || (S.phase === 'play' && !S.hold && g.clock() > S.base * 50 + 2500); },
+  who: () => { const g = window.__game.game, S = g.S; return g.live && g.live() && S.players[S.me].name; },
+  /** The King is tired. On a shared phone, first the next one gets a turn. */
+  hurry: () => { const h = window.__game.ses.host; if (!h || !h.W) return; if (h.S.heats && !h.turn) { h.turnEnds = h.W.k * 50 + 1500; return; } for (const f of h.W.foes) if (f.kind === 'B') f.hp = Math.min(f.hp, 80); },
+};
 PLAYERS.kart = PLAYERS.race;
 
 /** In the lobby of the host: this game, and a short match. Also for Safari, which cannot do as much as Playwright. */

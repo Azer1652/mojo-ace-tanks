@@ -39,7 +39,7 @@ const d_ = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function errand(T, i, h) {
   const { L, W } = T, mine = T.taken[i], good = L.things.filter((t) => !KINDS[t.kind] && t.kind !== 'K' && t.kind !== '$' && !mine.has(t.id) && wants(h, t.kind) && d_(t, h) < (h.hp < 45 ? 20 : 9) && T.reach(t)); good.sort((a, b) => d_(a, h) - d_(b, h)); if (good.length) return { ...good[0], close: 0.4 };
   const boss = T.men.find((o) => !o.bot && !o.out && !o.down && !o.away); if (boss) return d_(boss.h, h) > 4.5 + (i % 4) * 1.2 ? { x: boss.h.x, y: boss.h.y, close: 1 } : null;
-  if (i !== T.men.findIndex((o) => !o.out && !o.down)) { const l = T.men.find((o) => !o.out && !o.down); return d_(l.h, h) > 4.5 + (i % 4) * 1.2 ? { x: l.h.x, y: l.h.y, close: 1 } : null; }
+  const up = (o) => !o.out && !o.down && !o.away, l = T.men.find(up); if (l && i !== T.men.indexOf(l)) { return d_(l.h, h) > 4.5 + (i % 4) * 1.2 ? { x: l.h.x, y: l.h.y, close: 1 } : null; }
   // Leading: arm yourself, get the bauble, pop whatever is still about, and then the King.
   for (const k of ['S', 'L']) { const t = L.things.find((q) => q.kind === k); if (!h.have[GOODS[k].arm]) return { ...t, close: 0.4 }; } if (!T.gold) { const t = L.things.find((q) => q.kind === 'K'); return { ...t, close: 0.4 }; }
   const king = W.foes.find((f) => f.kind === 'B'); return king && king.act !== 'gone' ? { x: king.x, y: king.y, close: 1 } : null;

@@ -6,7 +6,7 @@ import { fits, walk, ray, sees, paths, cellAt, floorAt, shut, RISE } from '../js
 import { newToys, add, step, harm, splash, doors, along, grazes, KINDS, AIM, FUSE, BITE, STOMP, CRACK, BEAT } from '../js/yule/foes.js';
 import { newHero, stepHero, fire, target, other, hurt, WIDE, RUN } from '../js/yule/hero.js';
 import { ARMS, GOODS, take, wants, MOST } from '../js/yule/arms.js';
-import { Yule, slim, thick } from '../js/yule/host.js';
+import { Yule, slim, thick, TRAPS } from '../js/yule/host.js';
 
 const dice = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const all = new Set(L.doors.map((d) => d.id)), none = new Set(), gold = L.doors.find((d) => d.kind === 'gold').id, start = { x: L.starts[0][0], y: L.starts[0][1] };
@@ -18,6 +18,7 @@ test('the map: everything can be reached, and the King only with the bauble', ()
   const f = paths(L, [start], all), at = (t) => cellAt(L, t.x, t.y); assert.equal(L.starts.length, 8); for (const t of [...L.things, ...L.checks]) assert.ok(f[at(t)] < 255, JSON.stringify(t)); for (const [x, y] of L.starts) assert.ok(fits(L, x, y, 0, WIDE, none));
   const rest = new Set(all); rest.delete(gold); const g = paths(L, [start], rest), king = L.things.find((t) => t.kind === 'B'); assert.equal(g[at(king)], 255); for (const k of ['K', 'S', 'L']) assert.ok(g[at(L.things.find((t) => t.kind === k))] < 255, k);
   const plain = new Set(L.doors.filter((d) => d.kind === 'door').map((d) => d.id)), p = paths(L, [start], plain); assert.equal(L.doors.filter((d) => d.kind === 'secret').length, 2); assert.ok(L.things.some((t) => t.kind === '$' && p[at(t)] === 255), 'something is behind a secret wall'); for (const c of L.checks) assert.ok(c.id === L.checks.length - 1 || p[at(c)] < 255);
+  for (const [k, list] of Object.entries(TRAPS)) for (const [kind, x, y] of list) { const i = y * L.w + x; assert.ok(f[i] < 255 && fits(L, (x + 0.5) * CELL, (y + 0.5) * CELL, L.floor[i], KINDS[kind].r, none), `whoever comes for ${k} has room to stand at ${x}, ${y}`); }
   for (let x = 0; x < L.w; x++) for (const y of [0, L.h - 1]) assert.ok(L.wall[y * L.w + x]); for (let y = 0; y < L.h; y++) for (const x of [0, L.w - 1]) assert.ok(L.wall[y * L.w + x]);
 });
 test('walking: along walls, up steps, off ledges, and never through anything', () => {

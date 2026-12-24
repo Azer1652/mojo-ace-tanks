@@ -62,11 +62,11 @@ const MAP = `
 
 /** Which part of the workshop a square is in: what the walls are made of, how high the ceiling is (0: open air) and how light it is. First come, first served. */
 const PARTS = [
-  { name: 'The Great Hall', at: [8, 1, 31, 14], wall: 'velvet', floor: 'marble', roof: 7, light: 0.8 },
-  { name: 'The storeroom', at: [12, 14, 27, 29], wall: 'gifts', floor: 'boards', roof: 3.5, light: 0.62 },
-  { name: 'The kitchen', at: [0, 15, 12, 26], wall: 'ginger', floor: 'tiles', roof: 3.5, light: 0.85 },
-  { name: 'The duck pond', at: [27, 15, 39, 26], wall: 'bath', floor: 'wet', roof: 3.5, light: 0.75 },
-  { name: 'The toy factory', at: [7, 28, 32, 38], wall: 'planks', floor: 'boards', roof: 4.5, light: 0.72 },
+  { name: 'The Great Hall', at: [8, 1, 31, 14], wall: 'velvet', floor: 'marble', roof: 8, light: 0.8 },
+  { name: 'The storeroom', at: [12, 14, 27, 29], wall: 'gifts', floor: 'boards', roof: 4, light: 0.62 },
+  { name: 'The kitchen', at: [0, 15, 12, 26], wall: 'ginger', floor: 'tiles', roof: 4, light: 0.85 },
+  { name: 'The duck pond', at: [27, 15, 39, 26], wall: 'bath', floor: 'wet', roof: 4, light: 0.75 },
+  { name: 'The toy factory', at: [7, 28, 32, 38], wall: 'planks', floor: 'boards', roof: 6, light: 0.72 },
   { name: 'The yard', at: [0, 38, 39, 47], wall: 'bricks', floor: 'snow', roof: 0, light: 0.6 },
 ];
 const BELT = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] };

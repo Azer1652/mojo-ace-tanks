@@ -9,14 +9,14 @@ import { ARMS, ORDER, GOODS, wants, take } from './arms.js';
 import { newHero, stepHero, fire, hurt, strikes, EYE, FULL } from './hero.js';
 import { newMind, think } from './bot.js';
 
-const COUNT = 5200, HOLD = 3300, PATIENCE = 12000; // ms: the countdown; how long it still takes once the last phone is ready; how long we wait for that phone
+export const COUNT = 5200; const HOLD = 3300, PATIENCE = 12000; // ms: the countdown; how long it still takes once the last phone is ready; how long we wait for that phone
 const SILENT = 4000; // so long without news from a phone, and the toys leave its player alone
-const TURN = 100000; // on a shared phone, for one player
+export const TURN = 100000; // on a shared phone, for one player
 const ALONE = 3.2, WAIT = 11, HELP = 1.4, SAFE = 2.5; // seconds: back on your feet without friends, with friends, with a friend next to you; and left in peace after that
 /** The first to pick one of these up wakes somebody: [who, where]. */
-const TRAPS = {
+export const TRAPS = {
   S: [['d', 10, 37], ['d', 13, 37], ['d', 16, 36], ['s', 10, 30], ['j', 26, 29]],
-  L: [['s', 28, 20], ['s', 28, 22], ['j', 30, 25], ['j', 30, 16]],
+  L: [['s', 28, 20], ['s', 28, 22], ['j', 30, 24], ['j', 30, 16]],
   K: [['s', 15, 22], ['s', 24, 22], ['s', 17, 26], ['j', 19, 24], ['j', 14, 17], ['d', 14, 26], ['d', 24, 26], ['d', 17, 16], ['d', 22, 16]],
 };
 export const PRIZE = { secret: 100, help: 40, fall: -25 };
@@ -38,7 +38,7 @@ export class Yule extends Room {
     this.S = { id: Math.floor(Math.random() * 2 ** 31), mood: MOODS[this.set.mood] ? this.set.mood : 'lively', from: this.set.from === 'king' ? 'king' : 'yard', players: this.roster.map((r) => this.seat(r)),
       heats: !this.net && people.length > 1 ? people.map((r) => r.id) : null }; // several people on one phone play in turns
     const S = this.S, n = S.heats ? S.players.length - S.heats.length + 1 : S.players.length;
-    this.W = newToys(LEVEL, n, S.mood); this.check = 0; this.gold = false; this.turn = 0; this.puds = []; this.ev = []; this.base = 0; this.won = false; this.sprung = [];
+    this.W = newToys(LEVEL, n, S.mood); this.check = 0; this.gold = false; this.turn = 0; this.puds = []; this.ev = []; this.base = 0; this.won = false; this.sprung = []; this.ends = null;
     if (S.from === 'king') { this.check = LEVEL.checks.length - 1; this.gold = true; for (const f of this.W.foes) if (f.kind !== 'B') f.act = 'gone'; }
     this.men = S.players.map((p, i) => this.body(p, i)); this.lobby(); this.line('start');
   }
@@ -58,7 +58,7 @@ export class Yule extends Room {
   /** Milliseconds in the workshop. In the countdown it is still before `base`. */
   clock() { return this.phase === 'pass' ? this.base * BEAT - COUNT : Date.now() - this.goAt; }
   word() {
-    return { t: 'snap', game: 'yule', S: this.S, phase: this.phase, clock: this.clock(), s: this.goAt, base: this.base, turn: this.S.heats ? this.S.heats[this.turn] : null, left: this.turnEnds ? Math.max(0, this.turnEnds - this.W.k * BEAT) : null, W: pack(this.W), gold: this.gold, check: this.check, wait: this.held ? [...this.busy] : null,
+    return { t: 'snap', game: 'yule', S: this.S, phase: this.phase, clock: this.clock(), s: this.goAt, base: this.base, turn: this.S.heats ? this.S.heats[this.turn] : null, left: this.turnEnds ? Math.max(0, this.turnEnds - this.W.k * BEAT) : null, W: pack(this.W), gold: this.gold, check: this.check, wait: this.held ? [...this.busy] : null, over: this.phase === 'over' ? this.ends : null,
       men: this.men.map((m) => ({ l: slim(m.h, m.shots, m.busy, m.pitch), out: m.out, down: m.down, away: m.away, pts: m.pts, pops: m.pops, falls: m.falls, gifts: m.gifts, saves: m.saves, taken: [...m.taken] })) };
   }
   catchUp(link) { link.send(this.word()); }
@@ -102,8 +102,8 @@ export class Yule extends Room {
   }
   /** The shared phone goes to the next in line, who carries on where this one stopped. */
   pass() {
-    const S = this.S, was = this.men[S.players.findIndex((p) => p.id === S.heats[this.turn])]; this.turn = (this.turn + 1) % S.heats.length; const i = S.players.findIndex((p) => p.id === S.heats[this.turn]), k = this.men[i], at = was.down ? this.spot(0) : was.h;
-    k.h = { ...was.h, have: { ...was.h.have }, x: at.x, y: at.y, z: was.down ? 0 : was.h.z, vx: 0, vy: 0, hp: was.down ? FULL : Math.max(60, was.h.hp), down: false }; k.taken = new Set([...was.taken]); was.out = true; was.down = 0; Object.assign(k, { out: false, down: 0, safe: this.W.k + 60, heard: Date.now() }); this.flush(); this.line();
+    this.flush(); if (this.phase !== 'play') return; /* the King fell at the very last moment */ const S = this.S, was = this.men[S.players.findIndex((p) => p.id === S.heats[this.turn])]; this.turn = (this.turn + 1) % S.heats.length; const i = S.players.findIndex((p) => p.id === S.heats[this.turn]), k = this.men[i], at = was.down ? this.spot(0) : was.h;
+    k.h = { ...was.h, have: { ...was.h.have }, x: at.x, y: at.y, z: was.down ? 0 : was.h.z, vx: 0, vy: 0, hp: was.down ? FULL : Math.max(60, was.h.hp), down: false }; k.taken = new Set([...was.taken]); was.out = true; was.down = 0; Object.assign(k, { out: false, down: 0, safe: this.W.k + 60, heard: Date.now() }); this.line();
   }
 
   // ---------- the clock ----------
@@ -120,14 +120,15 @@ export class Yule extends Room {
     if (this.phase !== 'play' && this.phase !== 'won') return; this.flush(); if (now - (this.cast_ || 0) > 95) { this.cast_ = now; this.news(); } if (now - (this.kept || 0) > 1500) { this.kept = now; this.save(); }
   }
   tellTime() { this.told = Date.now(); this.report({ t: 'go', n: this.S.id, phase: this.phase, clock: this.clock(), s: this.goAt, base: this.base, w: this.held ? this.S.players.map((p, i) => (this.busy.has(p.id) ? i : -1)).filter((i) => i >= 0) : null }); }
-  flush() { for (const e of this.ev) if (e.e === 'gone') this.popped(this.foe(e.id)); /* which may add to the list */ if (this.ev.length) this.report({ t: 'ev', n: this.S.id, k: this.W.k, l: this.ev.splice(0) }); }
+  flush() { for (const e of this.ev) if (e.e === 'gone') this.popped(this.foe(e.id)); /* which may add to the list */ else if (e.e === 'new') { const f = this.foe(e.f); Object.assign(e, { kind: f.kind, x: f.x, y: f.y, z: f.z, a: f.a, hp: f.max }); } if (this.ev.length) this.report({ t: 'ev', n: this.S.id, k: this.W.k, l: this.ev.splice(0) }); }
   /** Where everybody and everything is. Old news in a moment. */
   news() {
     const f = this.W.foes.filter((q) => q.act !== 'gone' && q.act !== 'sleep').map((q) => [q.id, Math.round(q.x * 100), Math.round(q.y * 100), Math.round(q.z * 100), Math.round((q.a % 6.2832) * 100), q.act, q.t, Math.round((q.hp / q.max) * 100)]);
     this.report({ t: 'w', n: this.S.id, at: this.clock(), k: this.W.k, p: this.men.map((m) => (m.out ? null : [...slim(m.h, m.shots, m.busy, m.pitch), m.down, Math.round((m.help / HELP) * 100), m.away ? 1 : 0, m.pts])), f }, true);
   }
   beat(now) {
-    const S = this.S, W = this.W, L = LEVEL, open = doors(W), ev = this.ev, from = ev.length;
+    const S = this.S, W = this.W, L = LEVEL, open = doors(W), ev = this.ev, from = ev.length, king = W.foes.find((f) => f.kind === 'B');
+    if (king && king.act === 'gone' && this.phase === 'play' && !ev.length) { this.popped(king); this.flush(); return; } // this phone went out just as he fell
     this.men.forEach((k, i) => { if (S.players[i].bot || k.out) return; if (this.phase === 'play' && !k.away && now - k.heard > SILENT) k.away = true; });
     if (!this.demo && this.men.every((k, i) => S.players[i].bot || k.out || k.away)) { W.k++; return; } // nobody is watching
     this.elves(open, ev); step(L, W, this.men.map((k, i) => ({ i, x: k.h.x, y: k.h.y, z: k.h.z, ok: !k.out && !k.down && !k.away && k.safe < W.k && this.phase === 'play' })), ev); this.lobs(open, ev);
@@ -146,7 +147,7 @@ export class Yule extends Room {
   around(i, k, open, ev) {
     const L = LEVEL, h = k.h, bot = this.S.players[i].bot, cx = Math.floor(h.x / CELL), cy = Math.floor(h.y / CELL);
     for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
-      const id = x < 0 || y < 0 || x >= L.w || y >= L.h ? -1 : L.door[y * L.w + x]; if (id < 0 || open.has(id)) continue; const D = L.doors[id], reach = D.kind === 'secret' ? 0.42 : 1.1, dx = Math.max(0, Math.abs(h.x - (x + 0.5) * CELL) - CELL / 2), dy = Math.max(0, Math.abs(h.y - (y + 0.5) * CELL) - CELL / 2); if (dx > reach || dy > reach || (D.kind === 'secret' && bot)) continue;
+      const id = x < 0 || y < 0 || x >= L.w || y >= L.h ? -1 : L.door[y * L.w + x]; if (id < 0 || this.W.open.includes(id)) continue; const D = L.doors[id], reach = D.kind === 'secret' ? 0.42 : 1.1, dx = Math.max(0, Math.abs(h.x - (x + 0.5) * CELL) - CELL / 2), dy = Math.max(0, Math.abs(h.y - (y + 0.5) * CELL) - CELL / 2); if (dx > reach || dy > reach || (D.kind === 'secret' && bot)) continue;
       if (D.kind === 'gold' && !this.gold) { if (!bot && !(this.W.k < (k.said || 0))) { k.said = this.W.k + 80; ev.push({ e: 'locked', i }); } continue; }
       this.W.open.push(id); doors(this.W); ev.push({ e: 'open', d: id, i }); if (D.kind === 'secret') { k.pts += PRIZE.secret; k.gifts++; }
       if (D.kind === 'gold') for (const f of this.W.foes) if (f.kind === 'B') wake(L, this.W, f, ev);
@@ -171,16 +172,16 @@ export class Yule extends Room {
 
   // ---------- the result ----------
   finish() {
-    const S = this.S; this.phase = 'over'; this.turnEnds = 0; const rank = this.men.map((_, i) => i).sort((a, b) => this.men[b].pts - this.men[a].pts); this.send({ t: 'over', n: S.id, rank, men: this.men.map((k) => ({ pts: k.pts, pops: k.pops, falls: k.falls, gifts: k.gifts, saves: k.saves })), secs: Math.round((this.W.k * BEAT) / 1000) }); this.save();
+    const S = this.S; this.phase = 'over'; this.turnEnds = 0; const rank = this.men.map((_, i) => i).sort((a, b) => this.men[b].pts - this.men[a].pts); this.ends = { rank, men: this.men.map((k) => ({ pts: k.pts, pops: k.pops, falls: k.falls, gifts: k.gifts, saves: k.saves })), secs: Math.round((this.W.k * BEAT) / 1000) }; this.send({ t: 'over', n: S.id, ...this.ends }); this.save();
     this.settle({ rows: rank.map((i) => { const p = S.players[i]; return { id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, team: 0, key: this.men[i].pts }; }), star: this.star() });
   }
   /** Two extra points in the Family Cup for whoever found the most presents. */
   star() { const l = this.men.map((k, i) => [k.gifts, this.S.players[i]]).filter((q) => !q[1].bot).sort((a, b) => b[0] - a[0]); return l.length && l[0][0] && (!l[1] || l[0][0] > l[1][0]) ? { id: l[0][1].id, icon: '🎁' } : null; }
 
   // ---------- surviving a reload ----------
-  keeps() { return this.S && { snap: { S: this.S, W: pack(this.W), phase: this.phase, base: this.base, turn: this.turn, turnEnds: this.turnEnds, gold: this.gold, check: this.check, won: this.won, sprung: this.sprung, men: this.men.map(({ mind, ...k }) => ({ ...k, taken: [...k.taken] })) } }; }
+  keeps() { return this.S && { snap: { S: this.S, W: pack(this.W), phase: this.phase, base: this.base, turn: this.turn, turnEnds: this.turnEnds, gold: this.gold, check: this.check, won: this.won, sprung: this.sprung, ends: this.ends, men: this.men.map(({ mind, ...k }) => ({ ...k, taken: [...k.taken] })) } }; }
   restore({ snap }) {
-    const now = Date.now(); Object.assign(this, { S: snap.S, W: snap.W, phase: snap.phase, base: snap.base, turn: snap.turn, turnEnds: snap.turnEnds, gold: snap.gold, check: snap.check, won: snap.won, sprung: snap.sprung, puds: [], ev: [], held: false, until: now + 5000, lined: now });
+    const now = Date.now(); Object.assign(this, { S: snap.S, W: snap.W, phase: snap.phase, base: snap.base, turn: snap.turn, turnEnds: snap.turnEnds, gold: snap.gold, check: snap.check, won: snap.won, sprung: snap.sprung, ends: snap.ends, puds: [], ev: [], held: false, until: now + 5000, lined: now });
     this.men = snap.men.map((k, i) => ({ ...k, taken: new Set(k.taken), mind: newMind(this.S.players[i].bot || 'normal'), heard: now + 6000, away: false })); this.goAt = now + 2600 - this.W.k * BEAT;
     if (this.phase === 'play' || this.phase === 'grid') { if (this.S.heats) this.phase = 'pass'; else this.phase = 'grid'; this.base = this.W.k; this.goAt = now + COUNT - this.base * BEAT; } // a moment to get your thumbs back in place
   }

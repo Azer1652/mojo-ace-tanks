@@ -98,6 +98,21 @@ Christmas boxing with dirty tricks. Santa, Mrs. Claus, a snowman, a nutcracker, 
 
 To add a boxer, model the parts in `art/box.py` and describe them in `js/box/men.js`. A dirty trick is one line in `js/box/tricks.js`, and a picture of it in `js/box/view.js`.
 
+### Yule Nukem
+
+A shooter as in the nineties, big pixels and all. The toys in Santa's workshop have gone mad. Fight your way in together, find the golden bauble that opens the gate, and crack the Nutcracker King. There is no blood: toys burst into wrapping paper, and people only get gift-wrapped.
+
+- **Left thumb walks, right thumb slides to turn.** The red button shoots, and you can go on turning with the thumb that holds it. Aiming up and down goes by itself.
+- **Three weapons:** a snowball gun that never runs out, a candy cane shotgun for close by, and a pudding launcher for a whole group at once. You find the last two on the way.
+- **Three kinds of toys:** wind-up soldiers lift their gun before they shoot, so step aside. Jack-in-the-boxes crouch before they jump. Rubber ducks run at you and burst, also next to other toys.
+- **Together, up to eight.** The more people, the tougher the toys. Someone who is gift-wrapped is free again when a friend stands next to them for a moment. Alone you start again at the last checkpoint. Whatever lies on the floor is there for everybody, so nobody has to race for it.
+- **Some walls are not what they seem.**
+- **One phone:** everybody plays in turn, and carries on where the last one stopped.
+- **For beginners:** *Aim and shoot for me* does just that, and an arrow shows the way. 💪 gives someone harder hits and a thicker coat.
+- **With a keyboard:** W A S D walks, the mouse turns and shoots, or use the arrow keys and space. 1, 2 and 3 choose a weapon.
+
+The workshop is drawn in letters at the top of `js/yule/level.js`; `npm test` checks that everybody can get everywhere. The toys and weapons are modelled in `art/yule.py`, and the phone turns the toys into pixels by itself.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -191,6 +206,18 @@ Silent Fight:
 | `js/box/view.js`, `js/box/figure.js`, `js/box/men.js` | The ring and the camera, how clay moves and comes apart, and who is who. |
 | `js/box/lines.js`, `js/box/sounds.js` | What Ding and Dong have to say about it, and what it sounds like. |
 
+Yule Nukem:
+
+| File | Job |
+| --- | --- |
+| `js/yule/level.js`, `js/yule/world.js` | The workshop, drawn in letters, and what is where: walls, steps, doors, belts, the way to somewhere. |
+| `js/yule/hero.js`, `js/yule/arms.js` | Walking, and the weapons. Each phone does this for its own player, so that it answers at once. |
+| `js/yule/foes.js` | What the toys and the King do. Only the host works that out. |
+| `js/yule/host.js`, `js/yule/bot.js` | The referee: who popped what, doors, checkpoints, whose turn it is. And the elves. |
+| `js/yule/play.js`, `js/yule/pads.js`, `js/yule/bar.js`, `css/yule.css` | The picture on your own phone, the thumbs, and the bar with your face in it. |
+| `js/yule/view.js`, `js/yule/build.js`, `js/yule/paint.js`, `js/yule/bake.js` | The camera, the building, its wallpaper dot by dot, and how models become pixels. |
+| `js/yule/sounds.js` | Bangs, corks, quacks and the King's temper. |
+
 ### Models
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
@@ -207,7 +234,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf` or `box`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box` or `yule`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -225,6 +252,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/game.e2e.cjs` | The usual tests for any game: alone, on a shared phone, and on several devices. See below. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
+| `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, and three friends who help each other up. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.

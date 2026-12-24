@@ -6,13 +6,14 @@ import { createHash } from 'node:crypto';
 import { SHEETS, MADE } from '../js/soundlist.js';
 import { SONGS, SETS, compose } from '../js/music.js';
 import { names } from '../js/samples.js';
+import { names as yuleNames } from '../js/yule/sounds.js';
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 test('the files are the ones the list was made for, and small', () => {
   let all = 0; assert.deepEqual(readdirSync(new URL('../sounds', import.meta.url)).filter((f) => f.endsWith('.mp3')).sort(), Object.keys(SHEETS).map((f) => f + '.mp3').sort());
   for (const f of Object.keys(SHEETS)) { const u = new URL(`../sounds/${f}.mp3`, import.meta.url); all += statSync(u).size; assert.equal(createHash('sha1').update(readFileSync(u)).digest('hex').slice(0, 8), MADE[f], f + ': run art/sound/build.py again'); }
-  assert.ok(all < 2.1e6, `everything together: ${all}`);
+  assert.ok(all < 2.4e6, `everything together: ${all}`);
 });
 test('every name is in one file only, and sounds do not overlap', () => {
   const seen = new Set();
@@ -20,7 +21,7 @@ test('every name is in one file only, and sounds do not overlap', () => {
 });
 test('every sound the games ask for by name is there', () => {
   const have = names(), ask = (src, re) => [...src.matchAll(re)].map((m) => m[1]); let n = 0;
-  for (const f of ['js/audio.js', 'js/race/sounds.js', 'js/golf/sounds.js', 'js/box/sounds.js', 'js/game.js']) for (const name of ask(read(f), /\b(?:S|drone)\('(\w+)'/g)) { assert.ok(have[name] || name === 'boom', `${f} asks for ${name}`); n++; } assert.ok(n > 60);
+  for (const f of ['js/audio.js', 'js/race/sounds.js', 'js/golf/sounds.js', 'js/box/sounds.js', 'js/yule/sounds.js', 'js/game.js']) for (const name of ask(read(f), /\b(?:S|drone)\('(\w+)'/g)) { assert.ok(have[name] || name === 'boom', `${f} asks for ${name}`); n++; } assert.ok(n > 60); for (const name of Object.values(yuleNames)) assert.ok(have[name], 'yule asks for ' + name);
   const audio = read('js/audio.js'); for (const name of [...ask(audio, /^ {2}(\w+): '[a-z ]+'/gm), 'boom1', 'boom2', 'boom3', 'fire', 'firebig', 'gold', 'spark', 'slip', 'trample', 'bonk', 'hit', 'putt', 'chip', 'motor1', 'motor2', 'motor3']) assert.ok(have[name], name);
 });
 test('all bars of all carols add up, and so do the chords', () => {

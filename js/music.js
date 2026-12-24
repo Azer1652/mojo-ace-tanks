@@ -33,7 +33,7 @@ export const SONGS = {
 export const SETS = {
   home: [['silent', 'calm'], ['tree', 'calm'], ['angels', 'calm']], tanks: [['deck', 'march'], ['king', 'march'], ['rest', 'march']], race: [['jingle', 'polka'], ['ding', 'polka'], ['wish', 'waltz']],
   kart: [['bells', 'chase'], ['jingle', 'polka'], ['deck', 'polka']], golf: [['wish', 'lounge'], ['tree', 'lounge'], ['ding', 'lounge'], ['king', 'lounge']],
-  box: [['bells', 'chase'], ['king', 'march'], ['jingle', 'polka'], ['rest', 'march']],
+  box: [['bells', 'chase'], ['king', 'march'], ['jingle', 'polka'], ['rest', 'march']], yule: [['rest', 'drive'], ['bells', 'chase'], ['king', 'drive'], ['deck', 'drive']],
 };
 // Seconds per beat, how much later the second half of a beat comes, and how the tune is handed around: per pass, [instrument, keys higher, loudness].
 const STYLES = {
@@ -42,6 +42,7 @@ const STYLES = {
   polka: { beat: 0.29, late: 0, lead: [[['clarinet', 0, 0.42], ['bells', 12, 0.24]], [['brass', 0, 0.5], ['bells', 12, 0.3]]] },
   waltz: { beat: 0.29, late: 0, lead: [[['clarinet', 12, 0.4], ['bells', 12, 0.26]], [['brass', 0, 0.5], ['flute', 12, 0.24], ['bells', 12, 0.28]]] },
   chase: { beat: 0.31, late: 0, lead: [[['celesta', 12, 0.4], ['pluck', 0, 0.5]], [['bells', 12, 0.32], ['brass', 0, 0.42]]] },
+  drive: { beat: 0.36, late: 0, lead: [[['pluck', 0, 0.5], ['clarinet', 0, 0.36]], [['brass', 0, 0.5], ['bells', 12, 0.22]]] },
   lounge: { beat: 0.56, late: 0.13, lead: [[['vibes', 0, 0.62]], [['clarinet', 0, 0.4], ['celesta', 12, 0.16]], [['flute', 12, 0.34], ['vibes', 0, 0.34]]] },
 };
 
@@ -92,6 +93,12 @@ const band = {
     if (more > 1) { for (const n of a) put('strings', n, at, len, 0.1); put('tuba', near(h[0], 31), at, 1.2, 0.4); hit('kick', at, 0.24); hit('snare', at + 2, 0.12); }
     if (more > 2) { hit('kick', at + 1.5, 0.16); for (let k = 0; k < 6; k++) put('pluck', [a[0], a[1], a[2], a[0] + 12, a[2], a[1]][k], at + k / 2, 0, 0.22); if (full >= 1) for (const n of a) put('brass', n, at, 0.5, 0.12); }
     if (end) for (let k = 0; k < 4; k++) hit('snare', at + 1 + k / 2, 0.08 + k * 0.03);
+  },
+  // As in the shooters of the nineties: a bass that gallops, and drums that will not stop.
+  drive({ put, hit, near, h, len, at, c, bar, full, chord, end, first }) {
+    const root = near(h[0], 28), a = chord(52);
+    for (let k = 0; k < len; k++) { const b = c + k, p = at + k; put('bass', root, p, 0, 0.6); put('bass', root, p + 0.5, 0, 0.42); put('bass', root, p + 0.75, 0, 0.36); if (!first) { put('tuba', near(h[0], 31), p, 0.4, 0.3); hit(b % 2 ? 'snare' : 'kick', p, b % 2 ? 0.17 : 0.27); if (b % 4 === 2) hit('kick', p + 0.5, 0.18); } hit('hat', p, 0.07); hit('hat', p + 0.5, 0.05); if (full >= 1) { hit('sleigh', p, 0.08); for (const n of [a[0], a[2]]) put('strings', n, p, 0.45, 0.1); } }
+    if (c === 0 && bar % 8 === 0 && !first) hit('crash', at, 0.12); if (end || (first && bar === 1)) for (let k = 0; k < 4; k++) hit('snare', at + len - 1 + k / 4, 0.09 + k * 0.03);
   },
   lounge({ put, hit, near, h, len, at, c, T, bar, full, chord }) {
     const root = near(h[0], 31), a = chord(53);
