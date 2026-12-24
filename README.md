@@ -181,6 +181,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
 | `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart` or `golf`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:screens` | All of the tests in a browser below, or one group of them: tanks, evening, touch, race, kart, golf or trouble. GitHub runs them on every change. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
@@ -188,6 +189,8 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |
 | `tests/live.e2e.cjs` | All four games over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
+| `tests/net.e2e.cjs` | The host's phone stands still and then stutters just as a race begins. The other phone must find its way back. |
+| `tests/mishap.e2e.cjs` | Something breaks while a game is being built. It must start all the same. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 

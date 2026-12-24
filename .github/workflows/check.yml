@@ -44,10 +44,27 @@ jobs:
           test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 4
           for g in race kart golf; do npm run -s test:evening -- $((GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} $g || touch "$RUNNER_TEMP/bad" & done; wait; test ! -e "$RUNNER_TEMP/bad"
 
+  screens:
+    name: On the screen, ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tanks, evening, touch, race, kart, golf, trouble]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Get the browser
+        run: npm i --silent --prefix "$RUNNER_TEMP/pw" playwright peer && "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Play
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/screens.mjs ${{ matrix.part }}
+
   # Macs are scarce. Safari's engine also runs on Linux, only without a way to other phones, so there the test server passes the messages on.
   safari:
     name: Safari's engine, ${{ matrix.part }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # the newer one does not have it
     timeout-minutes: 20
     strategy:
       fail-fast: false

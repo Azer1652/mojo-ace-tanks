@@ -301,16 +301,16 @@ test('shots play one at a time, and the order rotates', () => {
   const S = match({ roster: roster(5) }), firsts = [];
   for (let r = 0; r < 3; r++) {
     sim.applyMoves(S, []);
-    sim.startRound(S, sim.activeIds(S).map((id) => botCommand(S, id, 'normal')));
-    const order = []; let more = true;
+    const plans = sim.activeIds(S).map((id) => botCommand(S, id, 'normal')); sim.startRound(S, plans);
+    const order = [], late = new Set(); let more = true; // knocked out before you could put on your armour or drink your cocoa: then you are skipped
     while (more) {
       const flying = new Set(S.proj.map((b) => b.o));
       more = sim.stepRound(S);
-      for (const e of S.events) if (e.e === 'fire' || e.e === 'heal' || e.e === 'shield') { assert.equal(flying.size, 0, 'fired while another shell was in the air'); order.push(e.i); }
+      for (const e of S.events) if (e.e === 'fire' || e.e === 'heal' || e.e === 'shield') { assert.equal(flying.size, 0, 'fired while another shell was in the air'); order.push(e.i); } else if (e.e === 'ko' && !order.includes(e.i) && sim.onSelf(WEAPONS[plans[e.i].w])) late.add(e.i);
       assert.ok(new Set(S.proj.map((b) => b.o)).size <= 1);
       S.events.length = 0;
     }
-    assert.deepEqual(order, [0, 1, 2, 3, 4].map((k) => (k + r) % 5)); firsts.push(order[0]);
+    const want = [0, 1, 2, 3, 4].map((k) => (k + r) % 5); assert.deepEqual(order, want.filter((k) => !late.has(k))); firsts.push(want[0]);
     sim.finishRound(S);
   }
   assert.deepEqual(firsts, [0, 1, 2]);
