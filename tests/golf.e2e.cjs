@@ -31,12 +31,16 @@ const errs = [];
     }); assert.deepEqual(bad, [], what);
   };
   /** Drags back like a person would, for the putt that an elf of this level would make. */
+  const ball = (p) => p.evaluate(() => { const g = window.__game.game, b = g.balls.get(g.turn); return g.view.spot(b.x, b.z); });
+  /** Once the view has come to rest: where the ball is on the screen. */
+  const settled = (p) => until('the view comes to rest', async () => { const a = await ball(p); await p.waitForTimeout(120); const c = await ball(p); return a && c && Math.hypot(a.x - c.x, a.y - c.y) < 1.5 && c; });
   const swing = async (p, level = 'hard') => {
+    await settled(p);
     const g = await p.evaluate(async (level) => {
       const { decide } = await import('./js/golf/bot.js'), { cupOf, speedOf } = await import('./js/golf/sim.js'), { game: g } = window.__game, ball = g.balls.get(g.turn), hit = decide(g.C, ball, level, cupOf(g.who(g.turn).boost), Math.ceil(g.now()) + 30), v = Math.hypot(hit.vx, hit.vz); let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (speedOf(m) < v) lo = m; else hi = m; }
-      const full = Math.max(110, Math.min(210, Math.min(innerWidth, innerHeight) * 0.42)), a = Math.atan2(hit.vx, hit.vz) - g.view.yaw, L = 10 + Math.max(0.09, lo) * (full - 10); return { dx: Math.sin(a) * L, dy: Math.cos(a) * L, id: g.turn, n: ball.n, a, L };
+      const at = g.view.spot(ball.x, ball.z), full = g.reach(at.y), a = Math.atan2(hit.vx, hit.vz) - g.view.yaw, L = 10 + Math.max(0.09, lo) * (full - 10); return { dx: Math.sin(a) * L, dy: Math.cos(a) * L, id: g.turn, n: ball.n, a, L, x: at.x, y: at.y };
     }, level);
-    const x = Math.min(w - 8 - Math.max(0, g.dx), Math.max(8 - Math.min(0, g.dx), w * 0.5)), y = Math.min(h - 8 - Math.max(0, g.dy), Math.max(60 - Math.min(0, g.dy), h * 0.5));
+    const { x, y } = g;
     await T(p, 'touchStart', [[x, y]]); for (let k = 1; k <= 5; k++) await T(p, 'touchMove', [[x + (g.dx * k) / 5, y + (g.dy * k) / 5]]); return g;
   };
   const release = (p) => T(p, 'touchEnd', []);
@@ -52,10 +56,16 @@ const errs = [];
     const p = await open('Arthur'); await p.click('#b-solo'); await golf(p); await snap(p, 'lobby'); await p.click('#b-start');
     let s = await mine(p); await p.waitForTimeout(500); await tidy(p, 'at the tee'); await snap(p, 'tee');
     // Changing your mind costs nothing.
-    const cx = w / 2, cy = h * 0.5; await T(p, 'touchStart', [[cx, cy]]); await T(p, 'touchMove', [[cx - 30, cy + 80]]); await p.waitForTimeout(250); s = await st(p); assert.ok(s.aim && s.aim.pull > 0.3, 'pulled back'); assert.ok(s.aim.yaw < s.yaw, 'finger left, ball right'); await tidy(p, 'while aiming'); await snap(p, 'aim');
+    const { x: cx, y: cy } = await settled(p); assert.ok(cx > 40 && cx < w - 40 && cy > 60 && h - cy > 100, `the ball has room around it: ${cx} ${cy}`); await T(p, 'touchStart', [[cx + 20, cy - 12]]); await release(p); /* a tap does nothing */ await T(p, 'touchStart', [[cx, cy]]); await T(p, 'touchMove', [[cx - 30, cy + 80]]); await p.waitForTimeout(250); s = await st(p); assert.ok(s.aim && s.aim.pull > 0.3, 'pulled back'); assert.ok(s.aim.yaw < s.yaw, 'finger left, ball right'); await tidy(p, 'while aiming'); await snap(p, 'aim');
     await T(p, 'touchMove', [[cx, cy + 3]]); await release(p); await p.waitForTimeout(200); s = await st(p); assert.equal(s.aim, null); assert.equal(s.balls.find((q) => q[0] === s.turn)[3], 0, 'no stroke'); console.log('ok cancel');
-    // Two fingers look around, and never putt.
-    await T(p, 'touchStart', [[cx - 40, cy], [cx + 40, cy]]); for (let k = 1; k <= 6; k++) await T(p, 'touchMove', [[cx - 40 - k * 5, cy - k * 8], [cx + 40 + k * 5, cy + k * 8]]); await release(p); const t = await st(p); assert.ok(Math.abs(t.yaw - s.yaw) > 0.3 && t.zoom < s.zoom, 'turned and closer'); assert.equal(t.balls.find((q) => q[0] === t.turn)[3], 0); console.log('ok camera');
+    // One finger that starts anywhere else turns the view with it, and never putts or zooms.
+    for (const [x, y, dx] of [[w * 0.2, h * 0.3, 90], [w * 0.8, h * 0.72, -90], [cx + 75, cy, 60]]) { const a = await st(p); await T(p, 'touchStart', [[x, y]]); for (let k = 1; k <= 6; k++) await T(p, 'touchMove', [[x + (dx * k) / 6, y + k * 12]]); const m = await st(p); assert.equal(m.aim, null, 'no putt'); await release(p); const c = await st(p); assert.ok((c.yaw - a.yaw) * Math.sign(dx) > 0.3, 'the view turns along'); assert.equal(c.zoom, a.zoom, 'and comes no closer'); assert.equal(c.balls.find((q) => q[0] === c.turn)[3], 0); }
+    { // What was under the finger moves along with it.
+      const far = () => p.evaluate(() => { const g = window.__game.game, b = g.balls.get(g.turn), v = g.view, a = v.dir; window.__far = window.__far || [b.x + Math.sin(a) * 9, b.z + Math.cos(a) * 9]; const s = v.spot(...window.__far); return s && s.x; }); await settled(p); const a = await far(); await T(p, 'touchStart', [[w * 0.3, h * 0.3]]); for (let k = 1; k <= 5; k++) await T(p, 'touchMove', [[w * 0.3 + k * 5, h * 0.3]]); await p.waitForTimeout(500); const c = await far(); await release(p); assert.ok(c > a + 8, `the course goes where the finger goes: ${a} ${c}`); console.log('ok one finger turns');
+    }
+    await settled(p); await snap(p, 'turned'); s = await st(p);
+    // Two fingers only come closer, and never putt.
+    await T(p, 'touchStart', [[cx - 40, cy], [cx + 40, cy]]); for (let k = 1; k <= 6; k++) await T(p, 'touchMove', [[cx - 40 - k * 5, cy - k * 8], [cx + 40 + k * 5, cy + k * 8]]); await release(p); const t = await st(p); assert.ok(t.yaw === s.yaw && t.zoom < s.zoom * 0.95, 'closer, not turned'); assert.equal(t.balls.find((q) => q[0] === t.turn)[3], 0); console.log('ok camera');
     await p.locator('.gf-eye').tap(); await p.waitForTimeout(1200); await tidy(p, 'the whole hole'); await snap(p, 'whole'); await p.locator('.gf-eye').tap();
     for (let k = 0; k < 3; k++) {
       s = await finish(p); s = await until('card or results', async () => { const q = await st(p); return (q.card || q.results) && q; });

@@ -10,6 +10,7 @@ import { total, parOf, standings, aces, praise, versus, star } from './score.js'
 import { golf } from './sounds.js';
 
 const DEAD = 0.07; // a pull shorter than this is no putt
+const GRAB = 52; // how close to the ball a finger has to land to pull it back, in pixels: a fingertip is much bigger than a ball
 const REST = 0.9; // seconds between one player's ball coming to rest and the next one's turn; your own next putt can follow at once
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -18,14 +19,14 @@ export class Golf extends Play {
     super(view, send, on);
     Object.assign(this, { S: null, C: null, balls: new Map(), turn: null, aim: null, trail: null, whole: false, t0: 0, until: 0, acted: 0, pause: 0, ready: new Set(), learnt: false, ending: 0, tourTill: 0, said: '' });
     const box = (this.box = el('div', '')); box.id = 'golf'; box.hidden = true;
-    this.ring = el('div', 'gf-ring'); this.knob = el('div', 'gf-knob'); this.band = el('div', 'gf-band'); this.hint = el('div', 'gf-hint'); this.card = el('div', 'gf-card'); this.power = el('div', 'gf-power'); this.bar = el('i', ''); this.power.append(this.bar);
-    this.hint.append(el('i', ''), el('b', '')); for (const e of [this.ring, this.knob, this.band, this.hint, this.card, this.power]) { e.hidden = true; box.append(e); }
+    this.ring = el('div', 'gf-ring'); this.knob = el('div', 'gf-knob'); this.band = el('div', 'gf-band'); this.hint = el('div', 'gf-hint'); this.card = el('div', 'gf-card'); this.power = el('div', 'gf-power'); this.bar = el('i', ''); this.power.append(this.bar); this.grab = el('div', 'gf-grab');
+    this.hint.append(el('i', ''), el('b', '')); for (const e of [this.grab, this.ring, this.knob, this.band, this.hint, this.card, this.power]) { e.hidden = true; box.append(e); }
     $('hud').append(box);
     const b = (this.eyeBtn = el('button', 'round gf-eye')); b.type = 'button'; b.hidden = true; b.setAttribute('aria-label', 'See the whole hole'); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 21V3l10 4.500L8 12"/><ellipse cx="9" cy="20" rx="6" ry="1.800"/></svg>'; b.onclick = () => { this.whole = !this.whole; sfx.tap(); this.drop(); this.status(); }; $('side').append(b);
     this.listen();
   }
   enter() { super.enter(); this.box.hidden = false; this.eyeBtn.hidden = false; }
-  leave() { super.leave(); this.S = null; this.balls.clear(); this.drop(); this.box.hidden = this.eyeBtn.hidden = this.card.hidden = this.hint.hidden = true; $('chips').replaceChildren(); $('status').hidden = true; $('clock').hidden = true; }
+  leave() { super.leave(); this.S = null; this.balls.clear(); this.drop(); this.box.hidden = this.eyeBtn.hidden = this.card.hidden = this.hint.hidden = this.grab.hidden = true; $('chips').replaceChildren(); $('status').hidden = true; $('clock').hidden = true; }
   speaker() { return [...this.seats].find((id) => this.S && this.S.players.some((p) => p.id === id)) || null; }
 
   // ---------- messages ----------
@@ -99,7 +100,14 @@ export class Golf extends Play {
     if (this.steer(dt)) this.preview();
     const p = this.turn && this.who(this.turn), watch = this.watching(); this.around(tick, watch || this.turn);
     this.view.frame(dt, { balls: this.balls, tick, turn: this.turn, watch, aim: this.aim, trail: this.trail, whole: this.whole || (!this.turn && !watch), tour: !!this.tourTill && performance.now() < this.tourTill, cup: p ? cupOf(p.boost) : CUP });
+    // The ring around the ball that says: this is what you pull. It sits still while the view turns around it.
+    const b = p && !this.aim && !this.whole && this.can() && this.balls.get(p.id), at = b && this.view.spot(b.x, b.z); this.grab.hidden = !at; if (at) this.grab.style.transform = this.hint.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px)`;
+    this.hint.hidden = !at || this.learnt; if (!this.hint.hidden) this.hint.style.setProperty('--l', `${Math.round(clamp(this.reach(at.y) * 0.6, 50, 92))}px`);
   }
+  /** Is this place on the screen on, or next to, the ball that may be putted now? */
+  onBall(x, y, near) { const b = this.turn && this.balls.get(this.turn), at = b && this.view.spot(b.x, b.z); return !!at && Math.hypot(at.x - x, at.y - y) < Math.max(near, at.r * 1.5); }
+  /** How far to pull for a full putt, starting this high on the screen: there has to be room for it below. */
+  reach(y) { return clamp(Math.min(innerWidth, innerHeight) * 0.42, 90, Math.max(90, Math.min(210, innerHeight - y - 16))); }
   /** The ball rolling, and the windmill and the train, louder from close by. */
   around(tick, id) {
     const b = this.balls.get(id), was = this.heardAt || 0; this.heardAt = tick; if (!b || this.demo || tick <= was || tick - was > 60) return;
@@ -163,13 +171,12 @@ export class Golf extends Play {
     const e = $('status'), S = this.S; if (!S) return;
     const mine = this.mine(), p = this.turn && this.who(this.turn), b = p && this.balls.get(p.id); let text = '';
     if (S.phase === 'play' && !this.aim) {
-      if (p && !b.roll) text = this.whole ? 'Tap to go back' : b.n >= this.C.limit - 1 ? 'Last stroke! Make it count' : mine.length > 1 ? `${p.name}: drag back, let go` : this.learnt ? '' : 'Drag back, let go';
+      if (p && !b.roll) text = this.whole ? 'Tap to go back' : b.n >= this.C.limit - 1 ? 'Last stroke! Make it count' : mine.length > 1 ? `${p.name}: pull the ball` : this.learnt ? '' : 'Pull the ball, let go';
       else if (!mine.length) text = this.seats.size ? 'You join in at the next hole' : '';
       else if (mine.every((q) => this.balls.get(q.id).done && !this.balls.get(q.id).roll)) { const n = S.players.filter((q) => !this.balls.get(q.id).done || this.balls.get(q.id).roll).length; text = n ? `Waiting for ${many(n, 'player')}` : ''; }
     }
     if (this.aim) text = this.aim.pull < DEAD ? 'Let go here to cancel' : '';
     if (text !== this.said) { this.said = text; e.textContent = text; } e.hidden = !text; e.classList.toggle('gf-turn', !!p && mine.length > 1 && !this.aim); if (p) e.style.setProperty('--c', css(COLORS[p.color % 8].hex));
-    this.hint.hidden = !(p && !b.roll && !this.learnt && !this.aim && !this.whole && S.phase === 'play');
   }
   /** The scorecard between two holes. */
   showCard() {
@@ -237,30 +244,27 @@ export class Golf extends Play {
     putt(b, vx, vz, tick); this.learnt = this.touched = true; this.whole = false; golf.putt(a.pull); buzz(20); this.chips(); this.status(); this.sent = { id, m, again: 0 }; this.send(id, m);
   }
   listen() {
-    const cv = $('view'), pts = new Map(); let two = null, turnOnly = false, held = false; this.keys = new Set(); // held: some fingers of a pinch are still down
-    const live = () => this.active && !this.demo && this.S, full = () => clamp(Math.min(innerWidth, innerHeight) * 0.42, 110, 210);
+    const cv = $('view'), pts = new Map(); let apart = 0; this.keys = new Set(); // apart: how far two fingers were from each other
+    const live = () => this.active && !this.demo && this.S;
     const show = () => { const p = this.pull; if (!p) return; const L = Math.hypot(p.dx, p.dy); this.ring.hidden = this.knob.hidden = this.band.hidden = false; this.ring.style.transform = `translate(${p.x}px,${p.y}px)`; this.knob.style.transform = `translate(${p.x + p.dx}px,${p.y + p.dy}px)`; this.band.style.transform = `translate(${p.x}px,${p.y}px) rotate(${Math.atan2(p.dy, p.dx)}rad)`; this.band.style.width = `${L}px`; };
+    // A finger that lands on your ball pulls it back. A finger anywhere else turns the view, always. Two fingers only bring it closer.
     cv.addEventListener('pointerdown', (e) => {
       if (!live()) return; $('emotes').hidden = true;
       if (this.tourTill) { this.tourTill = 0; this.view.tour = 1; } // seen enough
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ }
-      turnOnly = e.button === 2 || e.shiftKey;
-      if (pts.size === 2) { this.drop(); two = null; } else if (pts.size === 1 && !turnOnly && !this.whole && this.can()) { this.pull = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; } else if (pts.size === 1 && this.whole && this.can()) { this.whole = false; this.status(); }
+      if (pts.size > 1) { apart = 0; return this.drop(); }
+      if (!this.can()) return; if (this.whole) { this.whole = false; return this.status(); }
+      if (e.button !== 2 && !e.shiftKey && this.onBall(e.clientX, e.clientY, e.pointerType === 'mouse' ? 30 : GRAB)) this.pull = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, full: this.reach(e.clientY) };
     });
     cv.addEventListener('pointermove', (e) => {
-      const p = pts.get(e.pointerId); if (!p || !live()) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-      if (pts.size === 2) { // turn with two fingers, pinch to come closer
-        const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = Math.atan2(a.y - b.y, a.x - b.x), mx = (a.x + b.x) / 2;
-        if (two) { let t = r - two.r; t -= Math.round(t / (2 * Math.PI)) * 2 * Math.PI; this.view.turnBy += t * 1.2 + (mx - two.mx) * 0.006; this.view.zoom = clamp((this.view.zoom * two.d) / Math.max(20, d), 0.6, 2.2); } two = { d, r, mx }; return;
-      }
-      if (turnOnly) { this.view.turnBy += dx * 0.008; this.view.zoom = clamp(this.view.zoom * (1 + dy * 0.003), 0.6, 2.2); return; }
-      if (!this.pull && !this.whole && !held && pts.size === 1 && this.can()) this.pull = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; // the finger was here before the ball lay still
-      const q = this.pull; if (!q || q.id !== e.pointerId) return; if (!this.can()) return this.drop();
-      q.dx = e.clientX - q.x; q.dy = e.clientY - q.y; const L = Math.hypot(q.dx, q.dy), pull = clamp((L - 10) / (full() - 10), 0, 1); if (L < 4 && !this.aim) return;
+      const p = pts.get(e.pointerId); if (!p || !live()) return; const dx = e.clientX - p.x; p.x = e.clientX; p.y = e.clientY;
+      if (pts.size > 1) { const [a, b] = [...pts.values()], d = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)); if (apart) this.view.zoom = clamp((this.view.zoom * apart) / d, 0.6, 2.2); apart = d; return; }
+      const q = this.pull; if (!q) { if (!this.whole) this.view.swing(dx * 0.008); return; } if (q.id !== e.pointerId) return; if (!this.can()) return this.drop();
+      q.dx = e.clientX - q.x; q.dy = e.clientY - q.y; const L = Math.hypot(q.dx, q.dy), pull = clamp((L - 10) / (q.full - 10), 0, 1); if (L < 4 && !this.aim) return;
       // Back on the screen is back on the grass, as seen from behind the ball.
       const y = this.view.yaw + (L > 3 ? Math.atan2(q.dx, q.dy) : 0); this.aiming(y, pull); show();
     });
-    const up = (e, cancel) => { const mine = this.pull && this.pull.id === e.pointerId; pts.delete(e.pointerId); two = null; if (pts.size) held = true; else if (held) { held = false; return this.drop(); } if (!mine) return; if (cancel || !live()) this.drop(); else this.shoot(); };
+    const up = (e, cancel) => { const mine = this.pull && this.pull.id === e.pointerId; pts.delete(e.pointerId); apart = 0; if (!mine) return; if (cancel || !live()) this.drop(); else this.shoot(); };
     cv.addEventListener('pointerup', (e) => up(e)); cv.addEventListener('pointercancel', (e) => up(e, true));
     cv.addEventListener('contextmenu', (e) => { if (live()) e.preventDefault(); });
     cv.addEventListener('wheel', (e) => { if (live()) this.view.zoom = clamp(this.view.zoom * (1 + e.deltaY * 0.001), 0.6, 2.2); }, { passive: true });

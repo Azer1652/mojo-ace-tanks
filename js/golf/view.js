@@ -100,6 +100,13 @@ export class View extends Scene3D {
   // ---------- things Play asks for ----------
   /** Look this way, from behind the ball. */
   face(yaw) { this.heading = yaw; this.turnBy = 0; }
+  /** A finger turns the view: it follows at once. */
+  swing(by) { this.turnBy += by; this.led = 0.25; }
+  /** Where on the screen a ball at this place is, and how big: { x, y, r }. Nothing if it cannot be seen. */
+  spot(x, z) {
+    const y = height(this.course, x, z) + R, v = (this.v3 || (this.v3 = new T.Vector3())).set(x, y, z), d = v.distanceTo(this.camera.position); v.project(this.camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
+    return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h, r: ((R / d) * this.h) / 2 / Math.tan((this.camera.fov * Math.PI) / 360) };
+  }
   /** Which way is "away from you" on the screen? */
   get yaw() { return this.heading + this.turnBy; }
   say(id, face) { const k = this.kit.get(id); if (!k) return; k.em.textContent = face; k.em.classList.remove('on'); void k.em.offsetWidth; k.em.classList.add('on'); }
@@ -190,8 +197,8 @@ export class View extends Scene3D {
     // Behind the ball.
     if (b) { const y = height(C, b.x, b.z), k = b.roll ? 1 - Math.exp(-dt * 7) : 1 - Math.exp(-dt * 6); if (this.fresh) this.at.set(b.x, y, b.z); else if (!b.in && !b.pipe) this.at.lerp(this.v2 = (this.v2 || V()).set(b.x, y, b.z), k); this.shape = lerp(this.shape, b.roll ? 1 : 0, 1 - Math.exp(-dt * 2)); }
     spy.value.set(this.at.x, this.at.y + R, this.at.z, b ? 1 - this.wide : 0);
-    this.dir = this.fresh ? this.yaw : turned(this.dir, this.yaw, 1 - Math.exp(-dt * (g.aim ? 12 : 4.5)));
-    const back = (up ? 10.5 : 9.5) * this.zoom * (1 + this.shape * 0.12), high = (up ? 8.6 : 6) * this.zoom * (1 + this.shape * 0.2), front = up ? 5.6 : 6.6, s = Math.sin(this.dir), c = Math.cos(this.dir);
+    this.dir = this.fresh ? this.yaw : turned(this.dir, this.yaw, 1 - Math.exp(-dt * (this.led > 0 ? 30 : g.aim ? 12 : 4.5))); this.led = Math.max(0, (this.led || 0) - dt);
+    const back = (up ? 10.5 : 9.5) * this.zoom * (1 + this.shape * 0.12), high = (up ? 8.6 : 6) * this.zoom * (1 + this.shape * 0.2), front = up ? 5.6 : 4.8, s = Math.sin(this.dir), c = Math.cos(this.dir);
     const eye = V(this.at.x - s * back, this.at.y + high, this.at.z - c * back), to = V(this.at.x + s * front, this.at.y, this.at.z + c * front);
     // The whole hole: long ways up on an upright screen, sideways on a wide one.
     const w = p.x1 - p.x0 + 3, l = p.z1 - p.z0 + 3, across = !up && l > w * 1.05, a = across ? 1.12 : 1.02, sx = across ? l : w, sz = across ? w : l, asp = this.camera.aspect, need = Math.max(sx / (2 * tan * asp), (sz * Math.sin(a)) / (2 * tan) + (sz * Math.cos(a)) / 2) * (up ? 1.2 : 1.24), mid = V((p.x0 + p.x1) / 2, height(C, 0, (p.z0 + p.z1) / 2) * 0.5, (p.z0 + p.z1) / 2);

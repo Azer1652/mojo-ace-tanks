@@ -74,7 +74,7 @@ Your own phone decides whether something hits you, so you are never hit by somet
 
 Pick **Mini golf** at the top of the lobby and choose 3, 6 or 9 holes. They are drawn from twelve, from a gentle first lane to Santa's workshop. Everyone plays the same hole at the same time, and balls roll right through each other. Fewest strokes wins.
 
-- **To putt,** put a finger anywhere, pull back like a slingshot and let go. The arrow shows direction and strength. Slide back to where you started to cancel. Two fingers turn the view and zoom, and the flag button shows the whole hole. On a computer, use the mouse, or the arrow keys and space.
+- **To putt,** put a finger on your ball, pull back like a slingshot and let go. The arrow shows direction and strength. Slide back to where you started to cancel. One finger anywhere else turns the view, a pinch zooms, and the flag button shows the whole hole. On a computer, use the mouse, or the arrow keys and space.
 - **Ice** is slippery, **deep snow** stops a ball short, **water** costs a stroke, **puddings** bounce you away and **chimneys** are short cuts. The windmill and the train do not wait for anyone.
 - Four strokes over par and you pick up the ball. Anyone who comes in late joins at the next hole, with two over par for each hole they missed.
 - **One phone:** everyone putts once, then it is the next person's turn. You can also play all by yourself.
