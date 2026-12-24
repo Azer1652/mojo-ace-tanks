@@ -53,7 +53,7 @@ test(async (b) => {
   // The host goes back to change something, one time after another. Everyone must be able to play each time.
   const can = (k) => Promise.all(all.map((p) => until(`${p.nick} has the controls in match ${k}`, async () => { const s = await st(p); return !s.demo && s.phase === 'aim' && s.stage === 'move' && s.n === 0; }, 20000)));
   await can(1); for (const p of all) await press(p); await Promise.all(all.map((p) => aim(p, 0)));
-  for (let k = 2; k < 4; k++) { await host.evaluate(() => window.__game.ses.host.toLobby()); await Promise.all(all.map((p) => p.waitForSelector('#lobby:not([hidden])'))); await host.waitForTimeout(700); await host.locator('#settings button', { hasText: k === 2 ? 'Battle royale' : 'Take turns' }).click(); await host.click('#b-start'); if (k === 2) await can(k); else await until('the first player has the controls', async () => (await Promise.all(all.map(st))).some((s) => !s.demo && s.phase === 'aim' && s.n === 0), 20000); }
+  for (let k = 2; k < 4; k++) { await host.evaluate(() => window.__game.ses.host.toLobby()); await Promise.all(all.map((p) => p.waitForSelector('#lobby:not([hidden])'))); await host.waitForTimeout(700); await until('everyone is still on the list', async () => ((await st(host)).roster || []).length === all.length); /* a phone that says nothing for ten seconds is taken off it, until it is back */ await host.locator('#settings button', { hasText: k === 2 ? 'Battle royale' : 'Take turns' }).click(); await host.click('#b-start'); if (k === 2) await can(k); else await until('the first player has the controls', async () => (await Promise.all(all.map(st))).some((s) => !s.demo && s.phase === 'aim' && s.n === 0), 20000); }
   console.log('ok back to the lobby and on');
   return;
   }
