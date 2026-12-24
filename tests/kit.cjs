@@ -15,7 +15,7 @@ async function until(what, fn, ms = 45000) { const from = Date.now(); for (;;) {
 /** A chromium without a graphics chip, in which two pages can find each other. */
 const launch = (more = []) => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', ...more] });
 /** Keeps an eye on the computer. The games count at most a tenth of a second for each picture: with less than ten a second, a page falls behind on the referee. */
-const PACE = () => { const o = (window.__pace = { from: performance.now(), last: performance.now(), steps: 0, lost: 0, worst: 0 }), go = () => { const t = performance.now(), d = t - o.last; o.last = t; o.steps++; o.lost += Math.max(0, d - 100); o.worst = Math.max(o.worst, d); requestAnimationFrame(go); }; requestAnimationFrame(go); };
+const PACE = () => { const o = (window.__pace = { from: performance.now(), last: performance.now(), steps: 0, lost: 0, worst: 0, when: '' }), go = () => { const t = performance.now(), d = t - o.last; o.last = t; o.steps++; o.lost += Math.max(0, d - 100); if (d > o.worst) { const g = window.__game && window.__game.game; o.worst = d; o.when = !g || g.demo ? 'before the match' : g.S && g.clock ? `until ${Math.round(g.clock() / 1000)} s in the race` : 'during the match'; } requestAnimationFrame(go); }; requestAnimationFrame(go); };
 /** A phone. size: [360, 740]. draw: the share of its time for drawing, or [share, least time between two pictures], see light.cjs; 0 for as much as it likes. odd: which messages are wrong. Anything else goes to Playwright. */
 async function phone(b, { size = [360, 740], draw = [0.3, 200], odd = wrong, name = 'phone', ...more } = {}) {
   const p = await (await b.newContext({ viewport: { width: +size[0], height: +size[1] }, hasTouch: true, isMobile: true, ...more })).newPage(); p.nick = name; pages.push(p); p.setDefaultTimeout(60000); // now and then a borrowed computer stands still for half a minute
@@ -50,13 +50,15 @@ const snapper = (folder, first = '') => async (p, name) => { if (folder) await p
 async function tell() {
   for (const p of pages) if (!p.isClosed()) console.error('on', p.nick + ':', await Promise.race([sleep(5000).then(() => 'no answer'), p.evaluate(() => {
     const w = window.__game, g = w && w.game, id = (x) => document.getElementById(x); if (!g) return location.href; const S = g.S, seen = (e) => e && !e.hidden && e.textContent;
-    return JSON.stringify({ screens: [...document.querySelectorAll('.screen, .veil')].filter((e) => !e.hidden).map((e) => e.id).join(), game: document.body.dataset.game, demo: !!g.demo, phase: g.phase, stage: g.stage, n: S && (S.n ?? S.h), clock: S && g.clock ? Math.round(g.clock()) : undefined, link: seen(id('link')) || undefined, status: seen(id('status')) || undefined, ...(({ from, steps, lost, worst }) => ({ 'steps a second': Math.round((steps / (performance.now() - from)) * 1000), 'seconds lost': +(lost / 1000).toFixed(1), 'longest standstill': +(worst / 1000).toFixed(1) }))(window.__pace) });
+    return JSON.stringify({ screens: [...document.querySelectorAll('.screen, .veil')].filter((e) => !e.hidden).map((e) => e.id).join(), game: document.body.dataset.game, demo: !!g.demo, phase: g.phase, stage: g.stage, n: S && (S.n ?? S.h), clock: S && g.clock ? Math.round(g.clock()) : undefined, link: seen(id('link')) || undefined, status: seen(id('status')) || undefined, ...(({ from, steps, lost, worst, when }) => ({ 'steps a second': Math.round((steps / (performance.now() - from)) * 1000), 'seconds lost': +(lost / 1000).toFixed(1), 'longest standstill': +(worst / 1000).toFixed(1), when }))(window.__pace) });
   }).catch((e) => String(e).slice(0, 200))]));
 }
+/** The page that stood still the longest: tests/run.mjs passes that on when it was long. */
+const slowest = async () => { let top = [0, '']; for (const p of pages) if (!p.isClosed()) top = await Promise.race([sleep(3000).then(() => top), p.evaluate(() => [window.__pace.worst / 1000, window.__pace.when]).then((w) => (w[0] > top[0] ? w : top))]).catch(() => top); return `${top[0].toFixed(1)} s ${top[1]}`; };
 /** The whole test, from starting the browser to the last word. */
 async function test(play, args = []) {
   const name = path.basename(process.argv[1]).split('.')[0]; let b;
-  try { b = await launch(args); await play(b); assert.deepEqual(errs, []); if (process.env.TELL) await tell(); console.log('ALL OK', name, process.argv.slice(2).join(' ')); }
+  try { b = await launch(args); await play(b); assert.deepEqual(errs, []); if (process.env.TELL) await tell(); console.log('slowest page:', await slowest()); console.log('ALL OK', name, process.argv.slice(2).join(' ')); }
   catch (e) { console.error('FAIL', String((e && e.stack) || e).slice(0, 1800)); for (const x of errs) console.error('in a page:', x); await tell().catch(() => {}); process.exitCode = 1; }
   if (b) await Promise.race([b.close(), sleep(10000)]); process.exit();
 }

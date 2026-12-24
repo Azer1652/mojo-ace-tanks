@@ -64,7 +64,7 @@ jobs:
       - name: Play
         env:
           TESTS: ${{ matrix.tests }}
-          BASE: ${{ matrix.kind == 'live' && github.event_name != 'push' && github.ref == 'refs/heads/main' && 'https://azer1652.github.io/mojo-ace-tanks/' || '' }}
+          BASE: ${{ matrix.kind == 'live' && (github.event_name == 'schedule' || github.ref == 'refs/heads/main') && 'https://azer1652.github.io/mojo-ace-tanks/' || '' }}
           PAUSE: ${{ github.event_name == 'schedule' && '120' || '0' }} # give a server that is down some time
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/run.mjs "$TESTS"
 

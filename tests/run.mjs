@@ -69,7 +69,7 @@ try {
         line('FAIL', r.secs, t.name); show(r); const first = last(r); console.log('       once more:', t.name); await sleep(1000 * (process.env.PAUSE || 0)); r = await attempt(t, lane);
         if (r.ok) { hiccups.push([t.name, first]); if (GITHUB) console.log(`::warning title=Hiccup in ${t.name}::It failed, and went well the second time. ${first}`); } else { failed.push([t.name, last(r)]); line('FAIL', r.secs, t.name + ' (again)'); show(r); if (GITHUB) console.log(`::error title=${t.name} fails::Twice in a row. ${last(r)}`); continue; }
       }
-      line('ok', r.secs, t.name); if (r.secs > t.secs * 1.4 + 15) slow.push(`${t.name}: ${r.secs} s, not ${t.secs}`);
+      const [, still, when] = r.out.match(/slowest page: ([\d.]+) s (.*)/) || []; line('ok', r.secs, t.name); if (still > 6) console.log(`       a page stood still for ${still} s, ${when}`); if (r.secs > t.secs * 1.4 + 15) slow.push(`${t.name}: ${r.secs} s, not ${t.secs}`);
     }
   }));
 } finally { for (const k of kids) k.kill(); }

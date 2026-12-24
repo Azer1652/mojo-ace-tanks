@@ -32,7 +32,7 @@ const parts = {
     // Nobody touches the screen. How far does the nose stray from where it pointed, and how much of the time is the car off the road?
     const go = async (taps) => {
       const p = await phone(b); await p.goto(BASE); await p.fill('#home-me input', 'Mia'); await p.click('#b-solo'); await pick(p); for (let k = 0; k < taps; k++) await p.locator('#roster .boost').first().click(); if (taps) assert.match(await p.locator('#roster .boost').first().textContent(), /100/); assert.match(await p.textContent('#boost-tip'), /steer/); await snap(p, 'lobby-' + taps); await p.click('#b-start');
-      await clock(p, 0); return p.evaluate(async () => { const g = window.__game.game, me = g.S.me, c = g.cars[me].c, h0 = c.h; let off = 0, n = 0, turned = 0; while (g.clock() < 16000) { await new Promise((r) => setTimeout(r, 50)); n++; if (c.off) off++; if (g.clock() < 1500) turned = Math.max(turned, Math.abs(c.h - h0)); } return { off: off / n, turned, dist: c.dist, boost: g.S.players[me].boost }; });
+      await clock(p, 0); return p.evaluate(async () => { const g = window.__game.game, me = g.S.me, c = g.cars[me].c, h0 = c.h; let off = 0, n = 0, turned = 0; const extra = g.extra.bind(g); g.extra = (c, at) => { n++; if (c.off) off++; if (n < 90) turned = Math.max(turned, Math.abs(c.h - h0)); extra(c, at); }; while (n < 16 * 60) await new Promise((r) => setTimeout(r, 50)); /* sixteen seconds of driving, however long this computer takes over it */ return { off: off / n, turned, dist: c.dist, boost: g.S.players[me].boost }; });
     };
     const [none, lots] = await Promise.all([go(0), go(3)]); console.log('hands off:', JSON.stringify({ none, lots })); assert.equal(none.boost, 0); assert.equal(lots.boost, 100);
     assert.ok(none.turned < 1e-9, 'without help, only the driver steers'); assert.ok(none.off > 0.3, 'and so it ends up in the snow'); assert.ok(lots.off < 0.05 && lots.dist > none.dist, 'with 💪 it keeps to the road');
@@ -88,7 +88,7 @@ const parts = {
     await touch('touchStart', 0.8); await turns(1, 'right'); await touch('touchEnd'); await touch('touchStart', 0.2); await turns(-1, 'left');
     await touch('touchMove', 0.75); await turns(1, 'a thumb that slides across steers the other way'); await touch('touchEnd');
     for (let k = 0; k < 80 && (await car()).v < 6; k++) await p.waitForTimeout(100); assert.ok((await car()).v > 3, 'and drives on after all those turns'); await touch('touchStart', 0.2, 0.8); for (let k = 0; k < 40 && (await car()).v >= 1; k++) await p.waitForTimeout(100); assert.ok((await car()).v < 1, 'both sides brake'); await touch('touchEnd');
-    await driver(p); await clock(p, 9000); await snap(p, 'drive'); assert.ok(await p.evaluate(() => window.__game.game.cars.every((k) => k.c.dist > 40)), 'everyone is on their way');
+    await driver(p); await clock(p, 9000); await snap(p, 'drive'); await until(p, () => window.__game.game.cars.every((k) => k.c.dist > 40)); // everyone is on their way
     // The page reloads halfway: the race is still there, and so are we.
     const before = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); await p.reload(); await p.click('#b-again-one'); await until(p, () => window.__game.game.S && window.__game.game.S.me >= 0);
     const after = await p.evaluate(() => ({ id: window.__game.game.S.id, d: window.__game.game.cars[window.__game.game.S.me].c.dist })); assert.equal(after.id, before.id); assert.ok(after.d > before.d - 60, `still about there: ${before.d} ${after.d}`); await driver(p);
@@ -148,7 +148,7 @@ const parts = {
     await until(tv, () => { const h = window.__game.ses.host; return !h.cars[h.S.players.findIndex((p) => p.name === 'Tom')].here; }, null, 10000); await tom.waitForTimeout(1500);
     assert.ok(await tv.evaluate((d) => { const h = window.__game.ses.host, k = h.cars[h.S.players.findIndex((p) => p.name === 'Tom')]; return !k.here && k.c.dist > d; }, on.d - 5), 'Tom drives again, from where his car was');
     // Someone who comes in halfway watches this one.
-    const late = await phone(b); await late.goto(`${U}&room=${code}`); await late.fill('#join-me input', 'Late'); await late.click('#join-go'); await until(late, () => window.__game.game.S && window.__game.game.S.players); await late.waitForTimeout(500); assert.match(await late.textContent('#status'), /next race/); await snap(late, 'late');
+    const late = await phone(b); await late.goto(`${U}&room=${code}`); await late.fill('#join-me input', 'Late'); await late.click('#join-go'); await until(late, () => /next race/.test(document.getElementById('status').textContent)); await snap(late, 'late');
     await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over, null, 20000); // now Late is in
   },
 };
