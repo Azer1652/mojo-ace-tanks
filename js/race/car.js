@@ -88,11 +88,13 @@ export function autopilot(c, t, sk = SKILL.normal, own = 0, time = 0, aim = null
   let sharp = 0; for (let m = 4; m < 10 + v * 0.7; m += 4) sharp = Math.max(sharp, Math.abs(curve(m)));
   return { steer: Math.max(-1, Math.min(1, err * 3.4)), brake: v > (TURN * 1.02) / Math.max(sharp, 0.02) + 2 && v > 12 };
 }
-/** Steering help for beginners: it fills in what they leave out, and softens what goes the wrong way. */
-export function helped(steer, c, t) {
+/** Steering help for beginners: it fills in what they leave out, and softens what goes the wrong way. much: from 0, none, to 1, almost by itself. */
+export function helped(steer, c, t, much = 1) {
   const a = autopilot(c, t), wrong = steer * a.steer < 0 && Math.abs(a.steer) > 0.25;
-  return { steer: Math.max(-1, Math.min(1, steer * (wrong ? 0.3 : 0.75) + a.steer * (steer ? 0.6 : 0.95))), brake: a.brake };
+  return { steer: Math.max(-1, Math.min(1, steer * (1 - much * (wrong ? 0.7 : 0.25)) + a.steer * much * (steer ? 0.6 : 0.95))), brake: a.brake && much > 0.9 };
 }
+/** 💪 steers along too: a little for +30, clearly for +60, and as much as there is for +100%. */
+export const guided = (boost) => (boost ? Math.min(1, 0.25 + boost * 0.0075) : 0);
 
 // ---------- on the wire ----------
 const cut = (v, f) => Math.round(v * f) / f;

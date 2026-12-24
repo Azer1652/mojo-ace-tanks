@@ -17,8 +17,9 @@ const DIARY = () => {
   const P = window.Peer, follow = (c) => { c.on('open', () => say('line open')); c.on('close', () => say('line closed')); }; if (!P) return;
   window.Peer = class extends P { constructor(...a) { super(...a); say('dials'); for (const k of ['open', 'disconnected', 'close']) this.on(k, () => say('server', k)); this.on('error', (e) => say('error', e.type)); this.on('connection', (c) => { say('someone asks'); follow(c); }); } connect(...a) { const c = super.connect(...a); say('asks the host'); if (c) follow(c); return c; } };
 };
+const seats = []; // out here: whatever goes wrong, they get closed
 (async () => {
-  const errs = [], seats = [], soft = [];
+  const errs = [], soft = [];
   for (const [k, kind] of (kinds.length ? kinds : ['chromium', 'chromium']).entries()) {
     if (!ARGS[kind]) { const p = await safari.launch(kind, 4444 + k); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; seats.push({ b: p, p, kind }); continue; }
     const b = await pw[kind].launch(ARGS[kind]), c = await b.newContext({ viewport: { width: 300, height: 540 }, hasTouch: true }), p = await c.newPage(); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; p.setDefaultTimeout(60000); if (kinds.includes('iphone')) await c.addInitScript(require('./light.cjs')(0.2, 500)); // one Mac is two devices here: leave the iPhone some of it

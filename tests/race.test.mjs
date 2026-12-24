@@ -29,6 +29,14 @@ test('steering, brakes and letting go', () => {
   // And someone who holds the wrong side all the time goes slowly, but goes nowhere strange.
   drive(t, (c, k) => ({ steer: k % 400 < 300 ? -1 : 1 }));
 });
+test('💪 helps to steer, more with every step', () => {
+  assert.equal(C.guided(0), 0); assert.equal(C.guided(100), 1);
+  for (const key of Object.keys(TRACKS)) { // someone who never touches the screen, and someone who only ever mashes it
+    const t = getTrack(key), lap = (hand) => [30, 60, 100].map((b) => { const r = drive(t, (c, k) => C.helped(hand(k), c, t, C.guided(b))); assert.ok(r.c.dist >= 2 * t.len, 'home'); return r; });
+    const idle = lap(() => 0), mash = lap((k) => [-1, 0, 1, 1, 0, -1, 0][Math.floor(k / 25) % 7]);
+    for (const [a, b, c] of [idle, mash]) assert.ok(a.off > b.off && b.off >= c.off && a.ticks > c.ticks, `${key}: ${[a, b, c].map((r) => r.off + '/' + r.ticks)}`); assert.ok(idle[2].off < 30 && idle[2].wall === 0, key + ': +100 keeps to the road');
+  }
+});
 test('sparks, turbo, boost and slipstream', () => {
   const t = getTrack('ring'), c = C.newCar(t, 0), field = { ...t, wide: 60, pads: [] }; for (let k = 0; k < 150; k++) C.stepCar(c, C.autopilot(c, t), field); c.hold = 0; const seen = []; let k = 0;
   while (k++ < 55) seen.push(...C.stepCar(c, { steer: 1 }, field)); assert.ok(seen.includes('spark')); seen.length = 0; for (k = 0; k < 20; k++) seen.push(...C.stepCar(c, { steer: 0 }, field)); assert.ok(seen.includes('turbo') && c.turbo > 0);

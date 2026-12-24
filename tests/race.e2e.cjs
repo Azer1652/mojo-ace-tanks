@@ -4,6 +4,7 @@
 //   node tests/race.e2e.cjs net       two phones and a TV (needs a PeerServer on port 9000, see multiplayer.e2e.cjs)
 //   node tests/race.e2e.cjs drop      the same, with a phone that drops out and someone who comes in halfway
 //   node tests/race.e2e.cjs strip     the turbo strip on the ice can be seen, also when a graphics chip gets depth wrong
+//   node tests/race.e2e.cjs guided    hands off: the car goes straight on, unless its driver was given 💪
 //   KIND=kart node tests/race.e2e.cjs solo (or any of the above)      the same with gift boxes
 //   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
 const { chromium } = require('playwright'), assert = require('assert');
@@ -36,6 +37,15 @@ async function evening(b) {
 }
 
 const parts = {
+  async guided(b) {
+    // Nobody touches the screen. How far does the nose stray from where it pointed, and how much of the time is the car off the road?
+    const go = async (taps) => {
+      const p = await phone(b); await p.addInitScript(light(0.4)); await p.goto(BASE); await p.fill('#home-me input', 'Mia'); await p.click('#b-solo'); await pick(p); for (let k = 0; k < taps; k++) await p.locator('#roster .boost').first().click(); if (taps) assert.match(await p.locator('#roster .boost').first().textContent(), /100/); assert.match(await p.textContent('#boost-tip'), /steer/); await snap(p, 'lobby-' + taps); await p.click('#b-start');
+      await clock(p, 0); return p.evaluate(async () => { const g = window.__game.game, me = g.S.me, c = g.cars[me].c, h0 = c.h; let off = 0, n = 0, turned = 0; while (g.clock() < 16000) { await new Promise((r) => setTimeout(r, 50)); n++; if (c.off) off++; if (g.clock() < 1500) turned = Math.max(turned, Math.abs(c.h - h0)); } return { off: off / n, turned, dist: c.dist, boost: g.S.players[me].boost }; });
+    };
+    const [none, lots] = await Promise.all([go(0), go(3)]); console.log('hands off:', JSON.stringify({ none, lots })); assert.equal(none.boost, 0); assert.equal(lots.boost, 100);
+    assert.ok(none.turned < 1e-9, 'without help, only the driver steers'); assert.ok(none.off > 0.3, 'and so it ends up in the snow'); assert.ok(lots.off < 0.05 && lots.dist > none.dist, 'with 💪 it keeps to the road');
+  },
   async strip(b) {
     const p = await phone(b); await p.goto(BASE); await until(p, () => window.__game && window.__game.view);
     const seen = await p.evaluate(async (kind) => {

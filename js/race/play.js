@@ -3,7 +3,7 @@
 import { Play, $, el, clamp, EMOTES } from '../play.js';
 import { COLORS, css } from '../models.js';
 import { getTrack, spot, wrap, locate } from './track.js';
-import { DT, TOP, newCar, stepCar, slipstream, autopilot, helped, faster, mercy, speed, pack, unpack, ahead, bitsOf, BITS } from './car.js';
+import { DT, TOP, newCar, stepCar, slipstream, autopilot, helped, guided, faster, mercy, speed, pack, unpack, ahead, bitsOf, BITS } from './car.js';
 import { race as sfx, engine, hushEngine } from './sounds.js';
 import { setHurry } from '../audio.js';
 
@@ -114,11 +114,11 @@ export class Drive extends Play {
   }
   /** My own car, tick by tick, up to now. */
   drive(own, inp, now) {
-    const S = this.S, t = this.t, c = own.c, p = S.players[S.me], target = Math.floor(now / TICK), help = this.helper.has(p.id) || S.fin;
+    const S = this.S, t = this.t, c = own.c, p = S.players[S.me], target = Math.floor(now / TICK), much = this.helper.has(p.id) ? 1 : guided(p.boost), help = much > 0 || S.fin;
     if (target - this.ran > 45) this.ran = target - 45; // the phone was busy with something else: the clock did not wait
     const rest = this.cars.filter((k) => k !== own && k.on && !S.heats).map((k) => k.c), lead = S.heats ? 0 : Math.max(0, ...rest.map((q) => q.dist)), top = () => (S.fin ? 0.6 : this.pace(c) * faster(p.boost) * mercy(lead - c.dist));
     while (this.ran < target) {
-      const at = ++this.ran * TICK, was = c.dist, ev = stepCar(c, help ? (S.fin ? autopilot(c, t) : { ...helped(inp.steer, c, t), ...(inp.brake && { steer: 0, brake: true }) }) : inp, t, { top: top() * slipstream(c, rest) });
+      const at = ++this.ran * TICK, was = c.dist, ev = stepCar(c, help ? (S.fin ? autopilot(c, t) : { ...helped(inp.steer, c, t, much), ...(inp.brake && { steer: 0, brake: true }) }) : inp, t, { top: top() * slipstream(c, rest) });
       for (const e of ev) this.felt(e, c);
       this.extra(c, at);
       // Facing the wrong way for a while: someone picks the car up and puts it down again.

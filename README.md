@@ -50,7 +50,7 @@ Toy cars on snowy roads, for 1–8 drivers. The car drives by itself: hold the l
 
 There are four tracks and 2, 3 or 5 laps. Each phone times its own driver, so a slow connection costs nobody a place. Once the first person is home, the others have 40 seconds. If someone drops out, the computer drives on for them until they are back. On a shared phone everyone drives in turn, against recordings of those before them.
 
-💪 makes a car faster, and *Help me steer* in the in-game menu fills in what a beginner leaves out. In the Family Cup the fastest lap earns 2 extra points.
+A car goes where you point it. 💪 makes it a little faster and helps to steer: a little at +30%, clearly at +60%, and at +100% it nearly drives itself. *Help me steer* in the in-game menu gives yourself that last kind of help. In the Family Cup the fastest lap earns 2 extra points.
 
 ### Kart race
 

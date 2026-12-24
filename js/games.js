@@ -47,7 +47,7 @@ export const GAMES = {
   race: {
     name: 'Race', icon: '🏁', blurb: 'Toy cars on snowy roads. Hold left or right to steer.',
     Referee: Race, Play: Drive, View: RaceView, need: 'Need a driver',
-    boost: 'a faster car', help: ['Help me steer (for beginners)', 'Help them steer'],
+    boost: 'a faster car that helps them steer', help: ['Help me steer (for beginners)', 'Help them steer'],
     options: () => [tracks, laps],
     tips: ['The car drives by itself. You steer. First over the line after the last lap wins.',
       ['Hold the left or right side', 'of the screen to turn, or use the arrow keys. Let go and it drives straight on.'],
@@ -61,7 +61,7 @@ export const GAMES = {
   kart: {
     name: 'Kart race', icon: '🏎️', blurb: 'The race with gift boxes: snowballs, puddings, runaway reindeer. And cars bump!',
     Referee: Karts, Play: KartDrive, View: KartView, need: 'Need a driver',
-    boost: 'a faster car', help: ['Help me steer (for beginners)', 'Help them steer'],
+    boost: 'a faster car that helps them steer', help: ['Help me steer (for beginners)', 'Help them steer'],
     options: () => [tracks, laps, ['items', 'Surprises', [['all', 'All of them'], ['kind', 'Friendly (nothing is thrown)']]]],
     tips: ['Steer as in the race: hold left or right, and let go of a long turn for a burst of speed. Now cars bump into each other, too.',
       ['Drive through a blue gift', 'to get a surprise. Tap the big button to use it, or press the up arrow. The further behind you are, the better the gift.'],
