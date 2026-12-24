@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const [w, h] = (process.argv[2] || '360,740').split(',').map(Number), shots = process.argv[3], tag = w < h ? 'p' : 'l';
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = [];
+  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = []; if (!process.env.SLOW) await p.addInitScript(require('./light.cjs')(0.4));
   p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-ck-${n}.png` }); };
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 45000 });

@@ -189,6 +189,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |
 | `tests/live.e2e.cjs` | All four games over the real introductions server, between Chrome, Firefox, Safari and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
+| `tests/line.e2e.cjs` | The host's line to the introductions server dies, noticed or not. The next guest must still get in. |
 | `tests/net.e2e.cjs` | The host's phone stands still and then stutters just as a race begins. The other phone must find its way back. |
 | `tests/mishap.e2e.cjs` | Something breaks while a game is being built. It must start all the same. |
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV. |

@@ -11,7 +11,7 @@ const GROUPS = {
   race: ['race solo', 'race solo 740 360', 'race shared', 'race net', 'race drop'],
   kart: ['kart solo', 'kart solo 740 360', 'kart items', 'kart net', 'kart drop'],
   golf: ['golf solo', 'golf solo 740,360', 'golf shared', 'golf net', 'golf tv'],
-  trouble: ['patience freeze', 'patience away', 'patience wrong', 'patience cut', 'net', 'mishap', 'safety check', 'safety heal', 'safety gpu', 'safety back', 'safety old'],
+  trouble: ['patience freeze', 'patience away', 'patience wrong', 'patience cut', 'line half', 'line hang', 'line deaf', 'net', 'mishap', 'safety check', 'safety heal', 'safety gpu', 'safety back', 'safety old'],
 };
 const names = process.argv.slice(2), kids = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (const n of names) if (!GROUPS[n]) { console.error(`There is no group "${n}". Choose from: ${Object.keys(GROUPS).join(', ')}`); process.exit(2); }

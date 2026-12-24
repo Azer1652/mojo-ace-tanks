@@ -11,7 +11,7 @@ const part = process.argv[2] || 'drop';
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const errs = [];
   // These machines have no graphics chip, and four phones share one. Draw one picture a second; everything else keeps its pace.
-  const light = `addEventListener('load', () => { const t = setInterval(() => { const g = window.__game, v = g && g.view; if (!v || !v.draw) return; clearInterval(t); const draw = v.draw.bind(v); let last = 0; v.draw = () => { if (performance.now() - last > 1000) { draw(); last = performance.now(); } }; }, 50); });`;
+  const light = require('./light.cjs')(0.07, 1000);
   const open = async (name, url = URL_) => {
     const c = await b.newContext({ viewport: { width: 220, height: 400 }, hasTouch: true, isMobile: true });
     await c.addInitScript(light); const p = await c.newPage(); p.nick = name;

@@ -6,10 +6,11 @@
 //   KIND=kart node tests/race.e2e.cjs solo (or any of the above)      the same with gift boxes
 //   KIND=kart node tests/race.e2e.cjs items                           what is in the boxes, by touch and between phones
 const { chromium } = require('playwright'), assert = require('assert');
+const light = require('./light.cjs');
 const [part = 'solo', w = 360, h = 740, shots] = process.argv.slice(2), BASE = process.env.BASE || 'http://localhost:8123/', KIND = process.env.KIND || 'race', NAME = KIND === 'kart' ? 'Kart race' : 'Race';
 const errs = [];
 async function phone(b, o = {}) {
-  const p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: true, isMobile: true, ...o })).newPage(); p.on('pageerror', (e) => errs.push(e.stack)); if (/net|drop|items/.test(part)) await p.addInitScript(LIGHT);
+  const p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: true, isMobile: true, ...o })).newPage(); p.on('pageerror', (e) => errs.push(e.stack)); if (/net|drop|items/.test(part)) await p.addInitScript(light(0.07, 1000));
   p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); return p;
 }
 const snap = (p, n) => shots && p.screenshot({ path: `${shots}/${part}-${w}-${n}.png` });
@@ -22,8 +23,6 @@ const driver = (p) => p.evaluate(async (kind) => { const g = window.__game.game,
 const nearly = (p) => p.evaluate(() => { const g = window.__game.game, S = g.S, c = g.cars[S.me].c; c.dist += (S.laps - 1 - Math.floor(c.dist / g.t.len)) * g.t.len; g.lap.n = S.laps - 1; });
 const inside = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }), sel);
 
-/** Computers without a graphics chip draw slowly. With several devices at once, draw one picture a second; everything else keeps its pace. */
-const LIGHT = `addEventListener('load', () => setInterval(() => { const g = window.__game, v = g && g.view; if (!v || !v.draw || v.light) return; v.light = true; const draw = v.draw.bind(v); let last = 0; v.draw = () => { if (performance.now() - last > 1000) { draw(); last = performance.now(); } }; }, 50))`;
 /** A TV that hosts, two people with phones, and an elf. */
 async function evening(b) {
   const U = BASE + '?peer=127.0.0.1:9000'; const tv = await phone(b, { viewport: { width: 1100, height: 620 }, hasTouch: false, isMobile: false });

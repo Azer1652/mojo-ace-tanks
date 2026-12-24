@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').split(',').map(Number), shots = process.argv[4], tag = (w < h ? 'p' : 'l') + '-gh-' + part;
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = [];
+  const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(), errs = []; await p.addInitScript(require('./light.cjs')(0.4));
   p.on('pageerror', (e) => errs.push(e.stack)); p.on('console', (m) => { if (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text())) errs.push(m.text()); }); p.on('console', (m) => { if (/resync/.test(m.text())) errs.push(m.text()); });
   const snap = async (n) => { if (shots) await p.screenshot({ path: `${shots}/${tag}-${n}.png` }); };
   const at = (s) => p.waitForFunction((s) => { const g = window.__game.game; return g.phase === 'aim' && g.stage === s && performance.now() > g.readyAt; }, s, { timeout: 40000 });
@@ -30,7 +30,7 @@ const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || '360,740').
     await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); const names = await p.locator('#ghost .who button:not(.plain)').allTextContents(); assert.equal(names.length, 3); assert.ok(!names.includes('Arthur')); assert.ok(await inside('#ghost')); await snap('who');
     await p.locator('#ghost button', { hasText: 'Back' }).tap(); await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); await p.locator('#ghost button', { hasText: names[0] }).tap();
     assert.match(await p.textContent('#ghost'), new RegExp('Snowball for ' + names[0])); await p.locator('#ghost button', { hasText: 'Change' }).tap(); await p.locator('#ghost button', { hasText: 'Snowball' }).tap(); await p.locator('#ghost button', { hasText: names[1] }).tap();
-    await p.waitForFunction(() => { const S = window.__game.game.S; return !S.proj.length; }, null, { timeout: 40000 }); await p.waitForTimeout(1200); // an elf's snow mountain may still be on its way
+    await p.waitForFunction(() => { const S = window.__game.game.S; return !S.proj.length && !S.queue.length; }, null, { timeout: 40000 }); await p.waitForTimeout(1200); // an elf may still have to fire, or its snow mountain be on its way
     const hp = await p.evaluate((n) => window.__game.game.S.players.find((q) => q.name === n).hp, names[1]);
     await p.evaluate(() => { window.paused = false; });
     await p.waitForFunction(() => window.heard.some((t) => /threw a snowball/.test(t)), null, { timeout: 20000 }); await p.waitForTimeout(500); await snap('haunt');

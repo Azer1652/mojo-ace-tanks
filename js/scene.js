@@ -95,6 +95,8 @@ export class Scene3D {
   /** How big a dot on the screen is, for sizing particles. */
   dot() { return gfx.ratio * (this.h / 900 + 0.25); }
   draw() { this.partMat.uniforms.px.value = this.dot(); this.r.render(this.scene, this.camera); }
+  /** Waits until the graphics chip has really finished what it was asked to draw. */
+  settle() { const gl = this.r.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
   /** Lower the resolution if this phone cannot keep up. */
   adapt(dt) {
     this.jolts = dt > 0.09 ? (this.jolts || 0) + 1 : 0; if (this.jolts && this.jolts < 10) return; // one long wait says nothing, ten in a row do

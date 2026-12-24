@@ -3,6 +3,7 @@
 // Run: node tests/golf.e2e.cjs solo|shared|net|tv [width,height] [folder for screenshots]
 // PORT chooses the static server (8123).
 const { chromium } = require('playwright');
+const share = require('./light.cjs');
 const assert = require('node:assert/strict');
 const part = process.argv[2] || 'solo', [w, h] = (process.argv[3] || (part === 'net' || part === 'tv' ? '320,568' : '360,740')).split(',').map(Number), shots = process.argv[4];
 const BASE = `http://localhost:${process.env.PORT || 8123}/`, URL_ = BASE + '?peer=localhost:9000';
@@ -12,8 +13,7 @@ const errs = [];
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const open = async (name, url = BASE) => {
     const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(); p.nick = name;
-    // Several phones on one computer without a graphics chip: one picture a second, so that the game itself keeps its pace.
-    if (part === 'net' || part === 'tv') await p.addInitScript(() => setInterval(() => { const v = window.__game && window.__game.view; if (!v || !v.draw || v.light) return; v.light = true; v.adapt = () => {}; const d = v.draw.bind(v); let l = 0; v.draw = () => { if (performance.now() - l > 1000) { d(); l = performance.now(); } }; }, 50));
+    await p.addInitScript(part === 'net' || part === 'tv' ? share(0.07, 1000) : share(0.5));
     p.on('pageerror', (e) => errs.push(name + ': ' + e.stack)); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error|THREE/.test(m.text()) && !/PeerJS|net::ERR/.test(m.text()))) errs.push(name + ': ' + m.text().slice(0, 700)); });
     p.cdp = await p.context().newCDPSession(p); await p.goto(url); await p.fill('.screen:not([hidden]) .profile input', name); return p;
   };
@@ -71,7 +71,7 @@ const errs = [];
     for (let k = 0; k < 4; k++) { s = await mine(p); if (seen.length && !s.balls.every((q) => q[4])) { const last = s.balls.find((q) => q[0] === seen.at(-1)); assert.ok(s.turn !== seen.at(-1) || s.balls.filter((q) => !q[4]).length === 1, 'someone else is next ' + last); } seen.push(s.turn); const g = await swing(p, 'easy'); await putted(p, g); await until('turn passes', async () => { const q = await st(p); return q.phase !== 'play' || q.card || !q.balls.find((r) => r[0] === g.id)[5]; }); await p.waitForTimeout(1100); if ((await st(p)).phase !== 'play') break; }
     assert.equal(new Set(seen.slice(0, 3)).size, Math.min(3, seen.length), 'each their turn: ' + seen); console.log('ok turns');
     // The phone reloads in the middle of a hole.
-    if ((await st(p)).phase === 'play') { const was = (await st(p)).host; await p.reload(); await p.click('#b-again-one', { timeout: 5000 }); await until('back', async () => (await st(p)).golf && (await st(p)).balls.length === 3); agree((await st(p)).host, was, 'nothing was lost'); console.log('ok reload'); }
+    if ((await st(p)).phase === 'play') { const was = (await st(p)).host; await p.reload(); await p.click('#b-again-one', { timeout: 30000 }); await until('back', async () => (await st(p)).golf && (await st(p)).balls.length === 3); agree((await st(p)).host, was, 'nothing was lost'); console.log('ok reload'); }
     s = await finish(p); await until('card', async () => (await st(p)).card); await p.waitForTimeout(400); await tidy(p, 'scorecard'); await snap(p, 'card'); await p.locator('.gf-foot button').tap(); await until('second hole', async () => (await st(p)).h === 1); s = await mine(p); assert.equal(s.turn, ids[1], 'someone else begins'); console.log('ok next hole');
   }
 
