@@ -110,7 +110,7 @@ export class Race extends Room {
       const p = S.players[i], sk = skill(p.bot || 'normal'), was = k.c.dist, inp = this.wheel(k, i, t, sk, at);
       // Elves ease off a little when far ahead of everyone, and hurry when left behind.
       const pace = p.bot ? sk.top * (1 + Math.max(-0.08, Math.min(0.06, (ref - was) / 700))) : 0.97 * mercy(lead - was);
-      this.happen(i, stepCar(k.c, inp, t, { top: k.done ? 0.6 : pace * this.pace(k.c) * faster(p.boost) * slipstream(k.c, this.cars.filter((q) => q !== k && !q.out).map((q) => q.c)) }), at);
+      this.happen(i, stepCar(k.c, inp, t, { top: k.done ? 0.6 : pace * this.pace(k.c) * faster(p.boost) * slipstream(k.c, this.cars.filter((q) => q !== k && !q.out).map((q) => q.c)), at }), at);
       this.laps(i, was, at, t);
     });
   }

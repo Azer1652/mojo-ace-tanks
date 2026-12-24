@@ -22,4 +22,4 @@ export function peerOptions(token) {
 }
 
 /** Bump when messages or rules change, so old tabs are told to refresh. */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;

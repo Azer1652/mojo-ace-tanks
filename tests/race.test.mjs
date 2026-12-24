@@ -1,7 +1,7 @@
 // The rules of the race: tracks, cars, elves and the referee. Run with npm test.
 import test from 'node:test';
 import assert from 'node:assert';
-import { TRACKS, getTrack, locate, spot, VERGE, wrap } from '../js/race/track.js';
+import { TRACKS, getTrack, locate, spot, along, crossing, onRamp, lapped, VERGE, wrap } from '../js/race/track.js';
 import * as C from '../js/race/car.js';
 import { Race } from '../js/race/host.js';
 import { PROTOCOL } from '../js/config.js';
@@ -47,6 +47,34 @@ test('a car survives the trip to another phone', () => {
   const t = getTrack('pass'), c = C.newCar(t, 0); for (let k = 0; k < 400; k++) C.stepCar(c, C.autopilot(c, t), t); const p = JSON.parse(JSON.stringify(C.pack(c, 6666, 3))); assert.ok(C.sane(p)); const d = C.unpack(C.newCar(t, 5), p, t); assert.ok(Math.hypot(c.x - d.x, c.z - d.z) < 0.02 && Math.abs(d.dist - c.dist) < 0.1);
   for (let k = 0; k < 12; k++) C.stepCar(c, C.autopilot(c, t), t); const g = C.ahead(p, 6666 + 200); assert.ok(Math.hypot(g.x - c.x, g.z - c.z) < 0.7, 'and is where one would expect it a moment later');
   for (const bad of [null, [], [1, 2], Array(9).fill('x'), [1, NaN, 1, 1, 1, 1, 1, 1, 1], [1, 1e9, 1, 1, 1, 1, 1, 1, 1]]) assert.ok(!C.sane(bad));
+});
+
+test('jumps, slopes and whoever crosses the road', () => {
+  const ring = getTrack('ring'); assert.ok(!ring.lively && !ring.hilly && !ring.movers.length, 'the track to start on stays simple');
+  for (const key of Object.keys(TRACKS)) { const t = getTrack(key);
+    for (const r of t.ramps) {
+      assert.ok(Math.abs(r.d) + r.w < t.wide, 'a ramp fits on the road'); assert.ok(t.len - r.s > 32, 'and nobody starts on top of it'); // eight cars stand in the last 28 metres
+      for (const p of [...t.pads, ...t.gifts, ...t.movers]) { const far = along(t, r.s, p.s); assert.ok(far < -r.long - 5 || far > 8, `${key}: nothing else on or right behind a ramp`); }
+      // Straight over it: into the air, down again further on, still on the road and still going the same way.
+      const s0 = r.s - r.long - 6, q = spot(t, s0, r.d), c = Object.assign(C.newCar(t, 0), { x: q.x, z: q.z, h: q.h, y: q.y, i: locate(t, q.x, q.z).i, s: lapped(t, s0), d: r.d, road: q.h, vx: Math.sin(q.h) * 26, vz: -Math.cos(q.h) * 26 }), seen = []; let top = 0, h = 0;
+      for (let k = 0; k < 150 && !seen.includes('land'); k++) { seen.push(...C.stepCar(c, { steer: 0 }, t)); if (c.air) h = h || c.h; top = Math.max(top, c.up); } assert.ok(seen.indexOf('jump') >= 0 && seen.indexOf('jump') < seen.indexOf('land'), `${key}: ${seen}`); assert.ok(top > 1.5 && top < 5 && c.flew > 0.6 && c.flew < 1.6, `${key}: ${top} m, ${c.flew} s`); assert.ok(Math.abs(c.d) < t.wide && !seen.includes('wall')); assert.equal(c.h, h, 'nobody else turns the wheel');
+      // From the side it is a wall.
+      const e = spot(t, r.s - 0.8, r.d + r.w + 0.3), o = Object.assign(C.newCar(t, 0), { x: e.x, z: e.z, h: e.h - 0.6, y: e.y, i: locate(t, e.x, e.z).i, s: lapped(t, r.s - 0.8), d: r.d + r.w + 0.3, road: e.h, vx: Math.sin(e.h - 0.6) * 15, vz: -Math.cos(e.h - 0.6) * 15 }); C.stepCar(o, { steer: 0 }, t); C.stepCar(o, { steer: 0 }, t); C.stepCar(o, { steer: 0 }, t); assert.ok(o.up < 0.5 && o.d > r.d + r.w - 0.1, `${key}: not through the side ${o.up} ${o.d}`);
+    }
+    for (const m of t.movers) {
+      assert.ok(m.reach < t.wide && !t.pads.some((p) => Math.abs(along(t, m.s, p.s)) < 8)); assert.ok(Math.abs(crossing(m, 1234) - crossing(m, 1234 + m.secs * 1000)) < 1e-6);
+      const hit = (extra) => { const at = 5000, d = crossing(m, at), q = spot(t, m.s - 1, d), c = Object.assign(C.newCar(t, 0), { x: q.x, z: q.z, h: q.h, y: q.y, i: locate(t, q.x, q.z).i, s: lapped(t, m.s - 1), d, road: q.h, vx: Math.sin(q.h) * 20, vz: -Math.cos(q.h) * 20 }, extra); const n = C.stepCar(c, { steer: 0 }, t, { at }); return [n.includes('bonk'), C.speed(c)]; };
+      const [ouch, v] = hit({}); assert.ok(ouch && v < 14 && v > 5, 'that slows you down: ' + v); assert.ok(!hit({ star: 3 })[0], 'not a star'); if (t.lively) assert.ok(!hit({ air: 0.3, vy: 1, y: spot(t, m.s - 1, 0).y + 2.5 })[0], 'nor somebody who jumps over');
+    }
+  }
+  // Uphill is slower than downhill, by a lot.
+  const t = getTrack('peak'), at = (part) => { const q = spot(t, part * t.len, 0), c = Object.assign(C.newCar(t, 0), { x: q.x, z: q.z, h: q.h, i: locate(t, q.x, q.z).i, s: part * t.len, road: q.h, vx: Math.sin(q.h) * 24, vz: -Math.cos(q.h) * 24 }); for (let k = 0; k < 90; k++) C.stepCar(c, C.autopilot(c, t), t); return C.speed(c); }; assert.ok(at(0.73) > at(0.4) * 1.2, `${at(0.73)} ${at(0.4)}`);
+});
+test('everyone sees the same jump, though nobody sends how high they are', () => {
+  for (const key of ['peak']) { const t = getTrack(key), c = C.newCar(t, 0), o = C.newCar(t, 0), ref = C.newCar(t, 3); let p = C.pack(c, 0), worst = 0, high = 0, seen = 0;
+    for (let k = 1; k < 60 * 45; k++) { C.stepCar(c, C.autopilot(c, t), t); if (k % 3 === 0) { p = JSON.parse(JSON.stringify(C.pack(c, (k * 1000) / 60))); C.unpack(ref, p, t); worst = Math.max(worst, Math.abs(ref.y - c.y)); }
+      const a = C.ahead(p, (k * 1000) / 60), q = locate(t, a.x, a.z, o.i); Object.assign(o, a, { i: q.i, s: q.s, d: q.d, road: q.h }); C.hover(o, t, q, 1 / 60); high = Math.max(high, Math.abs(o.y - c.y)); if (c.up > 1.5 && o.up > 1) seen++; }
+    assert.ok(high < 1.2 && worst < 1.8 && seen > 20, `${key}: another phone is off by ${high.toFixed(2)} m, the referee by ${worst.toFixed(2)} m, ${seen}`); }
 });
 
 // ---------- the referee, on a clock of our own ----------

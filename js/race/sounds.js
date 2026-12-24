@@ -39,6 +39,9 @@ const simple = {
   last: () => tune([784, 988, 1175, 1568], 0.09, 0.2),
   home: () => tune([523, 659, 784, 1047, 784, 1047, 1319], 0.13, 0.22),
   other: () => tune([659, 784], 0.08, 0.1),
+  jump: () => ready() && (hiss(0.5, 0.3, 500, 3200), tone(220, 520, 0.35, 0.14, 'triangle')),
+  land: (v = 0.6) => ready() && (tone(110, 45, 0.2, 0.25 + v * 0.35, 'triangle'), hiss(0.3, 0.25 + v * 0.35, 1800, 200)),
+  bonk: () => ready() && (tone(520, 180, 0.22, 0.3, 'square'), tone(700, 900, 0.12, 0.14, 'triangle', 0.16)),
   // The kart race.
   drum: () => ready() && Array.from({ length: 9 }, (_, k) => tone(620 + (k % 3) * 160, 620 + (k % 3) * 160, 0.07, 0.12, 'square', k * 0.095)),
   toss: () => ready() && (hiss(0.18, 0.35, 900, 3200), tone(260, 520, 0.16, 0.18, 'triangle')),
@@ -55,6 +58,7 @@ const FEW = { most: 3, gap: 0.06, crowd: 0.3 };
 const HITS = { pudding: 'slip', reindeer: 'trample', shield: 'bonk' };
 const real = {
   count: () => S('count') && (duck(0.7, 0.2), true), go: () => S('go') && (duck(1.2, 0.2), true), spark: (gold) => S(gold ? 'gold' : 'spark'), wall: (v = 0.7) => S('wall', { ...FEW, vol: 0.45 + v * 0.55, wiggle: 0.06 }),
+  jump: () => S('toss', { rate: 0.75, vol: 0.9 }) && (S('whoosh', { vol: 0.6 }), true), land: (v = 0.6) => S('wall', { ...FEW, rate: 0.72, vol: 0.35 + v * 0.5, wiggle: 0.06 }) && (S('plop', { rate: 0.7, vol: v * 0.6 }), true), bonk: () => S('bonk') && (S('bump', { vol: 0.7, delay: 0.03 }), true),
   last: () => S('last') && (duck(2, 0.05), true), home: () => S('home') && (duck(3, 0.05), S('applause', { vol: 0.7, delay: 1.1 }), true),
   toss: (kind) => S('toss', { ...FEW, wiggle: 0.08 }) && (kind === 'pudding' && S('plop', { delay: 0.18 }), true), star: () => S('gold') && S('whoosh'), crack: () => S('smash') && S('shield', { rate: 0.7, vol: 0.5 }),
   bump: (v) => S('bump', { ...FEW, vol: 0.45 + v * 0.65, wiggle: 0.08 }), ouch: (kind) => S(HITS[kind] || 'hit') && (duck(0.9), true), gallop: () => S('warn') && (S('gallop', { most: 1, secs: 1.6, delay: 0.25, fade: 0.5 }), true), munch: () => S('munch') && S('turbo', { delay: 0.12 }), clash: (far) => S('hit', { ...FEW, vol: 0.4 * (1 - far) + 0.1 }),

@@ -61,7 +61,7 @@ export class Karts extends Race {
   happen(i, ev, at) {
     const S = this.S, K = this.K, k = this.cars[i], c = k.c, t = getTrack(S.track); wearOff(c); if (k.done) return;
     const feel = (id) => { const w = strike(c); if (id) { if (w) this.hit(i, id, w === 'saved'); } return w; };
-    if (!S.heats) this.cars.forEach((o, j) => { if (j === i || o.out || o.done) return; const q = o.here || !o.news ? o.c : ahead(o.news, at); if (Math.abs(q.x - c.x) > 3 || Math.abs(q.z - c.z) > 3) return; if (bump(c, q, o.here || !o.news ? o.c.star > 0 : o.news[8] & BITS.star) < 0 && strike(c) === 'spin') this.count(j, i); });
+    if (!S.heats) this.cars.forEach((o, j) => { if (j === i || o.out || o.done) return; const q = o.here || !o.news ? o.c : { ...ahead(o.news, at), up: o.c.up }; if (Math.abs(q.x - c.x) > 3 || Math.abs(q.z - c.z) > 3) return; if (bump(c, q, o.here || !o.news ? o.c.star > 0 : o.news[8] & BITS.star) < 0 && strike(c) === 'spin') this.count(j, i); });
     const b = boxAt(c, t, K.boxes, at); if (b >= 0) this.open(i, b);
     for (const e of K.things) if (touches(e, i, c, at, t)) feel(e.id);
     const h = K.hold[i]; if (h && at - h.at > 1300 && (k.tick = (k.tick || 0) + 1) % 6 === 0 && goodMoment(h.item, i, c, this.ranks(), t, S.players[i].bot ? EAGER[S.players[i].bot] : 0.5)) this.use(i);

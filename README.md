@@ -48,7 +48,7 @@ Cards are blue when uncommon, gold when rare and fiery red when they are overkil
 
 Toy cars on snowy roads, for 1–8 drivers. The car drives by itself: hold the left or right side of the screen to steer, both to brake and then back up (arrow keys work too). Hold a turn until sparks fly and let go for a burst of speed. Orange strips give one as well, deep snow slows you down, ice makes you slide, and driving close behind someone keeps the wind off you. Cars pass through each other.
 
-There are four tracks and 2, 3 or 5 laps. Each phone times its own driver, so a slow connection costs nobody a place. Once the first person is home, the others have 40 seconds. If someone drops out, the computer drives on for them until they are back. On a shared phone everyone drives in turn, against recordings of those before them.
+There are five tracks and 2, 3 or 5 laps. Gingerbread Ring is the one to start on. Ski Mountain has ramps to jump from: it climbs for half a lap and then goes down all the way to the finish. Uphill is slow, downhill is fast. Each phone times its own driver, so a slow connection costs nobody a place. Once the first person is home, the others have 40 seconds. If someone drops out, the computer drives on for them until they are back. On a shared phone everyone drives in turn, against recordings of those before them.
 
 A car goes where you point it. 💪 makes it a little faster and helps to steer: a little at +30%, clearly at +60%, and at +100% it nearly drives itself. *Help me steer* in the in-game menu gives yourself that last kind of help. In the Family Cup the fastest lap earns 2 extra points.
 
@@ -137,7 +137,7 @@ The race, in `js/race/`:
 
 | File | Job |
 | --- | --- |
-| `track.js` | The tracks as lists of points, and where a car is on them. |
+| `track.js` | The tracks as lists of points, with their ramps, bumps and animals, and where a car is on them. |
 | `car.js` | How a car drives, how the elves drive it, and how it travels between phones. |
 | `host.js` | The referee: start, laps, times, dropped-out drivers, turns on a shared phone. |
 | `play.js` | Steering, your own car and the HUD. |

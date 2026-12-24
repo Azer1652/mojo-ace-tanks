@@ -54,6 +54,7 @@ export const GAMES = {
       ['Hold both sides', 'to brake, and then to back up.'],
       ['Hold a turn long enough', 'and sparks fly from your wheels. Let go for a burst of speed. Golden sparks give a longer one.'],
       ['Orange strips', 'throw you forward. Deep snow slows you down, and ice makes you slide.'],
+      ['Snow ramps', 'send you flying: point the car the right way before you take off. On steep roads, uphill is slow and downhill is fast.'],
       ['Stay right behind someone', 'and their car keeps the wind off you.'],
       ['Cars pass through each other,', 'so nobody can push you off the road.'],
       ['Sharing one phone?', 'Everyone drives in turn, against recordings of those before them.']],

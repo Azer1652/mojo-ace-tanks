@@ -4,15 +4,16 @@ import * as T from '../../vendor/three.min.js';
 import { Scene3D, C, lerp, snowy } from '../scene.js';
 import { COLORS, css, shared, bake } from '../models.js';
 import { toy } from '../toys.js';
-import { getTrack, spot, wrap, onIce, VERGE } from './track.js';
+import { getTrack, spot, wrap, onIce, crossing, VERGE } from './track.js';
 import { BITS } from './car.js';
-import { makeCar, many, tinted, wheel, windup, makeGate, arrow, makePad, twofold, roadTexture, iceTexture, glowSprite, makeHorizon, Skids, Woods, SCENERY, SIGHTS, TILE, cheering, clock } from './models.js';
+import { makeCar, many, tinted, wheel, windup, makeGate, arrow, makePad, makeRamps, twofold, roadTexture, iceTexture, glowSprite, makeHorizon, Skids, Woods, SCENERY, SIGHTS, TILE, cheering, clock } from './models.js';
 
 const LOOKS = {
   night: { road_: 'cobble', aurora: ['#5cffb0', '#7a6bff'], sun: 0xffd9a8, sunI: 2.4, dir: [36, 40, 20], sky: 0xc9b8ff, ground: 0x8a5a5a, hemi: 1.8, top: '#0c0820', mid: '#2b1a4e', low: '#84507c', hill: '#4a2f63', stars: 200, snow: 0xf4ebff, shade: 0xcbb9e8, road: 0x8f5558, dash: 0xffe9b0, lamp: [0xffd23f, 0xff5a4a, 0x5cff9a, 0x5cc8ff] },
   dusk: { road_: 'ginger', disc: ['#fff0c8', 26, 238], sun: 0xffc48a, sunI: 2.7, dir: [-40, 34, -26], sky: 0xffd9e8, ground: 0x8a6a8a, hemi: 1.75, top: '#1b1240', mid: '#6b3a78', low: '#e58a72', hill: '#8d5275', stars: 90, snow: 0xfff3f2, shade: 0xe6cfe6, road: 0xb06f3c, dash: 0xfff6e6, lamp: [0xffc24a, 0xff6b4a, 0xffe08a] },
   moon: { road_: 'ice', aurora: ['#5cffc8', '#5c9bff'], sun: 0xbfd2ff, sunI: 2.5, dir: [34, 46, -30], sky: 0xb9ccff, ground: 0x59649a, hemi: 1.75, top: '#060a22', mid: '#152a5c', low: '#4a72b4', hill: '#2c4b86', stars: 240, snow: 0xe9f0ff, shade: 0xb6c8ef, road: 0x6f82b4, dash: 0xffffff, lamp: [0x7fe0ff, 0xb59aff, 0xffd98a] },
   dawn: { road_: 'stone', disc: ['#fffbe8', 20, 226], clouds: 1, sun: 0xfff0d0, sunI: 3, dir: [30, 44, 34], sky: 0xdff0ff, ground: 0x9aa3b8, hemi: 1.7, top: '#3f78c4', mid: '#8fbfe6', low: '#ffdcb8', hill: '#b7b4cf', stars: 0, snow: 0xffffff, shade: 0xd3e2f4, road: 0x9a93b6, dash: 0xffffff, lamp: [0xe0342f, 0x2fa35a, 0xffd23f] },
+  noon: { road_: 'piste', disc: ['#ffffff', 22, 330], clouds: 1, sun: 0xfff6e0, sunI: 3.1, dir: [-34, 50, 30], sky: 0xcfe6ff, ground: 0x93a9cc, hemi: 1.6, top: '#1557b8', mid: '#4d9ae6', low: '#cfe8fb', hill: '#8ea9d0', stars: 0, snow: 0xffffff, shade: 0xc3d9f4, road: 0x86a6dc, dash: 0xe0342f, lamp: [0xe0342f, 0xffd23f, 0x2f7fe0] },
 };
 const FLAKES = 420, BOX = 46;
 
@@ -65,9 +66,10 @@ export class View extends Scene3D {
   }
   landscape(key) {
     const t = (this.track = getTrack(key)), look = (this.look = LOOKS[t.look]); this.mood(look);
-    this.world.traverse((o) => { if (o.geometry && o !== this.world) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== shared && o.material !== many) { if (o.material.map && o.material.map !== this.glow) o.material.map.dispose(); o.material.dispose(); } }); this.world.clear(); this.spin = null;
+    this.world.traverse((o) => { if (o.geometry && o !== this.world) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== shared && o.material !== many) { if (o.material.map && o.material.map !== this.glow) o.material.map.dispose(); o.material.dispose(); } }); this.world.clear(); this.spin = this.lift = null;
     let seed = key.length * 977 + 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     this.road(t, look, rnd); this.hills(t, look, rnd); this.dress(t, look, rnd); this.world.add(this.horizon = makeHorizon(look));
+    this.walkers = t.movers.map((m) => { const deer = m.kind === 'deer', o = new T.Mesh(toy(deer ? 'deer0' : m.kind), shared); if (deer) o.poses = [toy('deer0'), toy('deer1')]; o.scale.setScalar(deer ? 1.15 : 1.7); o.castShadow = true; o.hit = -9; this.world.add(o); return o; }); this.walk(0, 0);
     const gate = makeGate(t.wide + 2.4), p = spot(t, 0); gate.position.set(p.x, p.y, p.z); gate.rotation.y = -p.h; this.world.add(gate);
   }
   /** Height of the land beside the road. */
@@ -75,7 +77,8 @@ export class View extends Scene3D {
     const t = this.track, edge = t.wide + VERGE; let near = 1e9; for (let i = 0; i < t.n; i += 2) { const a = x - t.x[i], b = z - t.z[i], d = a * a + b * b; if (d < near) near = d; }
     near = Math.sqrt(near); let sum = 0, all = 0; for (let i = 0; i < t.n; i += 2) { const d = Math.hypot(x - t.x[i], z - t.z[i]) - near; if (d < 60) { const w = Math.exp(-d / 5); sum += t.y[i] * w; all += w; } }
     const out = Math.max(0, near - edge - 3), roll = Math.sin(x * 0.045) * Math.cos(z * 0.052) * 4 + Math.sin(x * 0.11 + z * 0.07) * 1.4;
-    return { y: sum / all - (near < edge + 2.5 ? 1.2 : 0) + Math.min(1, out / 26) * (roll + 2.5) + Math.max(0, out - 40) * 0.3, near };
+    const high = t.hilly ? Math.min(1, sum / all / 40) : 0; // around a summit the land falls away
+    return { y: sum / all - (near < edge + 2.5 ? 1.2 : 0) + Math.min(1, out / 26) * (roll + 2.5) + Math.max(0, out - 40) * 0.3 * (1 - high) - Math.max(0, out - 6) * 0.42 * high, near };
   }
   soil(x, z) { return this.track ? this.near(x, z) : -1e9; }
   /** Height of the road close to the camera's car: enough for sparks and snow that fall back. */
@@ -110,12 +113,15 @@ export class View extends Scene3D {
       for (let k = 0; k < 4; k++) { const [a, b, d, e] = [rows[0][k], rows[0][k + 1], rows[1][k], rows[1][k + 1]]; if (s > 0) ix.push(a, b, d, b, e, d); else ix.push(a, d, b, b, d, e); }
     }
     for (let a = 0; a < 14; a++) for (let b = 0; b < 3; b++) { const w = W - 0.76, u = (q, k) => { const p = spot(t, q, -w + (k * w) / 7); return put([p.x, p.y + 0.075, p.z], [0, 1, 0], (a + b) % 2 ? this.tar || (this.tar = C(0x23232e)) : white, 0.35); }, q = b * 0.85, v = [u(q, a), u(q, a + 1), u(q + 0.85, a), u(q + 0.85, a + 1)]; ix.push(v[0], v[1], v[2], v[1], v[3], v[2]); }
+    // A zebra crossing where somebody crosses.
+    for (const m of t.movers) for (let a = -W + 1.4; a < W - 1.6; a += 1.7) { const u = (s, d) => { const p = spot(t, m.s + s, d); return put([p.x, p.y + 0.09, p.z], [0, 1, 0], milk, 0.4); }, v = [u(-1.7, a), u(-1.7, a + 0.9), u(1.7, a), u(1.7, a + 0.9)]; ix.push(v[0], v[1], v[2], v[1], v[3], v[2]); }
     const kg = new T.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3]]) kg.setAttribute(k, new T.Float32BufferAttribute(v, n)); kg.setAttribute('surf', new T.BufferAttribute(new Uint8Array(surf), 4, true)); kg.setIndex(ix);
     // Ice on top of it, thinning out at its ends.
     if (t.ice.length) {
       const map = iceTexture(), mat = new T.MeshStandardMaterial({ map, vertexColors: true, transparent: true, roughness: 0.1, metalness: 0.15, envMapIntensity: 1.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false });
       add(join(t.ice.map(([a, b]) => { const from = Math.floor(a / t.step) - 1, to = Math.ceil(b / t.step) + 1; return ribbon([-W + 0.7, -W * 0.72, -W * 0.3, W * 0.3, W * 0.72, W - 0.7].map((d) => [d, 0.062]), (i, [d]) => [1, 1, 1, Math.min(1, Math.min(i - from, to - i) / 2.5) * (Math.abs(d) > W * 0.8 ? 0.55 : 0.94)], { from, to, tile: 13 }); })), mat).renderOrder = -2;
     }
+    if (t.ramps.length) { const o = new T.Mesh(...makeRamps(t.ramps.map((r) => ({ w: r.w, long: r.long, rise: (u) => r.high * u ** 1.6, at: (s, d, up) => { const p = spot(t, r.s - r.long + s, r.d + d); return [p.x, p.y + up, p.z]; } })))); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.world.add(o); }
     // Turbo strips: moving arrows between two rails. Always drawn after the ice, so that no graphics chip gets to decide which of the two is on top.
     this.pad = makePad(); const rails = [], mats = []; for (const q of t.pads) { const p = spot(t, q.s, q.d), up = Math.atan((spot(t, q.s + 2).y - spot(t, q.s - 2).y) / 4), m = new T.Matrix4().compose(new T.Vector3(p.x, p.y + 0.1, p.z), new T.Quaternion().setFromEuler(new T.Euler(up, -p.h, 0, 'YXZ')), new T.Vector3(1, 1, 1)); mats.push(this.pad.geo.clone().applyMatrix4(m)); rails.push(toy('strip').clone().translate(0, -0.03, 0).applyMatrix4(m)); // a copy: toys share their corners
      }
@@ -139,6 +145,7 @@ export class View extends Scene3D {
       const m = new T.Mesh(toy(name, 0xffffff, name === 'icecastle' ? { ice: 0x7fc4ee } : null), shared); m.position.set(x, this.ground(x, z) - 0.1, z); m.rotation.y = turn; m.scale.setScalar(size); m.castShadow = m.receiveShadow = true; this.world.add(m);
       if (name === 'ferris') { const w = new T.Mesh(toy('bigwheel'), shared), cabins = new T.InstancedMesh(toy('gondola'), many, 8); w.position.y = cabins.position.y = 9; m.add(w, cabins); cabins.frustumCulled = false; for (let k = 0; k < 8; k++) cabins.setColorAt(k, C(COLORS[k].hex)); this.spin = { w, cabins }; }
     }
+    if (t.key === 'peak') this.skilift(t, taken, woods);
     // People to cheer you on, beside the start and here and there along the way; and market stalls.
     const fans = ['fan', 'elf', 'penguin'], person = (x, y, z, turn) => woods.add(fans[Math.floor(rnd() * 3)], x, y, z, turn + (rnd() - 0.5) * 0.5, 0.85 + rnd() * 0.35), beside = (s, d) => { const p = spot(t, s, d); return { ...p, l: this.land(p.x, p.z) }; };
     for (const [s, side] of [[-13, -1], [-13, 1], [6, 1], [t.len * 0.5, 1], [t.len * 0.5, -1]]) {
@@ -161,16 +168,41 @@ export class View extends Scene3D {
     woods.finish(crowd); this.world.add(woods.group);
   }
 
+  /** Cabins on a cable, from the valley to the top. */
+  skilift(t, taken, woods) {
+    const [ax, az, bx, bz] = [44, 84, 6, -84], n = 5, tops = [], parts = [], turn = Math.atan2(-(bx - ax), -(bz - az)), len = Math.hypot(bx - ax, bz - az);
+    for (let k = 0; k < n; k++) { const x = ax + ((bx - ax) * k) / (n - 1), z = az + ((bz - az) * k) / (n - 1), y = this.ground(x, z), high = 11; tops.push([x, y + high, z]); taken.push([x, z, 5]); parts.push([new T.CylinderGeometry(0.28, 0.5, high + 1, 10), 0xd8242a, [x, y + high / 2 - 0.5, z]], [new T.BoxGeometry(5.4, 0.4, 0.5), 0xfff4e2, [x, y + high, z], [0, turn, 0]], [new T.CylinderGeometry(0.6, 0.6, 0.35, 12), 0xffc62e, [x, y + high + 0.4, z]]); }
+    for (const [x, , z] of [tops[0], tops[n - 1]]) woods.add('house', x + 4.5 * Math.cos(turn), this.ground(x, z) - 0.2, z - 4.5 * Math.sin(turn), turn, 1.7);
+    const side = [Math.cos(turn) * 2.4, -Math.sin(turn) * 2.4]; for (let k = 0; k + 1 < n; k++) for (const s of [-1, 1]) { const [a, b] = [tops[k], tops[k + 1]], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); parts.push([new T.BoxGeometry(0.1, 0.1, l), 0x3a3550, [(a[0] + b[0]) / 2 + side[0] * s, (a[1] + b[1]) / 2 + 0.25, (a[2] + b[2]) / 2 + side[1] * s], [Math.asin(d[1] / l), turn, 0]]); }
+    const m = new T.Mesh(bake(parts), shared); m.castShadow = true; this.world.add(m); const cabins = new T.InstancedMesh(toy('gondola'), many, 14); cabins.frustumCulled = false; for (let k = 0; k < 14; k++) cabins.setColorAt(k, C(COLORS[k % 8].hex)); this.world.add(cabins); this.lift = { cabins, tops, side, turn, len };
+  }
+  ride() {
+    const { cabins, tops, side, turn, len } = this.lift, n = tops.length - 1; for (let k = 0; k < 14; k++) { const w = (k / 14 + (this.time * 3.2) / (2 * len)) % 1, up = w < 0.5, u = (up ? w * 2 : 2 - w * 2) * n, i = Math.min(n - 1, Math.floor(u)), f = u - i, a = tops[i], b = tops[i + 1], s = up ? 1 : -1; this.m4.compose(this.v.set(a[0] + (b[0] - a[0]) * f + side[0] * s, a[1] + (b[1] - a[1]) * f + 0.2, a[2] + (b[2] - a[2]) * f + side[1] * s), this.q.setFromEuler(this.e.set(0, turn, Math.sin(this.time * 1.3 + k) * 0.05)), this.one); cabins.setMatrixAt(k, this.m4); } cabins.instanceMatrix.needsUpdate = true;
+  }
+  /** Whoever crosses the road. at: the race clock in ms. */
+  walk(at) {
+    const t = this.track; if (!t || !this.walkers) return; t.movers.forEach((m, k) => {
+      const o = this.walkers[k], d = crossing(m, at), on = crossing(m, at + 60) - d, p = spot(t, m.s, d), beat = at / (m.kind === 'deer' ? 105 : 120), hurt = this.time - o.hit, up = hurt < 1.1 ? Math.sin((hurt / 1.1) * Math.PI) * 3.4 : 0; // thrown into the air, and none the worse for it
+      if (o.poses) o.geometry = o.poses[Math.floor(beat / Math.PI) & 1]; o.position.set(p.x, p.y + 0.08 + up + Math.abs(Math.sin(beat)) * (o.poses ? 0.4 : 0.22), p.z); this.e.set(0, -p.h - (on < 0 ? -1 : 1) * Math.PI / 2 + (up ? hurt * 17 : 0), o.poses ? 0 : Math.sin(beat) * 0.16); o.quaternion.setFromEuler(this.e);
+    });
+  }
+  bonked(k) { const o = this.walkers[k]; if (!o) return; o.hit = this.time; this.burst(o.position.x, o.position.y + 1.4, o.position.z, 18, 7, ['#ffffff', '#ffd23f', '#dfe9ff'], { g: 10, size: 0.4, life: 0.9, up: 3 }); }
+  /** Car i comes down after a jump: a ring of snow. hard: m/s. */
+  touchdown(i, hard, mine) {
+    const k = this.cars[i]; if (!k || !k.on) return; const n = Math.min(26, 8 + hard * 1.6), v = Math.min(9, 3 + hard * 0.5); k.bounce += Math.min(4.6, hard * 0.36); if (mine) this.shake = Math.min(0.45, this.shake + hard * 0.026);
+    for (let q = 0; q < n; q++) { const a = Math.random() * 6.283, u = v * (0.6 + Math.random() * 0.6), f = k.v * 0.45; this.puff(k.x + Math.cos(a) * 1.2, (k.floor ?? k.y) + 0.3, k.z + Math.sin(a) * 1.2, Math.cos(a) * u + Math.sin(k.h) * f, 1.2 + Math.random() * 3, Math.sin(a) * u - Math.cos(k.h) * f, 0.35 + Math.random() * 0.45, 0.45 + Math.random() * 0.5, Math.random() < 0.4 ? '#dbe6fb' : '#ffffff', { g: 7, grow: 1.1, a: 0.8 }); }
+  }
+
   // ---------- the cars ----------
-  /** Where car i is now. c: { x, y, z, h, v, steer, slew, bits } or null when it is not on the road. */
+  /** Where car i is now. c: { x, y, z, h, v, steer, slew, bits } or null when it is not on the road. On tracks with jumps also { air, floor: the height of the road below it, tilt: how steep that is }. */
   put(i, c, dt) {
     const k = this.cars[i]; k.on = !!c; k.root.visible = k.on; if (!c) return;
-    const smooth = Math.min(1, dt * 8), was = k.bits, push = dt > 0 ? Math.max(-1, Math.min(1, (c.v - k.v) / dt / 30)) : 0, go = Math.min(1, Math.max(0, c.v) / 20); k.x = c.x; k.y = c.y; k.z = c.z; k.h = c.h; k.v = c.v; k.bits = c.bits;
+    const smooth = Math.min(1, dt * 8), was = k.bits, push = dt > 0 ? Math.max(-1, Math.min(1, (c.v - k.v) / dt / 30)) : 0, go = Math.min(1, Math.max(0, c.v) / 20); k.x = c.x; k.y = c.y; k.z = c.z; k.h = c.h; k.v = c.v; k.bits = c.bits; k.air = !!c.air; k.floor = c.floor; k.tilt = lerp(k.tilt || 0, c.tilt || 0, Math.min(1, dt * 4));
     k.steer = lerp(k.steer, c.steer, smooth); k.lean = lerp(k.lean, c.steer * go * 0.13, smooth); k.pitch = lerp(k.pitch || 0, c.up || 0, smooth); k.roll += (c.v / 0.44) * dt; k.turn += dt * (3 + c.v * 0.5); k.spun = c.bits & BITS.spin ? k.spun + dt * 11 : wrap(k.spun) * Math.max(0, 1 - dt * 6);
     // Springy: flattened by a bump, stretched by a boost.
     if (c.bits & ~was & BITS.turbo) k.bounce -= 1.9; if (c.bits & ~was & BITS.spin) k.bounce += 2.4;
     for (let t = Math.min(dt, 0.1); t > 0; t -= 0.012) { const e = Math.min(t, 0.012); k.bounce += (-k.squash * 260 - k.bounce * 13) * e; k.squash += k.bounce * e; } const q = Math.max(-0.22, Math.min(0.3, k.squash)); k.body.scale.set(1 + q * 0.45, 1 - q, 1 + q * (q < 0 ? -0.9 : 0.4));
-    const hop = c.bits & BITS.off ? Math.abs(Math.sin(this.time * 22 + i)) * 0.09 * Math.min(1, c.v / 8) : Math.sin(this.time * 30 + i) * 0.012;
+    const hop = k.air ? 0 : c.bits & BITS.off ? Math.abs(Math.sin(this.time * 22 + i)) * 0.09 * Math.min(1, c.v / 8) : Math.sin(this.time * 30 + i) * 0.012;
     k.root.position.set(k.x, k.y + 0.05 + hop, k.z); this.e.set(k.pitch + (c.bits & BITS.turbo ? 0.06 : 0), -k.h - k.spun, k.lean); k.root.quaternion.setFromEuler(this.e);
     // The driver hangs into the bend, is pushed back into the seat or forward to the wheel, and their scarf flaps.
     const w = k.body.material.sway; w.lean.value = lerp(w.lean.value, c.steer * go * 0.2 + (c.bits & BITS.spin ? Math.sin(this.time * 17) * 0.16 : 0), smooth); w.nod.value = lerp(w.nod.value, push * 0.16 + (c.bits & BITS.turbo ? 0.1 : 0), smooth * 0.7); w.wag.value += dt * (3 + Math.max(0, c.v) * 0.8);
@@ -178,17 +210,17 @@ export class View extends Scene3D {
   }
   /** Sparks, flames, flying snow and tyre marks behind a car. */
   trail(k) {
-    const off = k.bits & BITS.off, far = Math.hypot(k.x - this.camera.position.x, k.z - this.camera.position.z); if (!k.on || far > 70) { k.prints = null; return; }
+    const off = k.bits & BITS.off, far = Math.hypot(k.x - this.camera.position.x, k.z - this.camera.position.z); if (!k.on || far > 70 || (k.air && !(k.bits & BITS.turbo))) { k.prints = null; return; }
     const fx = Math.sin(k.h), fz = -Math.cos(k.h), r = () => Math.random() - 0.5, back = (s, o) => [k.x - fx * 1.5 - fz * s * o, k.y + 0.25, k.z - fz * 1.5 + fx * s * o];
     // Wheels write on the road when they slide, and always in deep snow.
-    if (k.v > 3 && (off || k.bits & (BITS.sparks | BITS.gold | BITS.brake | BITS.spin | BITS.turbo))) {
+    if (k.v > 3 && !k.air && (off || k.bits & (BITS.sparks | BITS.gold | BITS.brake | BITS.spin | BITS.turbo))) {
       const now = [-1, 1].map((s) => [k.x - fx - fz * s * 0.98, k.y + (off ? 0.21 : 0.08), k.z - fz + fx * s * 0.98]), p = k.prints, gone = p ? Math.hypot(now[0][0] - p[0][0], now[0][2] - p[0][2]) : 9;
       if (gone > 4) k.prints = now; else if (gone > 0.55) { now.forEach((q, e) => this.skids.add(...p[e], ...q, off ? 0.2 : 0.15, off ? this.dent : this.ink, off ? 0.55 : k.bits & BITS.turbo ? 0.2 : 0.42)); k.prints = now; }
     } else k.prints = null;
     if (far < 6) return; // so close that they would fill the screen
     if (k.bits & BITS.turbo) for (const s of [-1, 1]) { const [x, y, z] = back(s, 0.72), u = k.v * 0.55; for (const [life, size, col] of [[0.16, 0.7, '#ff5a1e'], [0.11, 0.48, '#ffc24a'], [0.07, 0.3, '#fff6d0']]) this.puff(x + r() * 0.1, y + 0.2, z + r() * 0.1, fx * u - fx * 7 + r() * 1.5, r() * 1.2, fz * u - fz * 7 + r() * 1.5, life + Math.random() * 0.08, size, col, { glow: true, grow: -2.2 }); }
     if (k.bits & (BITS.sparks | BITS.gold)) { const gold = k.bits & BITS.gold; for (const s of [-1, 1]) { const [x, y, z] = back(s, 0.98); this.puff(x, y, z, 0, 0.3, 0, 0.07, gold ? 1.15 : 0.9, gold ? '#ff9a2e' : '#2f8cff', { glow: true, a: 0.7 }); for (let n = 0; n < 2; n++) this.puff(x, y, z, fx * k.v * 0.3 + r() * 6, 2 + Math.random() * 4, fz * k.v * 0.3 + r() * 6, 0.22 + Math.random() * 0.2, 0.12 + Math.random() * 0.16, Math.random() < 0.3 ? '#ffffff' : gold ? '#ffd23f' : '#5cc8ff', { glow: true, g: 15 }); } }
-    if (k.v > 5) {
+    if (k.air) return; if (k.v > 5) {
       const n = off ? 2 : Math.abs(k.steer) > 0.6 || k.bits & BITS.brake ? (Math.random() < 0.6 ? 1 : 0) : Math.random() < 0.16 ? 1 : 0;
       for (let q = 0; q < n; q++) { const s = Math.random() < 0.5 ? -1 : 1, [x, y, z] = back(s, 0.98); this.puff(x, y - 0.1, z, fx * k.v * 0.4 + r() * 3 - fz * s * 1.5, 1 + Math.random() * (off ? 4 : 1.2), fz * k.v * 0.4 + r() * 3 + fx * s * 1.5, 0.22 + Math.random() * 0.24, (off ? 0.3 : 0.22) + Math.random() * 0.26, Math.random() < 0.4 ? '#dbe6fb' : '#ffffff', { g: 7, grow: 0.9, a: off ? 0.75 : 0.5 }); }
     } else if (Math.random() < 0.06) { const [x, y, z] = back(Math.random() < 0.5 ? -1 : 1, 0.72); this.puff(x, y + 0.2, z, -fx + r() * 0.4, 0.9, -fz + r() * 0.4, 0.8, 0.22, '#cfd6e6', { grow: 0.9, a: 0.4 }); } // the exhausts smoke while it waits
@@ -204,11 +236,12 @@ export class View extends Scene3D {
     if (this.fresh) { this.fresh = false; this.r.compile(this.scene, this.camera); } // all shaders at once, so that phones can prepare them side by side, and nothing stutters when it first shows up halfway
     this.time += dt; const k = this.cars[me], cam = this.cam, tall = this.w < this.h;
     if (k) {
-      const fast = Math.min(1.35, Math.max(0, k.v) / 27), turbo = k.bits & BITS.turbo ? 1 : 0; this.floor = k.y;
+      const fast = Math.min(1.35, Math.max(0, k.v) / 27), turbo = k.bits & BITS.turbo ? 1 : 0; this.floor = k.floor ?? k.y;
       if (this.snap) { cam.h = k.h; this.snap = false; cam.post = null; }
       cam.h += wrap(k.h - cam.h) * Math.min(1, dt * 5.5); cam.fov = lerp(cam.fov, turbo * 9 + fast * 3, Math.min(1, dt * 5)); cam.y = this.was === me ? lerp(cam.y, k.y, Math.min(1, dt * 7)) : k.y; this.was = me;
       let x, y, z, lx, ly, lz; const away = tall ? 11 : 9.6, high = tall ? 6.2 : 4.7, fx = Math.sin(cam.h), fz = -Math.cos(cam.h);
-      const chase = () => [k.x - fx * away, cam.y + high, k.z - fz * away, k.x + fx * (tall ? 8 : 9), cam.y + (tall ? 0.4 : 1.2), k.z + fz * (tall ? 8 : 9)];
+      const lean = k.tilt || 0; // on a slope the camera leans along with it, to see where the road goes
+      const chase = () => [k.x - fx * away, cam.y + high - lean * away * 0.5, k.z - fz * away, k.x + fx * (tall ? 8 : 9), cam.y + (tall ? 0.4 : 1.2) + lean * 5, k.z + fz * (tall ? 8 : 9)];
       if (how === 'side') {
         const t = this.track, me = cam.post === null || cam.post === undefined ? 1e9 : wrapLap(t, k.s - cam.post);
         if (me > 26 || me < -70) { cam.post = (k.s + 42) % t.len; cam.side = -(cam.side || 1); }
@@ -224,7 +257,7 @@ export class View extends Scene3D {
     }
     this.gust = Math.max(0, this.gust - dt * 0.35); cheering.value = Math.max(this.gust, k && k.s !== undefined && this.track ? 0.25 : 0); clock.value = this.time; this.whoosh(!!k && how === 'chase' && !!(k.bits & BITS.turbo)); this.skids.flush();
     if (this.horizon) { const c = this.camera.position; this.horizon.position.set(c.x, c.y * 0.9 - 2, c.z); this.camera.updateMatrixWorld(); this.woods.look(this.camera); }
-    if (this.spin) { const a = this.time * 0.22; this.spin.w.rotation.z = a; for (let n = 0; n < 8; n++) this.spin.cabins.setMatrixAt(n, this.m4.makeTranslation(7.4 * Math.sin((n * Math.PI) / 4 - a), 7.4 * Math.cos((n * Math.PI) / 4 - a), 0)); this.spin.cabins.instanceMatrix.needsUpdate = true; }
+    if (this.lift) this.ride(); if (this.spin) { const a = this.time * 0.22; this.spin.w.rotation.z = a; for (let n = 0; n < 8; n++) this.spin.cabins.setMatrixAt(n, this.m4.makeTranslation(7.4 * Math.sin((n * Math.PI) / 4 - a), 7.4 * Math.cos((n * Math.PI) / 4 - a), 0)); this.spin.cabins.instanceMatrix.needsUpdate = true; }
     this.furnish(me, how); this.flurry(dt); if (this.pad) this.pad.tex.offset.y = -this.time * 1.6 % 1;
     this.stepParticles(dt); this.placeFloaters(dt); this.draw(); this.adapt(dt);
   }

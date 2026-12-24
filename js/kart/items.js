@@ -25,7 +25,7 @@ export function unwrap(behind, rnd = Math.random, { friendly = false, alone = fa
 export const BACK = 4500; // ms until an opened box is back
 const REACH = 2.1;
 /** Which box does car c drive through? boxes: the clock at which each is back. */
-export function boxAt(c, t, boxes, at) { return t.gifts.findIndex((b, k) => boxes[k] <= at && Math.abs(gap(t, b.s, c.s)) < 1.7 && Math.abs(b.d - c.d) < 1.75); }
+export function boxAt(c, t, boxes, at) { return c.up > 2.2 ? -1 : t.gifts.findIndex((b, k) => boxes[k] <= at && Math.abs(gap(t, b.s, c.s)) < 1.7 && Math.abs(b.d - c.d) < 1.75); }
 const gap = (t, a, b) => { const d = a - b; return d - Math.round(d / t.len) * t.len; };
 
 // ---------- things on the road ----------
@@ -40,6 +40,7 @@ export function where(e, at, t, target) {
 }
 /** Is car i touching this thing? c needs x, z and dist. */
 export function touches(e, i, c, at, t) {
+  if (c.up > 1.3) return false; // jumped over it
   if (e.kind === 'pudding') return at - e.t0 > (e.by === i ? 700 : 0) && Math.hypot(e.x - c.x, e.z - c.z) < 1.9;
   if (e.by === i && (e.kind === 'reindeer' || at - e.t0 < 1200)) return false;
   if (e.kind === 'reindeer') { if (e.to !== i) return false; const p = where(e, at, t, c); return !!p && p.m > c.dist - 1.6; }
@@ -68,7 +69,7 @@ const WIDE = 2.25; // two cars, side by side
 /** Keeps car c out of car o, and lets it feel the bump. Only c moves: whoever drives o does the same for o.
     Returns how hard it was, or -1 when o is unstoppable and c should spin. */
 export function bump(c, o, oStar) {
-  const a = c.x - o.x, b = c.z - o.z, d = Math.hypot(a, b); if (d >= WIDE || d < 0.01) return 0;
+  const a = c.x - o.x, b = c.z - o.z, d = Math.hypot(a, b); if (d >= WIDE || d < 0.01 || Math.abs((c.up || 0) - (o.up || 0)) > 1.5) return 0;
   const nx = a / d, nz = b / d, into = (o.vx - c.vx) * nx + (o.vz - c.vz) * nz; c.x += nx * (WIDE - d) * 0.55; c.z += nz * (WIDE - d) * 0.55;
   if (oStar && !(c.star > 0)) return -1; if (into <= 0) return 0;
   const k = into * (c.star > 0 ? 0.1 : 0.8) + 0.8; c.vx += nx * k; c.vz += nz * k; return into;

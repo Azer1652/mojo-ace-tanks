@@ -54,6 +54,7 @@ export const SCENERY = { tree: ['tree', 125, 0.7, 1.9, 1.7], xmas: ['xmas', 8, 1
 export const SIGHTS = {
   ring: [['biscuit', 1, 7, 0.12], ['xmas', 3.6, 8, 0.45], ['biscuit', 0.7, 6, 0.75]], lake: [['icecastle', 1.15, 11, 0.1], ['xmas', 3.2, 7, 0.52], ['icecastle', 0.8, 9, 0.72]],
   pass: [['sleigh', 1.5, 9, 0.1], ['biscuit', 0.8, 6, 0.62], ['xmas', 3.4, 7, 0.36]], market: [['ferris', 1.25, 11, 0.1], ['xmas', 4, 9, 0.5], ['sleigh', 1.2, 8, 0.7]],
+  peak: [['biscuit', 1, 7, 0.14], ['icecastle', 1, 10, 0.55], ['xmas', 3.8, 8, 0.36], ['xmas', 3.2, 7, 0.9]],
 };
 const FAR = new Set(['tree', 'xmas', 'house', 'snowman', 'cane', 'lolly']), FLAT = new Set(['cane', 'lolly', 'lantern', 'present3', 'fan', 'elf', 'penguin']); // too thin or small for anyone to miss their shadow
 /** Everything there is a lot of. Only what the camera can see is drawn, and what is further away in a simpler shape. */
@@ -110,12 +111,28 @@ export function makePad() {
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 1.5); tex.anisotropy = 4;
   const p = new T.PlaneGeometry(4.6, 4.8); p.rotateX(-H); return { geo: p, mat: new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), tex };
 }
+/** Wedges of packed snow to jump from, all in one. list: [{ at(s, d, up): a point on the road, s metres up the ramp; w: half its width; long; rise(0..1): how high }]. */
+export function makeRamps(list) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#fff4e2'; g.fillRect(0, 0, 384, 512); g.lineJoin = 'round'; for (const [w, col] of [[64, '#a8141c'], [48, '#e0342f']]) { g.strokeStyle = col; g.lineWidth = w; for (let y = -40; y < 640; y += 160) { g.beginPath(); g.moveTo(52, y + 60); g.lineTo(192, y - 50); g.lineTo(332, y + 60); g.stroke(); } }
+  for (const x of [0, 362]) { g.fillStyle = '#ffc62e'; g.fillRect(x, 0, 22, 512); } g.fillStyle = '#ffffff'; g.fillRect(384, 0, 128, 512); g.strokeStyle = '#d8242a'; g.lineWidth = 42; for (let y = -128; y < 640; y += 128) { g.beginPath(); g.moveTo(370, y + 96); g.lineTo(526, y - 60); g.stroke(); } // the sides are a candy cane
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
+  const pos = [], uv = [], N = 8, four = (P, U) => { for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...P[k]); uv.push(...U[k]); } };
+  for (const { at, w, long, rise } of list) for (let k = 0; k < N; k++) {
+    const a = (k / N) * long, b = ((k + 1) / N) * long, y = rise(k / N) + 0.07, z = rise((k + 1) / N) + 0.07, v = a / 5, t = b / 5, L = 0.004, R = 0.746;
+    four([at(a, -w, y), at(a, w, y), at(b, w, z), at(b, -w, z)], [[L, v], [R, v], [R, t], [L, t]]);
+    four([at(a, -w, 0), at(a, -w, y), at(b, -w, z), at(b, -w, 0)], [[0.76, v], [0.76 + y * 0.11, v], [0.76 + z * 0.11, t], [0.76, t]]); four([at(a, w, y), at(a, w, 0), at(b, w, 0), at(b, w, z)], [[0.76 + y * 0.11, v], [0.76, v], [0.76, t], [0.76 + z * 0.11, t]]);
+    if (k === N - 1) four([at(b, -w, 0), at(b, -w, z), at(b, w, z), at(b, w, 0)], [[0.76, 0], [0.76 + z * 0.11, 0], [0.76 + z * 0.11, w / 2.5], [0.76, w / 2.5]]);
+  }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+  return [geo, new T.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22 })];
+}
 /** A soft round light. */
 export function glowSprite() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [at, a] of [[0, 1], [0.12, 0.75], [0.35, 0.26], [0.7, 0.06], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 
 // ---------- the surface of the road ----------
 export const TILE = 14; // metres of road before its picture repeats
-/** kind: 'ginger', 'ice', 'stone' or 'cobble'. Drawn once for each look; `wide` is half the width of the road. */
+/** kind: 'ginger', 'ice', 'stone', 'cobble' or 'piste'. Drawn once for each look; `wide` is half the width of the road. */
 export function roadTexture(kind, base, wide, dash) {
   const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), px = S / (wide * 2), py = S / TILE, col = new T.Color(base); let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const tone = (k, warm = 0) => { const c = col.clone(); if (k > 1) c.lerp(new T.Color(0xffffff), k - 1); else c.multiplyScalar(k); c.r *= 1 + warm; return '#' + c.getHexString(); }, again = (y, r, draw) => { for (const o of [-S, 0, S]) if (y + o > -r && y + o < S + r) { g.save(); g.translate(0, y + o); draw(); g.restore(); } };
@@ -128,6 +145,9 @@ export function roadTexture(kind, base, wide, dash) {
   } else if (kind === 'cobble') { // rows of small rounded stones, some snow between them
     g.fillStyle = tone(0.5); g.fillRect(0, 0, S, S); const rows = 28, h = S / rows; for (let r = 0; r < rows; r++) for (let c = -1; c < 23; c++) { const w = S / 22, x = (c + (r % 2 ? 0.5 : 0)) * w + (rnd() - 0.5) * 6, y = r * h, k = 0.8 + rnd() * 0.42; g.fillStyle = tone(k, (rnd() - 0.5) * 0.2); g.beginPath(); g.roundRect(x + 3, y + 3, w - 6, h - 6, 11); g.fill(); g.fillStyle = tone(Math.min(1.5, k + 0.24)); g.globalAlpha = 0.55; g.beginPath(); g.roundRect(x + 8, y + 6, w - 20, h * 0.3, 6); g.fill(); g.globalAlpha = 1; }
     for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(255,255,255,${0.12 + rnd() * 0.3})`; g.beginPath(); g.ellipse(rnd() * S, Math.round(rnd() * rows) * h, 6 + rnd() * 22, 2 + rnd() * 3, 0, 0, 7); g.fill(); } cloud(26, 70, 190, 0.12, 0.35);
+  } else if (kind === 'piste') { // groomed snow: fine ridges all the way down, as the machine left them
+    for (let x = 0; x < S; x += 16) { g.fillStyle = tone(1.3); g.fillRect(x, 0, 6, S); g.fillStyle = tone(0.88); g.fillRect(x + 9, 0, 5, S); } cloud(46, 60, 190, 0.09, 0.7);
+    for (let k = 0; k < 900; k++) { g.fillStyle = rnd() < 0.7 ? 'rgba(255,255,255,.7)' : tone(0.8); g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 3, 2 + rnd() * 3); }
   } else { // big flat stones, or slabs of ice, with frost in the seams
     const icy = kind === 'ice', n = icy ? 6 : 7, cell = S / n, pts = Array.from({ length: n * n }, () => [rnd() * 0.72 + 0.14, rnd() * 0.72 + 0.14]), m = n + 2, PX = new Float32Array(m * m), PY = new Float32Array(m * m), WHO = new Uint8Array(m * m); for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) { const w = ((j + n) % n) * n + ((i + n) % n), o = (j + 1) * m + i + 1; PX[o] = (i + pts[w][0]) * cell; PY[o] = (j + pts[w][1]) * cell; WHO[o] = w; }
     const img = g.createImageData(S, S), D = img.data, flat = parseInt(tone(1).slice(1), 16), tones = pts.map(() => (icy ? 0.9 : 0.84) + rnd() * 0.3), lo = 2; // which stone is each dot on, and how near to its edge

@@ -2,8 +2,8 @@
 // the steering and the HUD.
 import { Play, $, el, clamp, EMOTES } from '../play.js';
 import { COLORS, css } from '../models.js';
-import { getTrack, spot, wrap, locate } from './track.js';
-import { DT, TOP, newCar, stepCar, slipstream, autopilot, helped, guided, faster, mercy, speed, pack, unpack, ahead, bitsOf, BITS } from './car.js';
+import { getTrack, spot, wrap, locate, grade } from './track.js';
+import { DT, TOP, newCar, stepCar, slipstream, autopilot, helped, guided, faster, mercy, speed, pack, unpack, ahead, bitsOf, BITS, hover } from './car.js';
 import { race as sfx, engine, hushEngine } from './sounds.js';
 import { setHurry } from '../audio.js';
 
@@ -99,11 +99,11 @@ export class Drive extends Play {
     if (own && now >= 0 && !S.over) this.drive(own, inp, now);
     this.cars.forEach((k, i) => {
       const go = Math.exp(-7 * dt); k.off.x *= go; k.off.z *= go; k.off.h *= go; if (!k.on) return this.view.put(i, null, dt);
-      if (i !== me && k.news) { const a = this.shown(k, now), q = locate(t, a.x, a.z, Math.hypot(a.x - k.c.x, a.z - k.c.z) > 15 ? undefined : k.c.i); Object.assign(k.c, { x: a.x, z: a.z, h: a.h, vx: a.vx, vz: a.vz, dist: a.dist, i: q.i, s: q.s, y: q.y }); k.steer = clamp(k.news[6] / 1.5, -1, 1); k.bits = k.news[8]; } else if (i === me) { k.steer = k.c.steer; k.bits = bitsOf(k.c, S.fin); }
-      const c = k.c, up = (spot(t, c.s + 1.5).y - spot(t, c.s - 1.5).y) / 3 * Math.cos(c.h - c.road || 0); this.view.put(i, { x: c.x, y: i === me ? c.y : lerpTo(k, c.y, dt), z: c.z, h: c.h, s: c.s, v: Math.max(0, speed(c)), steer: k.steer, up: Math.atan(up), bits: k.bits }, dt);
+      if (i !== me && k.news) { const a = this.shown(k, now), q = locate(t, a.x, a.z, Math.hypot(a.x - k.c.x, a.z - k.c.z) > 15 ? undefined : k.c.i); Object.assign(k.c, { x: a.x, z: a.z, h: a.h, vx: a.vx, vz: a.vz, dist: a.dist, i: q.i, s: q.s, d: q.d, road: q.h }); if (hover(k.c, t, q, dt) === 'land') this.view.touchdown(i, k.c.thump); k.steer = clamp(k.news[6] / 1.5, -1, 1); k.bits = k.news[8]; } else if (i === me) { k.steer = k.c.steer; k.bits = bitsOf(k.c, S.fin); }
+      const c = k.c, along = Math.cos(c.h - c.road || 0), up = c.air ? clamp(c.vy / Math.max(12, speed(c)), -0.35, 0.35) : t.lively ? c.slope * along : (spot(t, c.s + 1.5).y - spot(t, c.s - 1.5).y) / 3 * along; this.view.put(i, { x: c.x, y: i === me || t.lively ? c.y : lerpTo(k, c.y, dt), air: c.air > 0, floor: c.y - c.up, tilt: t.hilly ? grade(t, c.s) * along : 0, z: c.z, h: c.h, s: c.s, v: Math.max(0, speed(c)), steer: k.steer, up: Math.atan(up), bits: k.bits }, dt);
       const w = this.view.cars && this.view.cars[i]; if (w) w.s = c.s;
     });
-    this.dress(now, dt);
+    this.view.walk(now, dt); this.dress(now, dt);
     // Nobody of ours is driving: follow whoever is in front, as on television.
     let at = me, how = 'chase'; if (!own || (S.fin && now - S.fin.time > 2600)) { const l = this.standing(); at = own && !S.over ? me : l.find((i) => !S.done[i]) ?? l[0]; how = own ? 'win' : now < 0 ? 'grid' : 'side'; } else if (now < 0) how = 'grid';
     this.view.update(dt, at, how, clamp((now + 6000) / 3000, 0, 1));
@@ -118,11 +118,11 @@ export class Drive extends Play {
     if (target - this.ran > 45) this.ran = target - 45; // the phone was busy with something else: the clock did not wait
     const rest = this.cars.filter((k) => k !== own && k.on && !S.heats).map((k) => k.c), lead = S.heats ? 0 : Math.max(0, ...rest.map((q) => q.dist)), top = () => (S.fin ? 0.6 : this.pace(c) * faster(p.boost) * mercy(lead - c.dist));
     while (this.ran < target) {
-      const at = ++this.ran * TICK, was = c.dist, ev = stepCar(c, help ? (S.fin ? autopilot(c, t) : { ...helped(inp.steer, c, t, much), ...(inp.brake && { steer: 0, brake: true }) }) : inp, t, { top: top() * slipstream(c, rest) });
+      const at = ++this.ran * TICK, was = c.dist, ev = stepCar(c, help ? (S.fin ? autopilot(c, t, undefined, 0, 0, null, at / 1000) : { ...helped(inp.steer, c, t, much, at), ...(inp.brake && { steer: 0, brake: true }) }) : inp, t, { top: top() * slipstream(c, rest), at });
       for (const e of ev) this.felt(e, c);
       this.extra(c, at);
       // Facing the wrong way for a while: someone picks the car up and puts it down again.
-      this.lost = Math.cos(c.h - c.road) < -0.2 && c.spin <= 0 ? this.lost + 1 : 0; if (this.lost > 100) { this.lost = 0; const q = spot(t, c.s, c.d * 0.4); Object.assign(c, { x: q.x, z: q.z, h: q.h, vx: 0, vz: 0, hold: 0 }); this.view.thud(S.me); this.toast('That way!', p.color); }
+      this.lost = Math.cos(c.h - c.road) < -0.2 && c.spin <= 0 ? this.lost + 1 : 0; if (this.lost > 100) { this.lost = 0; const q = spot(t, c.s, c.d * 0.4); Object.assign(c, { x: q.x, z: q.z, h: q.h, vx: 0, vz: 0, hold: 0, air: 0, slope: null }); this.view.thud(S.me); this.toast('That way!', p.color); }
       const n = Math.floor(c.dist / t.len); if (n > this.lap.n && c.dist > 0 && !S.fin) this.crossed(n, at - ((c.dist - n * t.len) / Math.max(0.01, c.dist - was)) * TICK);
     }
     if (now - this.sent > 48) { this.sent = now; this.send(p.id, { t: 'pos', n: S.id, c: pack(c, this.ran * TICK, bitsOf(c, S.fin)) }, true); }
@@ -131,7 +131,7 @@ export class Drive extends Play {
   pace() { return 1; }
   extra() {}
   dress() {}
-  felt(e, c) { if (e === 'wall') { sfx.wall(clamp(speed(c) / TOP, 0.2, 1)); this.view.thud(this.S.me); } else if (e === 'spark') sfx.spark(Math.abs(c.hold) > 1); else if (e === 'turbo') sfx.turbo(); else if (e === 'pad') sfx.pad(); }
+  felt(e, c) { if (e === 'wall') { sfx.wall(clamp(speed(c) / TOP, 0.2, 1)); this.view.thud(this.S.me); } else if (e === 'spark') sfx.spark(Math.abs(c.hold) > 1); else if (e === 'turbo') sfx.turbo(); else if (e === 'pad') sfx.pad(); else if (e === 'jump') sfx.jump(); else if (e === 'land') { sfx.land(clamp(c.thump / 14, 0.25, 1)); this.view.touchdown(this.S.me, c.thump, true); } else if (e === 'bonk') { sfx.bonk(); this.view.bonked(c.met); this.view.thud(this.S.me); } }
   crossed(n, at) {
     const S = this.S, L = this.lap; if (L.at !== null) { const lap = at - L.at; L.best = L.best ? Math.min(L.best, lap) : lap; if (n < S.laps) this.view.float(this.cars[S.me].c.x, this.cars[S.me].c.y + 4, this.cars[S.me].c.z, lapTime(lap)); } L.n = n; L.at = at;
     if (n >= S.laps) {
