@@ -44,23 +44,30 @@ jobs:
           test "$(grep -c '^ok' "$RUNNER_TEMP/out")" = 4
           for g in race kart golf; do npm run -s test:evening -- $((GITHUB_RUN_NUMBER * 1000)) 12 ${{ matrix.part }} $g || touch "$RUNNER_TEMP/bad" & done; wait; test ! -e "$RUNNER_TEMP/bad"
 
+  # Macs are scarce. Safari's engine also runs on Linux, only without a way to other phones, so there the test server passes the messages on.
   safari:
-    name: Safari's engine, ${{ matrix.games }}
+    name: Safari's engine, ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        games: [tanks race, kart golf]
+        part: [tanks race, kart golf, chromium webkit, webkit chromium]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - name: Every game on one phone
+      - name: Get the browsers
         run: |
           sudo apt-get update -q && sudo apt-get install -q -y webkit2gtk-driver xvfb
-          python3 -m http.server 8123 >/dev/null 2>&1 &
-          sleep 2; for g in ${{ matrix.games }}; do xvfb-run -a node tests/webkit.e2e.cjs $g; done
+          case "${{ matrix.part }}" in *chromium*) npm i --silent --prefix "$RUNNER_TEMP/pw" playwright; "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium;; esac
+      - name: Play
+        run: |
+          node tests/relay.cjs 8123 & sleep 2; export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
+          case "${{ matrix.part }}" in
+            *chromium*) RELAY=1 xvfb-run -a node tests/live.e2e.cjs http://127.0.0.1:8123/ ${{ matrix.part }};;
+            *) for g in ${{ matrix.part }}; do xvfb-run -a node tests/webkit.e2e.cjs $g; done;;
+          esac
 
   live:
     name: Real server, ${{ matrix.browsers }}

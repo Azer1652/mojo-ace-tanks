@@ -1,6 +1,7 @@
 // The real thing: real browsers of different makes in one match, introduced by
 // the real public server. Needs an internet connection and Playwright.
 // Run: node tests/live.e2e.cjs <address of the game> <host browser> <guest browser>...
+// With RELAY=1 and tests/relay.cjs as the web server, webkit (see tests/safari.cjs) can take part too.
 // Browsers: chromium, firefox and, on a Mac, safari or iphone (Safari in a simulator; one of these at a time)
 const pw = require('playwright'), safari = require('./safari.cjs');
 const assert = require('node:assert/strict');
@@ -12,7 +13,7 @@ let report = async () => {};
 (async () => {
   const errs = [], seats = [], soft = [];
   for (const [k, kind] of (kinds.length ? kinds : ['chromium', 'chromium']).entries()) {
-    if (!ARGS[kind]) { const p = await safari.launch(kind); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; seats.push({ b: p, p, kind }); continue; }
+    if (!ARGS[kind]) { const p = await safari.launch(kind, 4444 + k); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; seats.push({ b: p, p, kind }); continue; }
     const b = await pw[kind].launch(ARGS[kind]), c = await b.newContext({ viewport: { width: 300, height: 540 }, hasTouch: true }), p = await c.newPage(); p.nick = (k ? 'Guest ' + k : 'Host') + ' (' + kind + ')'; p.setDefaultTimeout(60000);
     p.on('pageerror', (e) => errs.push(p.nick + ': ' + (e.stack || e))); p.on('console', (m) => { if (/resync/.test(m.text()) || (m.type() === 'error' && /Error/.test(m.text()) && !/PeerJS|net::ERR|cert/i.test(m.text()))) errs.push(p.nick + ': ' + m.text()); }); seats.push({ b, p, kind });
   }
@@ -22,7 +23,7 @@ let report = async () => {};
     return { shown: document.visibilityState, screens: [...document.querySelectorAll('.screen')].filter((e) => !e.hidden).map((e) => e.id), link: id('link').hidden ? 'fine' : id('link').textContent, demo: g.demo, phase: g.phase, stage: g.stage, n: g.S && g.S.n, hash: g.S && g.S.players.map((q) => q.x.toFixed(2)).join(), locked: [...g.locked], seats: [...g.seats], cur: !!g.cur, readyIn: g.readyAt - performance.now(), frames: g.view.r ? g.view.r.info.render.frame : -1, host: h && { phase: h.phase, done: [...h.done.keys()], roster: h.roster.map((r) => [r.id, r.name, r.on]) } };
   }).catch((e) => String(e))]))); };
   // First every browser checks itself, as a phone would.
-  for (const { p, kind } of seats.filter((s, i) => seats.findIndex((q) => q.kind === s.kind) === i)) {
+  if (!process.env.RELAY) for (const { p, kind } of seats.filter((s, i) => seats.findIndex((q) => q.kind === s.kind) === i)) {
     await p.goto(base + 'check.html' + QUERY); await p.waitForFunction('window.__check && window.__check.done', null, { timeout: 120000 }); const { results: r, out } = await p.evaluate(() => ({ results: window.__check.results, out: { fps: window.__check.out.fps, relay: window.__check.out.relay, hard: window.__check.out.hard, kinds: window.__check.out.kinds } }));
     console.log('---', kind, JSON.stringify(out)); for (const id in r) console.log({ ok: '✅', meh: '⚠️ ', bad: '❌' }[r[id].state], id + ':', r[id].text);
     for (const id of ['rules', 'draw', 'server', 'link']) if (r[id].state === 'bad') soft.push(`${kind} ${id}: ${r[id].text}`);
