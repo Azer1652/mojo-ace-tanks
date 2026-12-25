@@ -1,0 +1,6 @@
+import { round, judge, pct } from '../wt-sled/tests/sled.kit.mjs';
+const host = { d: 0, j: 0, lose: 0 }, L = (d, j = d * 0.3, lose = 0.02) => ({ d, j, lose });
+for (const [name, lines, o] of [['host+1 40ms', [host, L(20)]], ['4 phones 40', [host, L(40), L(40), L(40)]], ['4 phones 80', [host, L(80), L(80), L(80)]], ['4 phones 125', [host, L(125, 30), L(125, 30), L(125, 30)]], ['4 phones 250', [host, L(250, 40), L(250, 40), L(250, 40)]], ['mixed 8', [host, L(20), L(40), L(60, 40), L(80, 60, 0.1), L(30), L(150, 60, 0.1), L(40)]], ['2 + elves 60', [host, L(60)], { elves: 6 }]]) {
+  const own = [], others = [], jumps = []; let ghosts = 0, falls = 0, say = 0, casts = 0, tm = Date.now(); for (let s = 1; s <= 6; s++) { const r = round(lines, { seed: s, top: ['dome', 'ring', 'spin', 'tilt', 'twins', 'snowmen'][s - 1], ...o }), j = judge(r); own.push(...j.own); others.push(...j.others); jumps.push(...j.jumps); ghosts += j.ghosts; falls += r.host.T.base.s.filter((p) => p && p.fell).length * lines.length; say = r.say; casts = r.casts; }
+  const f = (l) => [0.5, 0.9, 0.99, 1].map((p) => pct(l, p).toFixed(2)).join(' '); console.log(name.padEnd(14), 'own', f(own), '| others', f(others), '| step', f(jumps), '| ghosts', ghosts, 'of', falls, '| bytes', say.toFixed(0), 'x', casts.toFixed(0), Date.now() - tm, 'ms');
+}

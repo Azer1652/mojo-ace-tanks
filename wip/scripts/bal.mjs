@@ -1,0 +1,15 @@
+import { TOPS, mountain, places, newRound, step, left, points, massOf, TPS } from '../wt-sled/js/sled/sim.js';
+import { SKILL, wish, memory } from '../wt-sled/js/sled/bot.js';
+const dice = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export function battle(key, lv, seed, o = {}) {
+  const L = mountain(key, lv.length, seed), rnd = dice(seed * 7 + 1), S = newRound(places(L, lv.length, seed)), ms = lv.map(memory), men = lv.map((_, i) => ({ mass: massOf(o.boost ? o.boost[i] : 0), assist: o.assist ? o.assist[i] : false })), ev = []; const w = lv.map(() => 0);
+  while (left(S) > 1 && S.t < 70 * TPS) { lv.forEach((k, i) => { w[i] = S.s[i].fell ? 0 : wish(L, S, i, ms[i], SKILL[k], S.t + 1, rnd); }); step(L, S, (i) => w[i], men, [], o.slip || 0.028, ev); }
+  return { S, L, ev, secs: S.t / TPS, pts: points(lv.map((_, i) => i), S) };
+}
+if (process.argv[1].endsWith('bal.mjs')) {
+  const keys = Object.keys(TOPS), med = (l) => l.slice().sort((a, b) => a - b)[l.length >> 1];
+  for (const key of keys) for (const n of [2, 4, 8]) { const l = Array.from({ length: 24 }, (_, s) => battle(key, Array(n).fill('normal'), s + 1)), f = l.flatMap((r) => r.ev.filter((e) => e[0] === 'fell')), first = l.map((r) => (r.ev.find((e) => e[0] === 'fell') || [0, 0])[1] / 60); console.log(key.padEnd(8), n, 'secs', med(l.map((r) => r.secs)).toFixed(0), Math.max(...l.map((r) => r.secs)).toFixed(0), 'first', med(first).toFixed(0), 'pushed', (f.filter((e) => e[3] >= 0).length / f.length).toFixed(2), 'bumps', (l.reduce((a, r) => a + r.ev.filter((e) => e[0] === 'bump' && e[4] > 1).length, 0) / l.length).toFixed(0), 'dash', (l.reduce((a, r) => a + r.ev.filter((e) => e[0] === 'launch').length, 0) / l.length).toFixed(0)); }
+  const won = (a, b, n, o) => { let w = 0; for (let k = 0; k < n; k++) { const f = k % 2, r = battle(keys[k % 6], f ? [a, b] : [b, a], k + 1, o && { boost: f ? [o.boost, 0] : [0, o.boost], assist: f ? [o.assist, 0] : [0, o.assist] }), p = r.pts[f ? 0 : 1], q = r.pts[f ? 1 : 0]; w += p > q ? 1 : p === q ? 0.5 : 0; } return (w / n).toFixed(2); };
+  console.log('hard/easy', won('hard', 'easy', 120), 'normal/easy', won('normal', 'easy', 120), 'hard/normal', won('hard', 'normal', 120), 'easy+100 vs normal', won('easy', 'normal', 120, { boost: 100 }), 'normal+100/normal', won('normal', 'normal', 120, { boost: 100 }), 'normal+assist/normal', won('normal', 'normal', 120, { assist: 1 }), 'easy+assist/normal', won('easy', 'normal', 120, { assist: 1 }), 'easy+both/hard', won('easy', 'hard', 120, { assist: 1, boost: 100 }));
+  const t = process.hrtime.bigint(); let k = 0; const r = mountain('dome', 8, 3), S = newRound(places(r, 8)); while (k < 200000) { k++; if (k % 600 === 0) Object.assign(S, newRound(places(r, 8))); step(r, S, (i) => 65 + i * 8, Array(8).fill({ mass: 1 }), [], 0.02); } console.log('step', Number(process.hrtime.bigint() - t) / k / 1000, 'us');
+}
