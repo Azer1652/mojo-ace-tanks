@@ -34,7 +34,7 @@ export function round(lines, { seed = 1, elves = 0, top = 'dome', secs = 60, hz 
 /** How far what the phones showed was from what counts, in metres, for everybody else and for your own sled; how far things jumped from one picture to the next beyond what they could have moved; falls that did not happen. */
 export function judge(r) {
   const own = [], others = [], jumps = []; let ghosts = 0; for (const p of r.phones) {
-    const f = p.seen.map(() => 0); void f; const ghost = new Set(); let last = null; for (const s of p.seen) {
+    const ghost = new Set(); let last = null; for (const s of p.seen) {
       const a = Math.floor(s.t), A = r.truth[a], B = r.truth[a + 1]; if (A && B) s.at.forEach((q, i) => { if (!q || !A[i] || B[i][2]) { if (q && s.fell[i] && B[i] && !B[i][2]) ghost.add(i); return; } if (s.fell[i]) { ghost.add(i); return; } const k = s.t - a, e = Math.hypot(q[0] - A[i][0] - (B[i][0] - A[i][0]) * k, q[1] - A[i][1] - (B[i][1] - A[i][1]) * k); (i === p.i ? own : others).push(e); if (last && last.at[i]) { const v = Math.hypot(q[0] - last.at[i][0], q[1] - last.at[i][1]); jumps.push(v / Math.max(0.5, (s.ms - last.ms) / (1000 / 60))); } }); last = s;
     }
     // A fall that was shown for a while and then was not one after all.

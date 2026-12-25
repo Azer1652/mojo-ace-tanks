@@ -41,6 +41,10 @@ import { LAKES } from './ice/sim.js';
 import { StackHost } from './stack/host.js';
 import { Stack } from './stack/play.js';
 import { View as StackView } from './stack/view.js';
+import { SledHost } from './sled/host.js';
+import { Bump } from './sled/play.js';
+import { View as SledView } from './sled/view.js';
+import { TOPS } from './sled/sim.js';
 import { SnowHost } from './snow/host.js';
 import { SnowFight } from './snow/play.js';
 import { View as SnowView } from './snow/view.js';
@@ -227,6 +231,27 @@ export const GAMES = {
       ['Out of candy canes?', 'You are a cloud now. Once for every tower you may blow at it. If it falls that very turn, you can be back in the game.'],
       ['Alone?', 'Then it is all about how high you get. The flag on the candy cane shows your record.'],
       ['With a keyboard:', 'space lets go, the left and right arrow keys blow.']],
+  },
+
+  sled: {
+    name: 'Sled bumping', icon: '🛷', blurb: 'Bump the others off the icy mountain. The last one on it wins!',
+    Referee: SledHost, Play: Bump, View: SledView,
+    need: 'Need two players', boost: 'a heavier sled that is harder to push',
+    help: ['Brake for me at the edge (for beginners)', 'Brake for them at the edge'],
+    options: () => [
+      ['rounds', 'Rounds', [[3, '3'], [5, '5'], [7, '7']]],
+      ['slip', 'The ice is', [[38, 'Frosty'], [28, 'Slippery'], [19, 'Like soap']]],
+      ['top', 'Mountain', [['random', 'Another one every round'], ...Object.entries(TOPS).map(([k, t]) => [k, t.name])]],
+    ],
+    tips: ['Everybody sits on a sled, on top of an icy mountain. Bump the others off, and stay on it yourself.',
+      ['Lean', 'by dragging a thumb, anywhere on the screen. Ice is slippery, so start to brake in time.'],
+      ['Dash', 'with the button, or with a quick tap. Two rockets shoot you forward. A dash that hits somebody sends them flying.'],
+      ['Points:', 'one for everybody who falls before you, and one for everybody you push off.'],
+      ['The mountain crumbles.', 'What shakes and turns red falls into the clouds a moment later. Go to the middle.'],
+      ['Presents:', 'a pudding makes you heavy, spikes give you grip, a boxing glove makes your next bump a huge one, and a gust of wind blows everybody around you away.'],
+      ['Fell off?', 'A parachute brings you to the cable car. From there you roll giant snowballs over the ice: just tap where.'],
+      ['Sharing one phone?', 'Up to four play at once, everybody with a thumb in their own corner. A quick tap there is a dash. With more, you take turns.'],
+      ['With a keyboard:', 'arrow keys or W A S D lean, and space dashes. Two can share: arrow keys with enter, W A S D with space.']],
   },
 
   snow: {

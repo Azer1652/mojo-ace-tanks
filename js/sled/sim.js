@@ -76,12 +76,14 @@ export function rolled(b, t, to = {}) { const k = (t - b.at - WARN) / TPS; if (k
 export function throwOver(L, i, at, x, z, tx, tz) { let dx = tx - x, dz = tz - z; const l = Math.sqrt(dx * dx + dz * dz) || 1; dx = q(dx / l); dz = q(dz / l); const back = Math.max(0, l - (L.R + 3.2)); return { at, i, x: q(x + dx * back), z: q(z + dz * back), dx, dz, far: q(2 * L.R + 5) }; }
 
 const B = {}, C = {};
+/** Which way it is safe. */
+function inward(L, x, z, to) { let a = -x, b = -z; if (L.crest) { const r = Math.sqrt(x * x + z * z) || 1, f = r > L.crest ? -1 : 1; a = x * f; b = z * f; } else if (L.mids.length > 1) { const m = L.mids[x < 0 ? 0 : 1][0]; if (x * x < 1.4 && z * z < 6) a = 0; else a = m - x; } const l = Math.sqrt(a * a + b * b) || 1; to.x = a / l; to.z = b / l; return to; }
 /**
  * One tick for everybody. thumbs(i, t): the thumb of sled i at this tick. men: [{ mass, assist }]. balls: the snowballs that have been announced. slip: how much grip there is, 0.02 is usual.
  * ev, if given, gets what happened: ['bump', t, a, b, how hard, x, z], ['launch', t, a], ['fell', t, a, by], ['gift', t, a, kind, x, z], ['man', t, a, k], ['ball', t, a, who], ['duck', t, a].
  */
 export function step(L, S, thumbs, men, balls, slip, ev) {
-  const t = ++S.t, s = S.s, n = s.length;
+  const t = ++S.t, s = S.s, n = s.length, alone = n > 1 && left(S) === 1; // the last one is braked as well: it would be silly to slide off now
   // The plate tips over to where the weight is.
   if (L.wobble) { let m = 0, x = 0, z = 0; for (let i = 0; i < n; i++) { const p = s[i]; if (!p || p.fell) continue; const w = men[i].mass * (p.heavy ? 2.3 : 1); m += w; x += p.x * w; z += p.z * w; } const k = m ? L.wobble / (m * L.R) : 0; S.tx = q(S.tx + (x * k - S.tx) * 0.022); S.tz = q(S.tz + (z * k - S.tz) * 0.022); }
   for (let i = 0; i < n; i++) {
@@ -97,8 +99,13 @@ export function step(L, S, thumbs, men, balls, slip, ev) {
     // Along the edge lies a rim of snow: whoever slides there slowly gets stuck in it.
     if (K.rim && !p.hot) { const f = p.vx * p.vx + p.vz * p.vz; if (f > 0.01 && f < K.rim * K.rim) { const e = 0.75 / Math.sqrt(f); if (!ground(L, p.x + p.vx * e, p.z + p.vz * e, t)) { p.vx *= 0.9; p.vz *= 0.9; } } }
     // Whoever wants help is braked before the edge.
-    if (men[i].assist && !p.hot) { const f = 0.42, l = w ? 0.8 : 0; if (!ground(L, p.x + p.vx * f, p.z + p.vz * f, t + 20) || (l && !ground(L, p.x + DX[p.d] * l, p.z + DZ[p.d] * l, t + 20) && p.vx * DX[p.d] + p.vz * DZ[p.d] > -1)) { vx = vz = 0; k = p.stun ? 0.035 : 0.062; } }
-    if (!w && !p.stun && ax * ax + az * az < 1.6 && (p.vx - gx) * (p.vx - gx) + (p.vz - gz) * (p.vz - gz) < 0.12) { ax = az = 0; k = 0.2; } // feet on the ground
+    if ((men[i].assist || alone) && !p.hot) {
+      const f = 0.42, l = w ? 0.8 : 0; if (!ground(L, p.x + p.vx * f, p.z + p.vz * f, t + 20) || (l && !ground(L, p.x + DX[p.d] * l, p.z + DZ[p.d] * l, t + 20) && p.vx * DX[p.d] + p.vz * DZ[p.d] > -1)) {
+        // Along the edge is fine, over it is not: that part of the thumb goes, and a little push back to the middle takes its place.
+        inward(L, p.x, p.z, C); const o = vx * C.x + vz * C.z, m = 2.2 - (o < 0 ? o : 0); k = p.stun ? 0.035 : 0.066; vx = vx * 0.6 + C.x * m; vz = vz * 0.6 + C.z * m; if (o < 0) { vx += C.x * o * 0.4; vz += C.z * o * 0.4; }
+      }
+    }
+    if (!w && !p.stun && ax * ax + az * az < 1.6 && (p.vx - gx) * (p.vx - gx) + (p.vz - gz) * (p.vz - gz) < 0.5) { ax = az = 0; k = 0.14; } // feet on the ground
     p.vx += (vx + gx - p.vx) * k + ax / TPS; p.vz += (vz + gz - p.vz) * k + az / TPS; p.x += p.vx / TPS; p.z += p.vz / TPS;
   }
   // Everybody against everybody.

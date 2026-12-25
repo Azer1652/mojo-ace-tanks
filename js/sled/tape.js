@@ -58,6 +58,8 @@ export class Phone {
   part(at) { return this.T.now.t ? Math.min(1, Math.max(0, this.tick(at) - this.T.now.t + 1)) : 1; }
   /** The film was wrong somewhere: what is on the screen stays where it is, and glides to the right place from there. */
   mend(shown, at) { const q = this.where(at); q.forEach((p, i) => { if (!p) return; const o = this.off[i]; o.x += shown[i].x - p.x; o.z += shown[i].z - p.z; const d = Math.hypot(o.x, o.z); if (d > 8) o.x = o.z = 0; }); }
+  /** The round is over: this is how it ended. */
+  close(b, at) { const T = this.T, shown = this.where(at); unpack(b, T.base); for (const l of T.ins) l.length = 0; copy(T.base, T.now); copy(T.base, T.was); T.stale = false; this.ran = T.now.t; this.ev.length = 0; this.mend(shown, at); }
   ease(dt) { const k = Math.exp(-dt * 11); for (const o of this.off) { o.x *= k; o.z *= k; if (Math.abs(o.x) + Math.abs(o.z) < 0.002) o.x = o.z = 0; } }
   /** Winds on to the picture after now. thumb(i, t): what our own people want at that tick. What happens on the way ends up in this.ev, sometimes more than once. */
   run(at, thumb) {
