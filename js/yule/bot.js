@@ -1,6 +1,6 @@
 // The elves who come along. They shoot what they see, stay near whoever leads, and help friends up.
 // Without people around they do a whole level by themselves.
-import { paths, onward, sees, cellAt, CELL } from './world.js';
+import { paths, onward, sees, cellAt, shut, RISE, CELL } from './world.js';
 import { KINDS, along, shielded } from './foes.js';
 import { RUN, EYE, turn, loaded } from './hero.js';
 import { wants, GOODS } from './arms.js';
@@ -15,7 +15,14 @@ const LEVELS = {
 export const newMind = (level) => ({ level: LEVELS[level] ? level : 'normal', foe: -1, since: 0, side: 1, swap: 0, goal: null, field: null, fresh: 0, at: '', stuck: 0, x: 0, y: 0 });
 
 /** What elf i does in the next dt seconds. T: { L, W, open, may, men: [{ h, down, bot, out }], keys, done, taken, reach }. → { ahead, side, fire } ; turns h.a itself */
-export function think(T, i, m, dt, dice) { return dry(T.L, T.men[i].h, plan(T, i, m, dt, dice)); }
+export function think(T, i, m, dt, dice) { const h = T.men[i].h, o = plan(T, i, m, dt, dice), at = cellAt(T.L, h.x, h.y); return at >= 0 && T.L.pool[at] ? climb(T.L, h, at, o, T.open) : dry(T.L, h, o); }
+/** Somehow in the cocoa: out of it, the shortest way. */
+function climb(L, h, from, o, open) {
+  const via = new Map([[from, from]]); let ring = [from], to = -1;
+  while (ring.length && to < 0) { const more = []; for (const i of ring) for (const j of [i - 1, i + 1, i - L.w, i + L.w]) { if (to >= 0 || via.has(j) || shut(L, j, open) || L.floor[j] > L.floor[i] + RISE) continue; via.set(j, i); if (L.pool[j]) more.push(j); else to = j; } ring = more; }
+  if (to < 0) return o; while (via.get(to) !== from) to = via.get(to);
+  const a = Math.atan2((Math.floor(to / L.w) + 0.5) * CELL - h.y, ((to % L.w) + 0.5) * CELL - h.x) - h.a; o.ahead = Math.cos(a); o.side = Math.sin(a); return o;
+}
 /** Nobody walks into boiling cocoa. */
 function dry(L, h, o) { const c = Math.cos(h.a), s = Math.sin(h.a), hot = (a, b) => { const l = Math.hypot(a, b); if (l < 0.05) return false; const k = 0.7 / l; return !!L.pool[cellAt(L, h.x + (c * a - s * b) * k, h.y + (s * a + c * b) * k)]; }; if (hot(o.ahead, o.side)) { if (!hot(o.ahead, 0)) o.side = 0; else if (!hot(0, o.side)) o.ahead = 0; else o.ahead = o.side = 0; } return o; }
 function plan(T, i, m, dt, dice = Math.random) {

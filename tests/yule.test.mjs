@@ -8,6 +8,8 @@ import { newToys, add, step, harm, splash, along, grazes, scorch, shielded, KIND
 import { newHero, stepHero, fire, target, other, hurt, WIDE, RUN } from '../js/yule/hero.js';
 import { ARMS, GOODS, take, wants, gone, MOST } from '../js/yule/arms.js';
 import { Yule, slim, thick } from '../js/yule/host.js';
+import { think, newMind } from '../js/yule/bot.js';
+import { through } from '../js/yule/way.js';
 import { dice, night, LEVELS, every } from './yule.kit.mjs';
 
 const L = level('workshop');
@@ -36,6 +38,12 @@ test('whoever drops off a ledge, however slowly, can walk on', () => {
 test('ice is slippery, and cocoa is hot', () => {
   const I = level('ice'), none = new Set(), i = I.slick.findIndex((v, k) => v && [1, 2, 3, 4, 5].every((n) => I.slick[k + n])), x = ((i % I.w) + 1) * CELL, y = (Math.floor(i / I.w) + 0.5) * CELL, slide = (L, x, y) => { const h = newHero(x, y, 0); for (let k = 0; k < 30; k++) stepHero(L, h, 1, 0, 1 / 60, none); const from = h.x; for (let k = 0; k < 40; k++) stepHero(L, h, 0, 0, 1 / 60, none); return h.x - from; }; assert.ok(slide(I, x, y) > 0.6 && slide(I, x, y) > 4 * slide(L, 15 * CELL, 42.5 * CELL));
   const M = level('mine'); assert.ok(M.pool.some((v) => v)); const f = paths(M, [{ x: M.starts[0][0], y: M.starts[0][1] }], every(M)); M.pool.forEach((v, k) => assert.ok(!v || f[k] === 255, 'no elf or toy goes for a swim'));
+});
+test('an elf who ends up in the cocoa climbs out, wherever it is', () => {
+  let n = 0; for (const L of LEVELS) for (let i = 0; i < L.w * L.h; i++) if (L.pool[i]) for (const [ox, oy] of [[0.5, 0.5], [0.2, 0.8], [0.8, 0.2]]) {
+    const open = new Set(), h = newHero(((i % L.w) + ox) * CELL, (Math.floor(i / L.w) + oy) * CELL, i % 6), mind = newMind('normal'), R = dice(i), T = { L, W: { foes: [], shots: [], k: 0, open: [] }, open, may: through(L, open, []), men: [{ h, bot: true }], keys: [], done: [], taken: [new Set()], reach: () => false }; h.z = L.floor[i]; if (!fits(L, h.x, h.y, h.z, WIDE, open)) continue; n++;
+    let k = 0; for (; k < 240 && L.pool[cellAt(L, h.x, h.y)]; k++) { T.W.k = k; const d = think(T, 0, mind, 0.05, R); stepHero(L, h, d.ahead, d.side, 0.05, open); } assert.ok(k < 240, `${L.id} ${i % L.w},${Math.floor(i / L.w)}: still in it at ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
+  } assert.ok(n > 100, `${n} places`);
 });
 test('looking: over crates, not through walls or closed doors', () => {
   const a = { x: 15.5 * CELL, y: 17.5 * CELL, z: 1.3 }, b = { x: 18.5 * CELL, y: 17.5 * CELL, z: 1.3 }; assert.ok(L.crate[cellAt(L, 16.5 * CELL, 17.5 * CELL)]); assert.ok(sees(L, a, b, none)); assert.ok(!sees(L, { ...a, z: 0.5 }, { ...b, z: 0.5 }, none));
