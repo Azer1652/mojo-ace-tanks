@@ -46,9 +46,12 @@ const parts = {
   async table(b) {
     const p = await open(b, 'Tom', { size: [360, 640] }), pass = () => until('the phone goes round', async () => { if (await p.isVisible('#pass')) await p.click('#pass-go'); return !(await p.isVisible('#pass')); }); await p.click('#b-pass'); await p.fill('#local-name', 'Gran'); await p.click('#local-add'); await choose(p, 'stack', until, { 'Candy canes': '2' }); await p.click('#b-start'); await until('the tower', () => inside(p, 'stack')); await pass();
     const names = await p.evaluate(() => window.__game.game.S.players.map((q) => q.name)); assert.deepEqual(names.slice().sort(), ['Gran', 'Tom']);
+    const line = await p.context().newCDPSession(p); // straight away: a finger does not wait until the phone is ready for it
     for (let k = 0; k < 4; k++) {
       const s = await until('somebody is up', async () => { await pass(); const q = await now(p); return q.may && q; }, 60000); assert.match(await p.textContent('#status'), new RegExp(s.up), 'it says whose turn it is'); if (!k) { assert.deepEqual(await crowded(p), []); await snap(p, 'turn'); }
-      await exactly(p, 0); for (let n = 0; n < 12; n++) { await tap(p, 180, 380); await p.waitForTimeout(60); } // somebody taps on and on
+      await exactly(p, 0); const taps = []; let stop = Date.now() + 1100; // somebody taps on and on
+      if (k % 2) { stop = Infinity; p.evaluate(() => new Promise((done) => { const n = window.__game.game.S.n, eye = setInterval(() => { const h = window.__game.ses.host; if (h.M.n === n || h.clock() < h.M.q.from - 12) return; clearInterval(eye); for (const t = performance.now(); performance.now() - t < 1300;); done(); }, 4); })).finally(() => { stop = Date.now() + 200; }); } // and the phone stands still for a moment, right when the next one is up
+      while (Date.now() < stop) { taps.push(line.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: 380, id: 1 }] }), line.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })); await new Promise((r) => setTimeout(r, 90)); } await Promise.all(taps);
       const q = await until('the next one', async () => { const r = await now(p); return r.n === s.n + 1 && r; }, 30000); assert.notEqual(q.up, s.up, 'they take turns'); assert.equal(q.does, 'idle', 'the present of the next one still hangs');
     }
     // Both out of the way? Then it is over, and both are in the results.
