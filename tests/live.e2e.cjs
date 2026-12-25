@@ -1,12 +1,12 @@
 // The real thing: real browsers of different makes in one match, introduced by
 // the real public server. Needs an internet connection and Playwright.
 // Run: node tests/live.e2e.cjs <address of the game> <host browser> <guest browser>...
-// GAMES=check,tanks,race,kart,golf,box,yule   only these, where 'check' is the check page in each kind of browser. Without it: everything.
+// GAMES=check,tanks,race,kart,golf,box,yule,stack   only these, where 'check' is the check page in each kind of browser. Without it: everything.
 // With RELAY=1 and tests/relay.cjs as the web server, webkit (see tests/safari.cjs) can take part too.
 // Browsers: chromium, firefox and, on a Mac, safari or iphone (Safari in a simulator; one of these at a time)
 const pw = require('playwright'), safari = require('./safari.cjs'), { PLAYERS, choose, inside, play, going, hurry, stop, results } = require('./players.cjs');
 const assert = require('node:assert/strict');
-const GAMES = (process.env.GAMES || 'check,tanks,race,kart,golf,box,yule').split(',');
+const GAMES = (process.env.GAMES || 'check,tanks,race,kart,golf,box,yule,stack').split(',');
 const [base = 'http://localhost:8123/', ...kinds] = process.argv.slice(2), QUERY = process.env.QUERY || ''; // QUERY='?peer=127.0.0.1:9000' for a server of your own
 const ARGS = { chromium: { args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns'] } /* these machines cannot look each other up by name */, firefox: { headless: false /* it has no 3D otherwise; use xvfb-run */, firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disable-fail-if-major-performance-caveat': true, 'media.peerconnection.ice.obfuscate_host_addresses': false } } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -12,6 +12,8 @@ import { level, ORDER } from './yule/levels.js';
 import { floorAt } from './yule/world.js';
 import { newToys } from './yule/foes.js';
 import { GOODS, ORDER as ARMS } from './yule/arms.js';
+import { KINDS, wake } from './stack/sim.js';
+import { newMatch, serve } from './stack/score.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -27,6 +29,10 @@ function worlds() {
   { const v = view('yule'); for (const id of ORDER) { const L = level(id), at = (x, y) => Math.floor(y / CELL) * L.w + Math.floor(x / CELL); [L.starts[0], ...L.checks.map((c) => [c.x, c.y])].forEach(([x, y], k) => out.push([GAMES.yule.name, `${L.name}, ${L.parts[L.part[at(x, y)]].name}`, () => { // a look round from every checkpoint, with all the toys awake
     v.enter(); v.level(L); v.heroes(who.map((p) => ({ color: 0x3aa0e0, hat: p.hat, name: p.name }))); v.layout({ x: 0, y: 0, w: innerWidth, h: innerHeight }); const W = newToys(L, 4, 'wild'), man = { x: x + 1, y, z: 0, a: 0, walked: 0 }; for (const f of W.foes) { f.act = 'walk'; f.walked = 0; }
     for (let n = 0; n < 4; n++) { const a = (n * Math.PI) / 2; v.shoot('cane'); v.bang('fire', x + Math.cos(a) * 3, y + Math.sin(a) * 3, 1, 2); v.paper(x, y, 1, 20, 3); v.bolt({ x, y, z: 1 }, { x: x + Math.cos(a) * 5, y: y + Math.sin(a) * 5, z: 1 }); v.frame(0.2, { eye: { x, y, z: 1.3 + floorAt(L, x, y), a, p: 0 }, me: 0, arm: ARMS[(n + k) % ARMS.length], hand: true, sway: 0, foes: W.foes, men: [man, man], shots: [], lobs: [], things: L.things.filter((t) => GOODS[t.kind]).map((t) => ({ kind: t.kind, x: t.x, y: t.y, z: 0 })), open: new Set(), done: [] }); } v.leave(); }])); } }
+  { const v = view('stack'); [['at dusk', 3], ['by night', 4], ['by day', 5]].forEach(([name, id]) => out.push([GAMES.stack.name, name, () => { // one present of each kind, balloon, clouds, and the avalanche
+    const M = { id, ...newMatch(who, { canes: 2, secs: 0, sway: 'normal', puffs: true }, id) }; let y = 0; KINDS.forEach((K, k) => { M.T.b.push([k, k % who.length, 0, y + K.low, 1, 0]); y += K.h; }); M.players[(M.turn + 1) % who.length].out = 1; serve(M, 0);
+    const L = wake(M.T, M.q, []), see = (after) => v.frame(0.02, { L, a: 1, M, tick: 60, late: [0, 0], guide: !after, after, whole: false }); v.setMatch(M); v.setRecords([[9, 5], [14, 0]]); see(null); see({ fell: true, t: 1.4 });
+  }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */
