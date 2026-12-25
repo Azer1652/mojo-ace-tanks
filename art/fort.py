@@ -35,7 +35,8 @@ def lids(): return [lathe([(.0, .42), (.2, .37), (.34, .22), (.39, .0), (.36, -.
 def brow(): return [tube([(-.42, -.1, .02), (-.15, .06, -.04), (.2, .07, -.02), (.44, -.04, .06)], [.07, .13, .12, .05], 'coal', 7, 2, sharp=180), ball(.1, 'snow', 7, 4, (1.6, .6, 1)).put((.05, .17, -.03))]
 def nose(): return [carrot(.3, 1.35).put((0, 0, 0), (-H, 0, 0)), *[lathe([(.0, 0), (.02, .1), (0, .24)], 'needle2', 5, 60).put((x, .06, .02), (.6, 0, x * 3)) for x in (-.08, .02, .1)]]
 def frown(): return [ball(.105, 'coal', 8, 6).put(on(a, -.52 - .3 * a * a, 1.4)) for a in (-.42, -.27, -.1, .1, .27, .42)]
-def smile(): return [ball(.105, 'coal', 8, 6).put(on(a, -.66 + .75 * a * a, 1.4)) for a in (-.45, -.3, -.11, .11, .3, .45)]
+def smile(): # a grin that is wider than his carrot
+    return [ball(.44, 'dark', 16, 9, (1.35, .62, .4)).put(on(0, -.6, 1.25), (-.55, 0, 0)), ball(.27, 'pink', 10, 6, (1.3, .5, .4)).put(on(0, -.72, 1.34), (-.65, 0, 0)), *[ball(.12, 'coal', 8, 6).put(on(a, -.62 + .85 * a * a, 1.41)) for a in (-.66, -.54, .54, .66)], *[box(.17, .13, .1, 'white', .03).put(on(s * .2, -.45, 1.42), (-.35, s * -.15, 0)) for s in (-1, 1)]]
 def ohh(): return [ball(.46, 'dark', 16, 11, (1, 1.1, .4)).put(on(0, -.46, 1.24), (-.45, 0, 0)), ball(.27, 'pink', 10, 6, (1.15, .55, .4)).put(on(0, -.62, 1.36), (-.55, 0, 0)), *[box(.17, .14, .1, 'white', .03).put(on(s * .08, -.21, 1.43), (-.25, 0, 0)) for s in (-1, 1)]]
 def woozy(): return [tube([on(-.4, -.5, 1.4), on(-.24, -.42, 1.42), on(-.08, -.54, 1.42), on(.08, -.42, 1.42), on(.24, -.54, 1.42), on(.4, -.46, 1.4)], .065, 'coal', 7, 3, sharp=180), ball(.15, 'pink', 9, 6, (.9, 1.3, .5)).put(on(.12, -.6, 1.42), (-.4, 0, 0))]
 def spirals(): # what his eyes look like when he sees stars
@@ -43,9 +44,9 @@ def spirals(): # what his eyes look like when he sees stars
 def arm(): return [tube([(0, 0, 0), (0, -.5, .06), (0, -1.05, 0), (0, -1.5, 0)], [.2, .15, .15, .12], 'bark', 8, 2, sharp=180), rod((0, -.8, .02), (.34, -1.12, .1), .055, 'bark', 5), ball(.07, 'needle2', 6, 4, (1, 1.7, .6)).put((.38, -1.18, .1), (0, 0, .6))]
 def fore(): return [tube([(0, 0, 0), (0, -.5, 0), (0, -1.0, 0)], [.13, .12, .13], 'bark', 8, 1, sharp=180), lathe([(.2, -.95), (.3, -.98), (.33, -1.12), (.27, -1.2)], 'fur', 13, 180), ball(.42, 'paint', 15, 10, (1, 1.15, .78)).put((0, -1.55, 0)), ball(.17, 'paint', 9, 6, (.9, 1.5, .9)).put((.38, -1.4, -.06), (0, 0, .7)), *[tube([(x, -1.72, -.31), (x * .9, -1.9, -.2)], .02, 'paint3', 4, 0) for x in (-.18, 0, .18)]]
 def scarf(): # the very thing he always wanted
-    around = [(1.33 * math.sin(a), .04 * math.sin(3 * a), -1.33 * math.cos(a)) for a in np.linspace(0, 2 * PI, 20, endpoint=False)]; s = tube(around, .3, 'red', 9, 0, closed=True, sharp=180); s = s.paint(lambda p, n, c: 'white' if int((math.atan2(p[0], p[2]) + PI) / (2 * PI) * 20) % 3 == 0 else 'red')
-    end = [box(.62, .32, .16, 'white' if k % 2 else 'red', .06).put((.55 + .07 * k, -.35 - .3 * k, -1.42 - .13 * math.sin(k * .7) - .06 * k), (.22, -.25, .1)) for k in range(5)]
-    return [s, ball(.34, 'red', 10, 7, (1.1, .9, .8)).put((.5, -.08, -1.4)), *end, *[rod((.7 + x, -1.72, -1.72), (.72 + x * 1.1, -1.95, -1.74), .025, 'white', 4) for x in (-.2, 0, .2)]]
+    around = [(1.33 * math.sin(a), .04 * math.sin(3 * a), -1.33 * math.cos(a)) for a in np.linspace(0, 2 * PI, 20, endpoint=False)]; s = tube(around, .3, 'red', 9, 0, closed=True, sharp=180); s = s.paint(lambda p, n, c: 'gold' if int((math.atan2(p[0], p[2]) + PI) / (2 * PI) * 20) % 3 == 0 else 'red')
+    end = [box(.62, .32, .16, 'gold' if k % 2 else 'red', .06).put((.55 + .07 * k, -.35 - .3 * k, -1.42 - .13 * math.sin(k * .7) - .06 * k), (.22, -.25, .1)) for k in range(5)]
+    return [s, ball(.34, 'red', 10, 7, (1.1, .9, .8)).put((.5, -.08, -1.4)), *end, *[rod((.7 + x, -1.72, -1.72), (.72 + x * 1.1, -1.95, -1.74), .025, 'gold', 4) for x in (-.2, 0, .2)]]
 def tear(): return [lathe([(0, .3), (.05, .14), (.12, 0), (.1, -.1), (0, -.15)], 'ice', 9, 180)]
 
 # ---------- his fort ----------
