@@ -35,10 +35,10 @@ export class CurlHost extends Room {
     const M = this.M; if (!M) return;
     if (m.t === 'next' && this.phase === 'card') { this.ready.add(id); this.send({ t: 'ready', ids: [...this.ready] }); return; }
     if (this.phase !== 'play') return;
-    if (m.t === 'aim') { if (this.turn === id && Number.isFinite(m.yaw) && Number.isFinite(m.pull)) { const a = { t: 'aim', id, k: M.k, yaw: m.yaw, pull: m.pull, w: m.w === -1 ? -1 : 1 }; this.deliver(a); this.cast(a); } return; } // everybody sees where it is going to go; nice, but nothing depends on it
+    if (m.t === 'aim') { if (this.turn === id && Number.isFinite(m.yaw) && Number.isFinite(m.pull)) { const a = { t: 'aim', id, k: M.k, yaw: m.yaw, pull: m.pull, w: Math.sign(m.w) || 0 }; this.deliver(a); this.cast(a); } return; } // everybody sees where it is going to go; nice, but nothing depends on it
     if (m.t === 'sweep') { if (M.run && m.k === M.k && m.e === M.e && this.may(id)) this.brooms.set(id, { lv: Math.max(0, Math.min(3, Math.floor(m.lv) || 0)), at: Date.now() }); return; }
     if (m.t !== 'throw' || m.e !== M.e || m.k !== M.k) return;
-    const v = Math.sqrt(m.vx * m.vx + m.vz * m.vz), ok = this.turn === id && v >= SLOW - 0.01 && v <= FAST + 0.01 && m.vz > Math.abs(m.vx) && (m.w === 1 || m.w === -1) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick < 1e8;
+    const v = Math.sqrt(m.vx * m.vx + m.vz * m.vz), ok = this.turn === id && v >= SLOW - 0.01 && v <= FAST + 0.01 && m.vz > Math.abs(m.vx) && (m.w === 1 || m.w === -1 || m.w === 0) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick < 1e8;
     if (ok) this.release(id, m.vx, m.vz, m.w, m.tick); else if (link && !(M.run && M.run.id === id)) this.catchUp(link); // out of step: show them how things really are
   }
   /** Who may sweep this stone: everyone in the team, or only whoever threw it. */

@@ -5,7 +5,7 @@ import { SKY, skyDome } from '../sky.js';
 import { COLORS, css, makeCrown, shared } from '../models.js';
 import { clock, spy, makeSnow, makeBorder, makeScenery, makeShine, makeBlobs, drift } from '../golf/models.js';
 import { rink, makeIce, makeStone, makePenguin, pose, makeRing, SIDE } from './models.js';
-import { R, HALF, HACK, END, BACK, GLIDE, TPS } from './sim.js';
+import { R, HALF, HACK, END, BACK, GLIDE, TPS, helped, speedOf, way } from './sim.js';
 
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const PARTY = [0xffd23f, 0xe0342f, 0x35cfc0, 0xffffff, 0xff74b1, 0x3f9ff0], TEAM = [0xe23a32, 0x43c878], WHITE = [0xffffff, 0xe6f4ff];
@@ -20,12 +20,19 @@ export class View extends Scene3D {
     this.blobs = makeBlobs(40); this.scene.add(this.blobs); this.buildLines();
     this.waitRing = makeRing(0.92, 1.12, 0xffffff, 0.75); this.goal = makeRing(0.8, 1, 0xffffff, 0.95); this.aimed = makeRing(0.8, 1, 0xffffff, 0.95); this.scene.add(this.waitRing, this.goal, this.aimed); this.wins = Array.from({ length: 10 }, () => { const m = makeRing(1.06, 1.34, 0xffe05a, 0.95); this.scene.add(m); return m; });
   }
-  /** The line on the ice: where the stone sets out for, and how it is going to bend. */
+  /** The line on the ice: an arrow that goes over into dots. Together they are the one way the stone is going to take. */
   buildLines() {
     const g = new T.BufferGeometry(), idx = []; for (let k = 0; k < PATH; k++) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); g.setAttribute('position', new T.BufferAttribute(new Float32Array((PATH + 1) * 6), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('at', new T.BufferAttribute(Float32Array.from({ length: (PATH + 1) * 2 }, (_, i) => Math.floor(i / 2) / PATH), 1)); g.setIndex(idx);
     const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { ink: { value: Col(0xffffff) }, t: { value: 0 }, dash: { value: 0 }, len: { value: 1 } }, vertexShader: 'attribute float at;varying float vA;void main(){vA=at;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 ink;uniform float t,dash,len;varying float vA;void main(){float d=fract(vA*len*.8-t*1.4),a=mix(1.,smoothstep(.0,.06,d)*smoothstep(.62,.56,d),dash);gl_FragColor=vec4(ink,a*.92*smoothstep(0.,.05,vA)*mix(1.,.85,vA));\n#include <colorspace_fragment>\n}' });
     const line = (order) => { const m = new T.Mesh(g.clone(), mat.clone()); m.frustumCulled = false; m.renderOrder = order; m.visible = false; this.scene.add(m); return m; }; this.arrow = line(5); this.edge = line(4); this.way = line(4); this.way.material.uniforms.dash.value = 1;
     const tip = (w, ink, o) => { const m = new T.Mesh(new T.ShapeGeometry(new T.Shape([[-w, 0], [w, 0], [0, w * 1.5]].map(([x, z]) => new T.Vector2(x, z)))).rotateX(H), new T.MeshBasicMaterial({ color: ink, side: T.DoubleSide, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = o; m.visible = false; this.scene.add(m); return m; }; const H = Math.PI / 2; this.tip = tip(0.42, 0xffffff, 5); this.tipEdge = tip(0.58, 0xffffff, 4);
+  }
+  /** Which way a stone goes that is aimed like this. */
+  route(yaw, pull, w, boost) { const key = [yaw, pull, w, boost].join(); if (this.routeKey !== key) { this.routeKey = key; const v = speedOf(pull); this.routed = way(...helped(Math.sin(yaw) * v, Math.cos(yaw) * v, w, boost), w); } return this.routed; }
+  /** The stretch of a line between so many metres from its start, in n steps of the same length. */
+  stretch(pts, from, to, n) {
+    const far = [0]; for (let k = 1; k < pts.length; k++) far.push(far[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); const end = Math.min(to, far.at(-1)); let i = 0;
+    return Array.from({ length: n + 1 }, (_, k) => { const d = from + ((end - from) * k) / n; while (i < pts.length - 2 && far[i + 1] < d) i++; const t = (d - far[i]) / (far[i + 1] - far[i] || 1), [p, q] = [pts[i], pts[i + 1]]; return [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]; });
   }
   /** Lays a line along points [x, z]. */
   lay(m, pts, wide, y) {
@@ -78,7 +85,7 @@ export class View extends Scene3D {
   party() { for (let k = 0; k < 7; k++) setTimeout(() => { if (!this.C) return; const x = Math.cos(k * 2.4) * 3.4, z = Math.sin(k * 2.4) * 3, y = 4.6 + (k % 3) * 0.8; this.fireball(x, y, z, 1, PARTY[k % 6]); this.burst(x, y, z, 44, 6.5, [PARTY[k % 6], 0xffffff], { g: 5, size: 0.32, life: 1.3, glow: true }); }, 120 + k * 260); for (const k of this.kit.values()) k.joy = 6; }
 
   // ---------- every frame ----------
-  /** g: { S, L, part, stones, up, aim, ghost, bend, level, who, whole, counts } */
+  /** g: { S, L, part, stones, up, aim, ghost, bend, level, who, whole, counts }. bend: 1, 0 or -1 as in a throw, or null when nobody is choosing. */
   frame(dt, g) {
     this.time += dt; if (!this.C || !g.S) { if (this.C) this.dome.position.copy(this.camera.position); return this.draw(); }
     clock.value = this.time % 600; this.shade = 0; this.slide(dt, g); this.crew(dt, g); this.lines(dt, g); this.look(dt, g); this.dome.position.copy(this.camera.position); this.blobs.count = this.shade; this.blobs.instanceMatrix.needsUpdate = true;
@@ -109,19 +116,20 @@ export class View extends Scene3D {
       else { const hop = k.joy > 0 ? Math.abs(Math.sin(this.time * 9 + k.t0)) * 0.34 * Math.min(1, k.joy * 2) : 0, y = drift(this.C, k.hx, k.hz) - 0.03, eye = r ? Math.max(-0.7, Math.min(0.7, Math.atan2(r.root.position.x - k.hx, k.hz - r.root.position.z))) : Math.sin(this.time * 0.6 + k.t0) * 0.3; k.root.position.set(k.hx, y + hop, k.hz); k.root.rotation.y = 0; pose(k, { t: this.time + k.t0, up: k.joy > 0 ? Math.min(1, k.joy * 2) : 0, look: -eye, bob: 0.4 }); k.at = 'home'; }
       this.blob(k.root.position.x, k.at === 'home' ? this.soil(k.hx, k.hz) + 0.03 : 0.014, k.root.position.z + (k.at === 'home' ? 0 : 0.3), 1.3);
     }
-    // The sweepers run along on either side, a step ahead of the stone, and look back at it.
+    // The sweepers run along on either side, and reach out in front of the stone: nobody stands between you and where it is going.
     const on = r && !r.s.out && r.k > GLIDE - 26 && r.s.z < BACK - 1 && g.L && !g.L.over; if (r && g.L) { const p = M.players.find((q) => q.id === r.s.id); if (p) this.dressSweepers(M, p); } this.brush = lerp(this.brush || 0, g.level / 3, 1 - Math.exp(-dt * 16));
-    this.sweepers.forEach((k, i) => { const s = i ? 1 : -1, show = !!on; if (!show) { k.root.visible = false; k.in = 0; return; } k.in = Math.min(1, (k.in || 0) + dt * 2.2); k.root.visible = true; const e = ease(k.in), work = this.brush, x = r.root.position.x + s * (0.95 + (1 - e) * 3.6 + (1 - work) * 0.35), z = r.root.position.z + 1.05 + i * 0.18, step = Math.min(1, r.v / 3); k.root.position.set(x, Math.abs(Math.sin(this.time * 11 + i * 2)) * 0.05 * step, z); k.root.rotation.y = s * (Math.PI * 0.5 + 0.32); pose(k, { sweep: Math.max(0.12, Math.min(1, work * 1.6)), t: this.time * (0.35 + work * 0.75) + i, bob: step }); k.broom.visible = true; this.blob(x, 0.014, z, 1.25); if (work > 0.15) for (let n = dt * 46 * work; n > 0; n--) if (Math.random() < n) this.puff(r.root.position.x + (Math.random() - 0.5) * 0.7 + s * 0.2, 0.05, z + 0.05, s * (0.6 + Math.random() * 1.6), 0.8 + Math.random() * 1.2, r.s.vz * 0.7 + Math.random(), 0.45, 0.13 + work * 0.1, 0xffffff, { g: 5, a: 0.85 }); });
+    this.sweepers.forEach((k, i) => { const s = i ? 1 : -1, show = !!on; if (!show) { k.root.visible = false; k.in = 0; return; } k.in = Math.min(1, (k.in || 0) + dt * 2.2); k.root.visible = true; const e = ease(k.in), work = this.brush, x = r.root.position.x + s * (1.3 + (1 - e) * 3.6 + (1 - work) * 0.3), z = r.root.position.z + 0.2 + i * 0.12, step = Math.min(1, r.v / 3); k.root.position.set(x, Math.abs(Math.sin(this.time * 11 + i * 2)) * 0.05 * step, z); k.root.rotation.y = s * (Math.PI * 0.5 + 0.56); pose(k, { reach: 1, sweep: Math.max(0.12, Math.min(1, work * 1.6)), t: this.time * (0.35 + work * 0.75) + i, bob: step }); k.broom.visible = true; this.blob(x, 0.014, z, 1.25); if (work > 0.15) for (let n = dt * 20 * work; n > 0; n--) if (Math.random() < n) this.puff(r.root.position.x + s * (0.2 + Math.random() * 0.4), 0.05, z + 0.6, s * (1 + Math.random() * 1.6), 0.5 + Math.random() * 0.7, r.s.vz * 0.6, 0.4, 0.09 + work * 0.05, 0xffffff, { g: 5, a: 0.7 }); });
   }
   lines(dt, g) {
-    const wait = g.up && !g.L && !g.whole, a = wait && g.aim; this.waitRing.visible = !!(wait && !a && g.bend); if (this.waitRing.visible) { this.waitRing.position.set(0, 0.03, HACK); this.waitRing.scale.setScalar(R * (1.35 + Math.sin(this.time * 4) * 0.12)); }
-    for (const m of [this.arrow, this.edge, this.way, this.tip, this.tipEdge]) m.visible = false; this.aimed.visible = false;
-    if (a) {
-      // A bent arrow for the first metres; the dots go on, to where the stone sets out for, or for those who are helped, all the way.
-      const L = 2.4 + a.pull * 7, s = Math.sin(a.yaw), c = Math.cos(a.yaw), at = (d) => { const q = Math.max(0, d / L - 0.45) / 0.55, b = a.w * 0.2 * L * q * q; return [s * d + c * b, HACK + c * d - s * b]; }, pts = Array.from({ length: 13 }, (_, k) => at(0.75 + ((L - 0.75) * k) / 12)), ink = Col(a.pull < 0.12 ? 0x9fb4c8 : 0x3fd36b); if (a.pull >= 0.12) ink.lerp(Col(0xffb03a), Math.max(0, Math.min(1, (a.pull - 0.5) * 5)));
-      if (a.trail && a.trail.length > 12) for (let k = 0; k < 13; k++) { const f = Math.min(a.trail.length - 1.01, (0.75 + ((L - 0.75) * k) / 12) / 1.7), i = Math.floor(f), t = f - i, [p, q] = [a.trail[i], a.trail[i + 1]]; pts[k] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; } // helped? Then the arrow is the beginning of the real way
-      this.lay(this.edge, pts, 0.25, 0.035); this.edge.material.uniforms.ink.value.set(0xffffff); this.lay(this.arrow, pts, 0.16, 0.045); this.arrow.material.uniforms.ink.value.copy(ink); const [ex, ez] = pts[12], [fx, fz] = pts[11], yaw = Math.atan2(ex - fx, ez - fz); for (const [m, y, b] of [[this.tip, 0.05, 0], [this.tipEdge, 0.04, -0.1]]) { m.visible = true; m.position.set(ex + Math.sin(yaw) * b, y, ez + Math.cos(yaw) * b); m.rotation.set(0, yaw, 0); } this.tip.material.color.copy(ink);
-      this.lay(this.way, a.trail && a.trail.length > 2 ? a.trail : [[s * (L + 1), HACK + c * (L + 1)], [(-HACK + 1) * (s / c), 1]], a.trail ? 0.1 : 0.06, 0.03); this.way.material.uniforms.t.value = this.time; this.way.material.uniforms.ink.value.set(0x2c5f9e);
+    const wait = g.up && !g.L && !g.whole, a = wait && g.aim; this.waitRing.visible = !!(wait && !a && g.bend !== null); if (this.waitRing.visible) { this.waitRing.position.set(0, 0.03, HACK); this.waitRing.scale.setScalar(R * (1.35 + Math.sin(this.time * 4) * 0.12)); }
+    for (const m of [this.arrow, this.edge, this.way, this.tip, this.tipEdge]) m.visible = false; this.aimed.visible = false; const w = a ? a.w : wait ? g.bend : null;
+    if (w !== null) {
+      // The harder the pull, the longer the arrow. The dots go on from its tip as far as the rings: how far it gets there is up to you. Those who are helped see it all.
+      const helpedOn = a && a.trail && a.trail.length > 2, all = helpedOn ? [[0, HACK], ...a.trail] : this.route(a ? a.yaw : 0, a ? a.pull : 0, w, g.up.boost), L = a ? 2.4 + a.pull * 7 : 0;
+      if (a) {
+        const pts = this.stretch(all, 0.75, L, 12), ink = Col(a.pull < 0.12 ? 0x9fb4c8 : 0x3fd36b); if (a.pull >= 0.12) ink.lerp(Col(0xffb03a), Math.max(0, Math.min(1, (a.pull - 0.5) * 5))); this.lay(this.edge, pts, 0.25, 0.035); this.edge.material.uniforms.ink.value.set(0xffffff); this.lay(this.arrow, pts, 0.16, 0.045); this.arrow.material.uniforms.ink.value.copy(ink); const [ex, ez] = pts[12], [fx, fz] = pts[11], yaw = Math.atan2(ex - fx, ez - fz); for (const [m, y, b] of [[this.tip, 0.05, 0], [this.tipEdge, 0.04, -0.1]]) { m.visible = true; m.position.set(ex + Math.sin(yaw) * b, y, ez + Math.cos(yaw) * b); m.rotation.set(0, yaw, 0); } this.tip.material.color.copy(ink);
+      }
+      this.lay(this.way, this.stretch(all, L + 1.1, 99, 22), helpedOn ? 0.1 : 0.07, 0.03); this.way.material.uniforms.t.value = this.time; this.way.material.uniforms.ink.value.set(0x2c5f9e);
     }
     const G = g.ghost, show = G && G.out !== 1 && (g.L || a) && !(g.L && g.L.over); this.goal.visible = !!show; if (show) { const f = g.L ? 1 - Math.exp(-dt * 12) : 1; if (!this.goalOn) this.goal.position.set(G.x, 0.03, G.z); else this.goal.position.lerp(this.b.set(G.x, 0.03, G.z), f); this.goal.scale.setScalar(R * (1.12 + Math.sin(this.time * 7) * 0.06)); this.goal.material.color.set(G.out === 2 ? 0xff5a4a : 0x14324f); } this.goalOn = !!show;
   }
@@ -143,7 +151,7 @@ export class View extends Scene3D {
   snowfall(dt) { this.flakes += dt * 13; const p = this.camera.position; while (this.flakes > 1) { this.flakes--; const a = Math.random() * 6.3, r = 4 + Math.random() * 18; this.puff(p.x + Math.cos(a) * r, p.y + 2 + Math.random() * 5, p.z + Math.sin(a) * r, 0.4, -1.9, 0.2, 5, 0.1 + Math.random() * 0.08, 0xffffff, { drag: 0, a: 0.8 }); } }
   labels(g) {
     for (const [id, k] of this.kit) { const lying = k.at !== 'home'; if (this.hideTags || (!lying && this.near < 0.7)) { k.tag.style.display = 'none'; continue; } // from far away the names would only cover each other
-      k.tag.classList.toggle('self', !!(lying && g.up && g.up.id === id && g.bend && !k.one)); this.place(k.tag, k.root.position.x, k.root.position.y + (lying ? 1.35 : 1.95 + k.lift), k.root.position.z); }
+      k.tag.classList.toggle('self', !!(lying && g.up && g.up.id === id && g.bend !== null && !k.one)); this.place(k.tag, k.root.position.x, k.root.position.y + (lying ? 1.35 : 1.95 + k.lift), k.root.position.z); }
     this.sweepers.forEach((k, i) => { const id = g.who[i], q = id && g.S.players.find((p) => p.id === id); if (!q || this.hideTags || !k.root.visible) { k.tag.style.display = 'none'; return; } if (k.name.textContent !== q.name) { k.name.textContent = q.name; k.tag.style.setProperty('--c', css(COLORS[q.color % 8].hex)); } this.place(k.tag, k.root.position.x, 1.9, k.root.position.z); });
   }
 }

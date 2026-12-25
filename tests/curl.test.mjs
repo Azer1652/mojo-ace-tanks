@@ -1,7 +1,7 @@
 // The rules of curling, without a screen: the ice, the counting, the elves, and a referee that never gets stuck.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, step, finish, levelAt, resting, copy, helped, distance, speedOf, pullOf, TEE, R, HALF, BACK, HOG, HACK, GLIDE, TPS, SLOW, FAST } from '../js/curl/sim.js';
+import { launch, step, finish, levelAt, resting, copy, helped, way, distance, speedOf, pullOf, TEE, R, HALF, BACK, HOG, HACK, HOUSE, GLIDE, TPS, SLOW, FAST } from '../js/curl/sim.js';
 import { newMatch, join, split, line, count, worth, ringOf, lying, table, result, total } from '../js/curl/score.js';
 import { decide, to, over, value } from '../js/curl/bot.js';
 import { CurlHost } from '../js/curl/host.js';
@@ -20,6 +20,14 @@ test('a turning stone bends off, more so at the end, and sweeping makes it go fu
   assert.ok(Math.abs(a.x + b.x) < 1e-9 && a.x > 1 && a.x < 2.5, 'both ways alike'); assert.ok(s.z - a.z > 2.5 && s.z - a.z < 6, `sweeping helps: ${s.z - a.z}`); assert.ok(s.x < a.x);
   const L = launch([], shot({ vx: 0, vz: 7.4, w: 1 })), first = []; while (!L.over) { step(L, 0); first.push([L.stones[0].x, L.stones[0].z]); } const half = first.find((p) => p[1] > -14)[0]; assert.ok(half < first.at(-1)[0] * 0.35, 'most of the bend comes late');
   const early = finish(launch([], shot({ vx: 0, vz: 7, w: 1 })), [[0, 3], [GLIDE, 0]]).stones[0]; assert.equal(early.z, a.z, 'nobody sweeps while the stone is still being held');
+});
+test('a stone only bends when somebody asks for it, and the line on the ice does not lie', () => {
+  for (const pull of [0.2, 0.42, 1]) { const s = finish(launch([], shot({ vx: 0, vz: speedOf(pull), w: 0 })), 0).stones[0]; assert.equal(s.x, 0, 'straight on'); }
+  for (const w of [-1, 0, 1]) for (const [vx, vz] of [[0, TEE], [0.4, 8], [-0.3, 9.4]]) {
+    const pts = way(vx, vz, w), L = launch([], shot({ vx, vz, w })), seen = []; while (!L.over) { step(L, 0); seen.push([L.stones[0].x, L.stones[0].z]); } for (const [x, z] of pts.slice(1)) assert.ok(seen.some((p) => p[0] === x && p[1] === z), 'where the stone really comes');
+    assert.ok(pts.at(-1)[1] <= -HOUSE && pts.at(-1)[1] > -HOUSE - 2, 'as far as the rings, and no further');
+  }
+  assert.deepEqual(way(0, SLOW, 1).length, way(0, TEE, 1).length, 'how hard is for the bar to say');
 });
 test('stones knock each other away, nothing overlaps, and no push comes from nowhere', () => {
   const rnd = dice(3); let hits = 0;
@@ -56,7 +64,7 @@ test('everybody throws, and both teams as often as each other', () => {
 });
 test('a boost pulls a stone towards the middle, but leaves a hard throw alone', () => {
   const far = (b, vx, vz, w) => { const [x, z] = helped(vx, vz, w, b); return distance(finish(launch([], shot({ vx: x, vz: z, w }))).stones[0]); };
-  for (const [vx, vz, w] of [[0.5, 7.9, 1], [-0.7, 6.8, 1], [0.3, 6.5, -1]]) assert.ok(far(100, vx, vz, w) < far(30, vx, vz, w) && far(30, vx, vz, w) < far(0, vx, vz, w)); assert.deepEqual(helped(0.2, 9.1, 1, 100), [0.2, 9.1]); assert.deepEqual(helped(0.2, 7, 1, 0), [0.2, 7]);
+  for (const [vx, vz, w] of [[0.5, 7.9, 1], [-0.7, 6.8, 1], [0.3, 6.5, -1], [0.3, 6.6, 0]]) assert.ok(far(100, vx, vz, w) < far(30, vx, vz, w) && far(30, vx, vz, w) < far(0, vx, vz, w)); assert.deepEqual(helped(0.2, 9.1, 1, 100), [0.2, 9.1]); assert.deepEqual(helped(0.2, 7, 1, 0), [0.2, 7]);
 });
 test('elves put a stone where they want it, and a sharp elf does that better than a sleepy one', () => {
   for (const w of [1, -1]) for (const [x, z] of [[0, 0], [2, -1], [-2, 1.5], [0.5, -5]]) { const s = finish(launch([], shot(to(x, z, w)))).stones[0]; assert.ok(Math.hypot(s.x - x, s.z - z) < 0.6, `to ${x} ${z}: ${s.x.toFixed(2)} ${s.z.toFixed(2)}`); }
@@ -91,7 +99,7 @@ test('people throw and sweep; only whose turn it is, and only for their own team
   toss(other); assert.ok(!M.run && heard.at(-1).back === other, 'not your turn: here is how things are'); for (const bad of [{ vz: 99 }, { vx: 9 }, { w: 3 }, { tick: 0.5 }, { vz: NaN }]) { toss(first, bad); assert.ok(!M.run, JSON.stringify(bad)); }
   toss(first); assert.ok(M.run); const alone = finish(launch(M.stones, M.run)).stones.at(-1).z, sweep = (id, lv) => h.fromPlayer(id, { t: 'sweep', e: M.e, k: M.k, lv }); go(2); sweep(other, 3); go(0.3); assert.deepEqual(M.run.sweeps, [], 'the others keep their brooms to themselves');
   for (let k = 0; k < 8; k++) { sweep(mate, 2); sweep(first, 2); go(0.4); } assert.equal(M.run.sweeps[0][1], 3, 'two brooms are better than one'); go(2); assert.equal(M.run.sweeps.at(-1)[1], 0, 'a broom that falls silent stops'); until('it lies still', () => !M.run); assert.ok(M.stones[0].z > alone + 1.5, `${M.stones[0].z} ${alone}`); assert.ok(M.stats[first].sweep > 2);
-  toss(first, { k: 0 }); assert.ok(!M.run, 'an old message does nothing'); h.close();
+  toss(first, { k: 0 }); assert.ok(!M.run, 'an old message does nothing'); until('the next turn', () => h.turn && h.clock() >= M.open); toss(h.turn, { w: 0 }); assert.equal(M.run && M.run.w, 0, 'straight on is fine, too'); h.close();
 });
 test('whoever takes too long, or drops out, gets help; and nothing ever gets stuck', (t) => {
   const { h, go, until, toss } = room(t, ['Ann', 'Bob'], { sides: true, ends: 2, curlSecs: 25 }); h.start(); go(3); const who = h.turn; until('an elf throws when time is up', () => h.M.run, 40); assert.equal(h.M.run.id, who); until('and on', () => h.turn && h.turn !== who, 30);

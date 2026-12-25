@@ -73,11 +73,11 @@ export function makePenguin(ink, hat = -1) {
   const wings = [-1, 1].map((s) => { const g = new T.Group(); g.position.set(s * 0.46, 1.02, 0); const m = part('peng-wing', g); if (s < 0) { m.scale.x = -1; } tilt.add(g); return g; }), broom = new T.Group(), b = part('broom', broom, ink); b.position.y = 0; broom.visible = false; root.add(broom);
   root.scale.setScalar(0.74); return { root, tilt, head, wings, broom };
 }
-/** How it holds itself. belly: 0 upright, 1 flat on the ice. up: wings in the air. sweep: 0 to 1, and t: the time. */
-export function pose(k, { belly = 0, up = 0, sweep = 0, t = 0, look = 0, bob = 0 }) {
+/** How it holds itself. belly: 0 upright, 1 flat on the ice. up: wings in the air. sweep: 0 to 1, and t: the time. reach: 1 holds the broom far out. */
+export function pose(k, { belly = 0, up = 0, sweep = 0, t = 0, look = 0, bob = 0, reach = 0 }) {
   k.tilt.rotation.set(-belly * 1.36 - sweep * 0.24, 0, Math.sin(t * 9) * 0.07 * bob); k.tilt.position.set(0, belly * 0.42, belly * 0.55); k.head.rotation.set(belly * 1.24 + sweep * 0.1, look, 0);
   const rub = Math.sin(t * 34) * sweep; for (const [i, w] of k.wings.entries()) { const s = i ? 1 : -1; w.rotation.set(-belly * 2.5 - sweep * 1.15 - up * 0.3, 0, s * (0.28 + up * (1.9 + Math.sin(t * 16 + i) * 0.35)) * (1 - belly) - s * sweep * 0.5); }
-  k.broom.visible = sweep > 0.02; if (k.broom.visible) { k.broom.position.set(rub * 0.14, 1.06, -0.5); k.broom.rotation.set(0.52, 0, rub * 0.22, 'YXZ'); }
+  k.broom.visible = sweep > 0.02; if (k.broom.visible) { k.broom.position.set(rub * 0.14, 1.06 - reach * 0.2, -0.5 - reach * 0.2); k.broom.rotation.set(0.52 + reach * 0.24, 0, rub * 0.22, 'YXZ'); }
 }
 /** Soft rings that lie on the ice. */
 export const makeRing = (r0, r1, color, opacity = 0.9) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 48).rotateX(-H), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false })); m.renderOrder = 3; m.visible = false; m.position.y = 0.02; return m; };
