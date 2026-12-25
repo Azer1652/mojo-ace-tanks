@@ -91,6 +91,7 @@ const A = {}, B = {}, C = {};
     A ball that goes through a wall comes back here afterwards: b.past holds the walls it has had. `boost`: how much easier it is to hit with this one. */
 export function strike(F, b, k) {
   const K = KINDS[b.kind], r = b.r / 1000, p = at(b, k - 1, A), q = at(b, k, B); let best = null; const hit = (t, what, i, more) => { if (t >= 0 && t <= 1 && (!best || t < best.t)) best = { t, what, i, ...more }; };
+  if (F.more) F.more(b, k, p, q, hit); // a fort to storm, see fort.js
   if (F.sleigh && !F.sleigh.got && !K.rolls) { const s = sleighAt(F.sleigh, k, C), dx = q.x - s.x, dy = q.y - s.y, dz = q.z - s.z, m = SLEIGH.r + r; if (dx * dx + dy * dy + dz * dz < m * m) hit(1, 'gift', -1); }
   for (let i = 0; i < F.forts.length; i++) {
     if (i === b.i || (F.sides && F.sides[i] === F.sides[b.i])) continue; const o = F.forts[i], m = F.men[i]; if (!o || m.out) continue;
@@ -109,7 +110,7 @@ export function strike(F, b, k) {
       const open = K.rolls || K.through || (gap !== undefined && gap >= 0 && gap < ROWS); if (x * x + z * z < wide * wide && y < LOW + (TALL - LOW) * up + r * 0.6 && (up > 0.3 || open)) hit(t, 'man', i, { y });
     }
     // The tree behind.
-    if (!K.rolls && e.d > TREE.d && f.d <= TREE.d) { const t = (e.d - TREE.d) / (e.d - f.d), u = e.u + (f.u - e.u) * t - placeOf(F.at[i]), y = p.y + (q.y - p.y) * t; if (u > -TREE.half && u < TREE.half && y > TREE.low && y < TREE.high) hit(t, 'tree', i, { y }); }
+    if (F.at && !K.rolls && e.d > TREE.d && f.d <= TREE.d) { const t = (e.d - TREE.d) / (e.d - f.d), u = e.u + (f.u - e.u) * t - placeOf(F.at[i]), y = p.y + (q.y - p.y) * t; if (u > -TREE.half && u < TREE.half && y > TREE.low && y < TREE.high) hit(t, 'tree', i, { y }); }
     if (K.rolls && e.d > -0.75 && f.d <= -0.75) hit(1, 'ground', -1);
   }
   if (!K.rolls && q.y < r * 0.5) hit((p.y - r * 0.5) / (p.y - q.y || 1), 'ground', -1);

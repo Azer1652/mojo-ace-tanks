@@ -1,4 +1,7 @@
 // Who is on which side, who gets the phone when, and who has won. Knows nothing about snowballs in the air.
+// S.fort is there when everybody storms the fort together, see siege.js: then there are no sides, and a match is not cut in rounds.
+import { newFort } from './siege.js';
+import { levelOf } from './fort.js';
 export const SIDES = ['Santas', 'Elves'];
 const HELPERS = ['Snowflake', 'Icicle', 'Mitten', 'Cinnamon', 'Clove', 'Twinkle', 'Bobble'];
 export const MOST = 10; // no more people than this on the square
@@ -17,14 +20,14 @@ export function pairs(people, sides) {
 }
 /** A new match. alone: everybody shares this one device. */
 export function newMatch(roster, set, id, shared) {
-  const sides = set.sides !== false, S = { id, sides, secs: set.snowSecs || 90, of: set.bouts || 3, treats: set.treats !== false, players: roster.map((r) => seat(r, r.team ? 1 : 0)), r: 0, wins: [0, 0], log: [], heats: null, over: null };
-  if (shared) { S.heats = pairs(S.players.filter((p) => !p.bot), sides); if (S.heats) { S.of = S.heats.length; S.secs = Math.min(S.secs, S.heats.length > 4 ? 50 : 60); } } return S;
+  const fort = set.sides === 'fort', sides = !fort && set.sides !== false, S = { id, sides, secs: set.snowSecs || 90, of: set.bouts || 3, treats: set.treats !== false, players: roster.map((r) => seat(r, !fort && r.team ? 1 : 0)), r: 0, wins: [0, 0], log: [], heats: null, over: null };
+  if (shared) { S.heats = pairs(S.players.filter((p) => !p.bot), sides); if (S.heats) { S.of = S.heats.length; S.secs = Math.min(S.secs, S.heats.length > 4 ? 50 : 60); } } if (fort) S.fort = newFort(levelOf(set), S.heats); return S;
 }
 /** Who is on the square in this round? A list of true and false. People who wait for the phone are not. */
-export const plays = (S) => { const now = S.heats && S.heats[S.r % S.heats.length]; return S.players.map((p) => !!p.bot || !now || now.includes(p.id)); };
+export const plays = (S) => { const now = S.heats && S.heats[(S.fort ? S.fort.turn : S.r) % S.heats.length]; return S.players.map((p) => !!p.bot || !now || now.includes(p.id)); };
 /** Makes the two sides equally strong with elves who come to help, and sends away those who are no longer needed. on: who plays in this round. */
 export function even(S) {
-  S.players = S.players.filter((p) => !p.help); const on = plays(S), n = [0, 0]; S.players.forEach((p, i) => { if (on[i]) n[p.t]++; });
+  if (S.fort) return S; S.players = S.players.filter((p) => !p.help); const on = plays(S), n = [0, 0]; S.players.forEach((p, i) => { if (on[i]) n[p.t]++; });
   const add = (t) => { const k = S.players.filter((p) => p.help).length, used = new Set(S.players.map((p) => p.name)); S.players.push({ id: 'help-' + k, name: HELPERS.find((q) => !used.has(q)) || 'Elf', color: (t ? 1 : 0) + (k > 1 ? 4 : 0), hat: t ? 6 : 7, bot: 'normal', boost: 0, assist: false, t, help: true }); n[t]++; };
   if (S.sides) { const want = Math.max(n[0], n[1], 1); for (const t of [0, 1]) while (n[t] < want && n[0] + n[1] < MOST) add(t); } else if (n[0] + n[1] < 2) add(1); return S;
 }

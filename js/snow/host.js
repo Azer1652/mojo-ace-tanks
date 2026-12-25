@@ -5,6 +5,8 @@ import { Room } from '../room.js';
 import { TPS, DUCK, UP, THROW, RUN, SNOW, BURIED, LEAST, SAFE, COLS, PLACES, TREE, KINDS, GIFTS, lay, newMan, whereAt, running, spared, mends, sizeAt, launch, fine, strike, crumble, goesOn, sleighGone, SLEIGH, WIND } from './sim.js';
 import { newMatch, plays, even, closeRound, done, result } from './score.js';
 import { newMind, think } from './bot.js';
+import { Siege } from './siege.js';
+import { mate } from './mates.js';
 
 const BEAT = 1000 / TPS;
 export const COUNT = 5600, HOLD = 3300, PATIENCE = 12000; // ms: the countdown; how long it still takes once the last phone is ready; how long we wait for that phone
@@ -24,43 +26,43 @@ export class SnowHost extends Room {
   static kind = 'snow'; static least = 1; static beat = 33;
   static defaults = { sides: true, snowSecs: 90, bouts: 3, treats: true };
 
-  setUp() { this.S = null; this.men = []; this.forts = []; this.at = []; this.balls = []; this.known = new Map(); this.falls = []; this.ev = []; this.busy = new Set(); this.k = 0; this.base = 0; this.goAt = 0; this.until = 0; this.sleigh = null; this.next = 0; this.gold = 0; this.lonely = 0; }
+  setUp() { this.S = null; this.men = []; this.forts = []; this.at = []; this.balls = []; this.known = new Map(); this.falls = []; this.ev = []; this.busy = new Set(); this.k = 0; this.base = 0; this.goAt = 0; this.until = 0; this.sleigh = null; this.next = 0; this.gold = 0; this.lonely = 0; this.siege = null; }
 
   // ---------- rounds ----------
   start() {
     if (this.roster.length < this.constructor.least) return; this.openCup(); const people = this.roster.filter((r) => !r.bot);
-    this.S = newMatch(this.roster, this.set, Math.floor(Math.random() * 2 ** 31), !this.net && people.length > 1); this.S.stats = {}; this.lobby(); this.round('start');
+    this.S = newMatch(this.roster, this.set, Math.floor(Math.random() * 2 ** 31), !this.net && people.length > 1); this.S.stats = {}; this.siege = this.S.fort ? new Siege(this) : null; this.lobby(); this.round('start');
   }
   /** A fresh square, with whole walls. */
   round(t = 'snap') {
-    const S = this.S; even(S); const on = plays(S); this.men = S.players.map((p, i) => this.body(p, !on[i])); for (const p of S.players) if (!S.stats[p.id]) S.stats[p.id] = STATS();
-    this.set_(); this.balls = []; this.known.clear(); this.falls = []; this.ev = []; this.k = this.base = 0; this.sleigh = null; this.next = 8 * TPS + Math.floor(Math.random() * 300); this.gold = 0; this.count(t);
+    const S = this.S; even(S); const on = plays(S), was = this.men; this.men = S.players.map((p, i) => this.body(p, !on[i])); if (this.siege) this.men.forEach((m, i) => { if (was[i]) { m.load = was[i].load; m.aims = was[i].aims; m.away = was[i].away; m.heard = was[i].heard; } }); for (const p of S.players) if (!S.stats[p.id]) S.stats[p.id] = STATS();
+    this.set_(); this.balls = []; this.known.clear(); this.falls = []; this.ev = []; this.k = this.base = 0; this.sleigh = null; this.next = 8 * TPS + Math.floor(Math.random() * 300); this.gold = 0; if (this.siege) this.siege.leg(); this.count(t);
   }
   body(p, out) { return { ...newMan(), out, b: p.boost, bot: !!p.bot, now: 0, heard: Date.now(), away: false, mind: newMind(p.bot || 'normal') }; }
   /** Gives everybody a place. */
   set_() {
-    const S = this.S, on = this.men.map((m, i) => i).filter((i) => !this.men[i].out), spots = lay(S.sides ? on.map((i) => S.players[i].t) : null, on.length); this.forts = this.men.map(() => null); on.forEach((i, n) => { this.forts[i] = spots[n]; });
+    const S = this.S, on = this.men.map((m, i) => i).filter((i) => !this.men[i].out), spots = this.siege ? this.siege.lay(on.length) : lay(S.sides ? on.map((i) => S.players[i].t) : null, on.length); this.forts = this.men.map(() => null); on.forEach((i, n) => { this.forts[i] = spots[n]; });
     this.at = this.men.map((_, i) => (this.at[i] !== undefined && this.k ? this.at[i] : Math.floor(Math.random() * PLACES)));
   }
   /** Everybody ready? People who share a phone say so themselves. */
   count(t = 'snap') {
-    const S = this.S, now = Date.now(), here = S.players.filter((p, i) => !p.bot && !this.men[i].out && this.present(p.id)).map((p) => p.id), cards = !this.net && !this.demo && here.length > 0 && (here.length > 1 || !!S.heats) && !this.k;
-    this.phase = cards ? 'pass' : 'grid'; this.goAt = now + COUNT - this.k * BEAT; this.base = this.k; this.lined = now; this.held = cards; this.busy = new Set(this.demo ? [] : here); this.send({ ...this.word(), t }); this.save();
+    const S = this.S, now = Date.now(), on = (this.siege && this.siege.pause) || 0, /* they run on to the next stage: nobody has to be ready for that */ here = on ? [] : S.players.filter((p, i) => !p.bot && !this.men[i].out && this.present(p.id)).map((p) => p.id), cards = !this.net && !this.demo && here.length > 0 && (here.length > 1 || !!S.heats) && !this.k;
+    this.phase = cards ? 'pass' : 'grid'; this.goAt = now + (on || COUNT) - this.k * BEAT; this.base = this.k; this.lined = now; this.held = cards; this.busy = new Set(this.demo ? [] : here); this.send({ ...this.word(), t }); this.save();
   }
   present(id) { return this.roster.some((r) => r.id === id && r.on); }
   /** Milliseconds in this round. In the countdown it is still before `base`. */
   clock() { return this.phase === 'pass' ? this.base * BEAT - COUNT : Date.now() - this.goAt; }
   /** What the rules need to know. */
-  get F() { return { forts: this.forts, men: this.men, sides: this.S.sides ? this.S.players.map((p) => p.t) : null, at: this.at, sleigh: this.sleigh, balls: this.balls, falls: this.falls }; }
+  get F() { const F = { forts: this.forts, men: this.men, sides: this.S.sides ? this.S.players.map((p) => p.t) : null, at: this.at, sleigh: this.sleigh, balls: this.balls, falls: this.falls }; return this.siege ? this.siege.more(F) : F; }
   /** When the bell rings. */
-  get end() { return this.S.secs * TPS; }
+  get end() { return this.siege ? this.siege.end : this.S.secs * TPS; }
   word() {
-    const S = this.S; return { t: 'snap', game: 'snow', S, phase: this.phase, clock: this.clock(), s: this.goAt, base: this.base, wait: this.held ? [...this.busy] : null, left: this.phase === 'rest' ? Math.max(0, this.until - Date.now()) : null, forts: this.forts, at: this.at, men: this.men.map((m) => (m.out ? null : slim(m))), balls: this.balls.map(wire), falls: this.falls, sleigh: this.sleigh, gold: this.gold };
+    const S = this.S; return { t: 'snap', game: 'snow', S, phase: this.phase, clock: this.clock(), s: this.goAt, base: this.base, wait: this.held ? [...this.busy] : null, left: this.phase === 'rest' ? Math.max(0, this.until - Date.now()) : null, forts: this.forts, at: this.at, men: this.men.map((m) => (m.out ? null : slim(m))), balls: this.balls.map(wire), falls: this.falls, sleigh: this.sleigh, gold: this.gold, ...(this.siege ? { z: this.siege.word() } : {}) };
   }
   catchUp(link) { link.send(this.word()); }
   /** Somebody comes in halfway: takes over from an elf who was only helping, or gets a wall of their own and everybody moves up a little. */
   late(r) {
-    const S = this.S; if (!S || S.over || S.players.some((p) => p.id === r.id)) return; const p = { id: r.id, name: r.name, color: r.color, hat: r.hat, bot: r.bot || null, boost: r.boost, assist: r.assist, t: r.team ? 1 : 0, help: false }; S.stats[r.id] = STATS();
+    const S = this.S; if (!S || S.over || S.players.some((p) => p.id === r.id)) return; const p = { id: r.id, name: r.name, color: r.color, hat: r.hat, bot: r.bot || null, boost: r.boost, assist: r.assist, t: r.team && !S.fort ? 1 : 0, help: false }; S.stats[r.id] = STATS();
     let i = S.players.findIndex((q) => q.help && q.t === p.t); if (i < 0) i = S.players.findIndex((q) => q.help);
     if (i >= 0) { p.t = S.players[i].t; S.players[i] = p; Object.assign(this.men[i], { bot: false, b: p.boost, heard: Date.now(), now: 0 }); } else { S.players.push(p); this.men.push(this.body(p, false)); if (this.phase !== 'rest') { this.set_(); this.balls = []; this.falls = []; } else { this.men.at(-1).out = true; this.forts.push(null); this.at.push(1); } }
     this.ev = []; this.send(this.word()); this.save();
@@ -76,7 +78,7 @@ export class SnowHost extends Room {
     const i = S.players.findIndex((p) => p.id === id), q = this.men[i]; if (!q || q.out || S.players[i].bot) return; q.heard = Date.now();
     if (q.away) { q.away = false; if (link) this.catchUp(link); else if (this.phase === 'play') this.deliver(this.word()); return; } // an elf has been standing in: first see how things are
     if (this.phase !== 'play' || m.r !== S.r) return;
-    if (m.t === 'p') this.moves(i, m, link); else if (m.t === 'a') { if (q.act === UP && Number.isFinite(m.y) && Number.isFinite(m.q)) { q.yaw = m.y / 1000; q.pitch = m.q / 1000; } } else if (m.t === 'ow') this.owns(i, m);
+    if (m.t === 'p') this.moves(i, m, link); else if (m.t === 'a') { if (q.act === UP && Number.isFinite(m.y) && Number.isFinite(m.q)) { q.yaw = m.y / 1000; q.pitch = m.q / 1000; } } else if (m.t === 'ow') { if (this.siege) this.siege.owns(i, m); else this.owns(i, m); } else if (m.t === 'hit' && this.siege) this.siege.claims(i, m);
     this.flush();
   }
   /** Somebody comes up, ducks, runs or throws. */
@@ -114,15 +116,18 @@ export class SnowHost extends Room {
       if (m.act === SNOW && k >= m.until + (this.mine(i) ? 0 : 60)) this.dig(i); if (m.act === THROW && k - m.k > 22) { m.act = DUCK; m.k += 18; } else if (m.act === RUN && !running(m, k)) { m.act = DUCK; m.k = k; }
       if (this.mine(i) && play) this.elf(F, i, m, k);
     });
+    if (this.siege) this.siege.beat(F, k);
     // The balls: each goes on from where it was the last time.
     for (const b of this.balls) while (b.seen < k && !b.done) { const h = strike(F, b, ++b.seen); if (h) this.lands(F, b, h, b.seen); } this.balls = this.balls.filter((b) => !b.done);
     for (const [id, b] of this.known) if (k - b.k > LATE) this.known.delete(id);
+    if (this.siege) return this.siege.decide(k);
     for (const f of this.falls) if (f.at === k) { const m = this.men[f.i]; if (this.mine(f.i) && m.p === this.at[f.i] && !running(m, k) && !spared(m, k)) this.bury(f.i, f.by, null); } this.falls = this.falls.filter((f) => f.at > k - 90);
     if (this.sleigh && sleighGone(this.sleigh, k)) this.sleigh = null;
     if (S.treats && !this.sleigh && k >= this.next && k < this.end - 9 * TPS && !this.gold) { this.sleigh = { id: k, k: k + 20, dir: Math.random() < 0.5 ? 1 : -1, kind: GIFTS[Math.floor(Math.random() * GIFTS.length)], got: false }; this.next = k + Math.floor((SLEIGH.far * 2) / SLEIGH.v + 9 + Math.random() * 7) * TPS; this.ev.push({ e: 'sleigh', s: this.sleigh }); }
     if (this.over_) { this.over_ = false; this.finish(); } else if (this.gold ? k > this.gold + GOLD : k > this.end + TAIL) this.bell();
   }
   lands(F, b, h, k) {
+    if (this.siege) return this.siege.lands(F, b, h, k);
     const m = this.men[h.i], S = this.S, a = S.stats[S.players[b.i].id];
     if (h.what === 'block') { const { wall, gone } = crumble(m.wall, b, h.c); m.wall = wall; a.blocks += gone; this.ev.push({ e: 'wall', i: h.i, w: slim(m)[6], b: b.id }); if (goesOn(b)) { (b.past = b.past || []).push(h.i); const more = strike(F, b, k); if (more && more.what !== 'block') this.lands(F, b, more, k); } else b.done = true; return; }
     if (h.what === 'man') { b.done = true; if (this.mine(h.i)) this.bury(h.i, b.i, b, k); return; } // people say so themselves
@@ -132,7 +137,7 @@ export class SnowHost extends Room {
   }
   /** An elf at the buttons. */
   elf(F, i, m, k) {
-    for (const c of think(F, i, m.mind, k)) {
+    for (const c of (this.siege ? mate : think)(F, i, m.mind, k)) {
       if (c === 'up') { if (m.act === DUCK) { m.act = UP; m.k = k; this.says(i); } } else if (c === 'throw') { if (m.act !== UP || k - m.k < WIND) continue; const kind = m.load || 'snow', b = launch(this.forts[i], whereAt(m, k), m.yaw, m.pitch, kind, sizeAt(k - m.k), k, i, m.n); for (const x of b) x.b = m.b || 0; m.act = THROW; m.k = k; m.ready = k + 40; this.says(i); this.away_(i, b); }
       else if (c.run !== undefined) { if (m.act === SNOW || c.run === m.p) continue; m.from = m.p; m.p = c.run; m.act = RUN; m.k = k; this.says(i); } else if (Number.isFinite(c.yaw) && Number.isFinite(c.pitch)) { m.yaw = c.yaw; m.pitch = c.pitch; }
     }
@@ -164,8 +169,8 @@ export class SnowHost extends Room {
   flush() { if (this.ev.length) this.report({ t: 'ev', n: this.S.id, r: this.S.r, at: this.clock(), l: this.ev.splice(0) }); }
   /** Where everybody aims, and twice a second everything there is to know, so that nothing that got lost stays lost. */
   news(now) {
-    const full = now - (this.full || 0) > 480; if (full) this.full = now; const up = this.men.flatMap((m, i) => (!m.out && m.act === UP ? [[i, Math.round(m.yaw * 1000), Math.round(m.pitch * 1000)]] : [])); if (!full && !up.length) return;
-    this.report({ t: 'w', n: this.S.id, r: this.S.r, at: this.clock(), a: up, ...(full ? { k: this.k, m: this.men.map((m) => (m.out ? null : slim(m))), g: this.gold } : {}) }, true);
+    const full = now - (this.full || 0) > 480; if (full) this.full = now; const up = this.men.flatMap((m, i) => (!m.out && m.act === UP ? [[i, Math.round(m.yaw * 1000), Math.round(m.pitch * 1000)]] : [])); const Z = this.siege; if (!full && !up.length && !(Z && Z.moved)) return;
+    this.report({ t: 'w', n: this.S.id, r: this.S.r, at: this.clock(), a: up, ...(full ? { k: this.k, m: this.men.map((m) => (m.out ? null : slim(m))), g: this.gold } : {}), ...(Z ? { z: full ? Z.full() : Z.brief() } : {}) }, true);
   }
 
   // ---------- the bell ----------
@@ -180,10 +185,10 @@ export class SnowHost extends Room {
   }
 
   // ---------- surviving a reload ----------
-  keeps() { return this.S && this.phase !== 'lobby' ? { snap: { S: this.S, phase: this.phase, k: this.k, base: this.base, gold: this.gold, next: this.next, forts: this.forts, at: this.at, men: this.men.map(({ mind, ...m }) => m) } } : null; }
+  keeps() { return this.S && this.phase !== 'lobby' ? { snap: { S: this.S, phase: this.phase, k: this.k, base: this.base, gold: this.gold, next: this.next, forts: this.forts, at: this.at, men: this.men.map(({ mind, ...m }) => m), ...(this.siege ? { z: this.siege.keeps() } : {}) } } : null; }
   restore({ snap }) {
     const now = Date.now(); Object.assign(this, { S: snap.S, phase: snap.phase, k: snap.k, base: snap.base, gold: snap.gold, next: snap.next, forts: snap.forts, at: snap.at, until: now + 5000, lined: now, held: false });
-    this.men = snap.men.map((m, i) => ({ ...m, mind: newMind(this.S.players[i].bot || 'normal'), heard: now + 6000, away: false })); if (this.phase === 'rest' || this.phase === 'over') return;
+    this.men = snap.men.map((m, i) => ({ ...m, mind: newMind(this.S.players[i].bot || 'normal'), heard: now + 6000, away: false })); if (this.S.fort) { this.siege = new Siege(this); if (snap.z) this.siege.restore(snap.z, this.k); } if (this.phase === 'rest' || this.phase === 'over') return;
     for (const m of this.men) if (m.act === UP || m.act === THROW || m.act === RUN) { m.act = DUCK; m.k = this.k; } // a moment to get your thumbs back in place
     if (this.phase === 'pass') { this.held = true; this.busy = new Set(this.S.players.filter((p, i) => !p.bot && !this.men[i].out).map((p) => p.id)); } else { this.phase = 'grid'; this.base = this.k; this.goAt = now + COUNT - this.base * BEAT; }
   }
