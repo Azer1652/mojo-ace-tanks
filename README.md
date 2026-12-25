@@ -191,6 +191,22 @@ You are a gingerbread man on a lake of three layers of ice, and gingerbread does
 
 A lake is a few lines in `LAKES` in `js/ice/sim.js`; `npm test` checks that it is in one piece and has room for everybody.
 
+### Sled bumping
+
+Teddy bears on sleds, on top of an icy mountain above the clouds. Bump the others off, and stay on it yourself.
+
+- **Drag anywhere to lean.** The sled slides that way, and slides on when you let go, so start to brake in time.
+- **Dash** with the button, or with a quick tap at the place you want to go. Two rockets shoot you forward, and whoever you hit goes flying. Then it takes two seconds to load again.
+- **Points:** one for everybody who falls before you, and one for everybody you push off. After 3, 5 or 7 rounds the most points win.
+- **The mountain crumbles,** from the outside in. What shakes and turns red falls into the clouds a moment later, so no round takes longer than a minute.
+- **Six mountains:** the Pudding, the Doughnut with a hole in it, the Wobbly Plate that tips over to where the weight is, the Two Humps with a bridge between them, the Bouncy Snowmen on their springs, and the Merry-go-round.
+- **Presents:** a pudding makes you heavy, spikes give you grip, a boxing glove makes your next bump a huge one, and a gust of wind blows everybody around you away.
+- **Fell off?** A parachute brings you to the cable car. From there you roll giant snowballs over the ice: tap where. Everybody sees them coming.
+- **One phone:** up to four people at the same time, each with a thumb in their own corner, where a quick tap is a dash. With more, you take turns. **Keyboard:** the arrows or W, A, S, D lean and the space bar dashes. Two can share: arrows with Enter, and W, A, S, D with the space bar.
+- **For beginners:** *Brake for me at the edge* keeps you on the mountain unless somebody pushes, and 💪 gives someone a heavier sled that is harder to push.
+
+Everybody bumps into everybody at the same moment, on every phone. To make that feel immediate, each phone works out the whole round by itself, sixty times a second, from the thumbs of all players. Your own thumb counts at once. When somebody else's thumb arrives a little late, the phone goes back a few ticks and does them again, and the small difference glides away. The referee's phone does the same and decides who really fell. `tests/sled.kit.mjs` measures how far apart the pictures are on slow and shaky lines.
+
 ## How it works
 
 What every game shares:
@@ -304,6 +320,16 @@ Thin ice:
 | `js/ice/play.js`, `css/ice.css` | Thumbs, hopping, showing the others smoothly, and the score card. |
 | `js/ice/view.js`, `js/ice/models.js`, `js/ice/sounds.js` | The ice, the water, the gingerbread men and the camera, and what it all sounds like. |
 
+Sled bumping:
+
+| File | Job |
+| --- | --- |
+| `js/sled/sim.js` | The mountains, sliding, dashing, bumping and falling, tick by tick. Exactly the same on every phone. |
+| `js/sled/tape.js` | The film: goes back to the last moment that is certain and plays it again with every thumb that is known by now. |
+| `js/sled/host.js`, `js/sled/bot.js` | The referee, who hears every thumb and decides who fell, and the elves. |
+| `js/sled/play.js`, `css/sled.css` | Thumbs, dashes, snowballs, the slow motion of the last bump and the score card. |
+| `js/sled/view.js`, `js/sled/models.js`, `js/sled/sounds.js` | The mountain, the clouds, the bears and the camera, and what it all sounds like. |
+
 Gift Tower:
 
 | File | Job |
@@ -342,7 +368,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice`, `sled`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -362,6 +388,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/ice.e2e.cjs` | Thin ice: running and hopping with real fingers and with a keyboard, four thumbs on one phone, and three phones that must agree on every hole. |
+| `tests/sled.e2e.cjs` | Sled bumping: leaning, dashing and rolling a snowball with real fingers and with a keyboard, each seen in the very next picture, four thumbs on one phone, and three phones that must agree on where a bump ends. |
 | `tests/curl.e2e.cjs` | Curling: throwing straight and bent, and sweeping, with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |
 | `tests/snow.e2e.cjs` | Snowball Fight: up in the very next picture, aiming, throwing, running and shaking off snow with real fingers, two people at one phone at the same time, three who take turns, and three phones with somebody who comes in halfway. |

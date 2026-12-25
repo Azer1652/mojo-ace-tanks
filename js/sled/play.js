@@ -42,7 +42,7 @@ export class Bump extends Play {
   set(clock, s) { const F = this.F; F.t0 = performance.now() - clock; F.down = []; F.late = []; F.synced = 0; this.start = s; }
   /** Everything about this moment: a new round, or the same one after a hiccup. */
   take(m) {
-    const M = m.M, was = this.S, same = was && was.n === M.n && !!this.F, seen = same && this.view.made === M.n, at = performance.now(); this.until = m.left ? at + m.left : 0; this.ready = new Set(m.ready); this.S = M; this.hold = m.w ? { at: m.clock, who: m.w } : null;
+    const M = JSON.parse(JSON.stringify(m.M)) /* on the referee's own phone this would otherwise change by itself */, was = this.S, same = was && was.n === M.n && !!this.F, seen = same && this.view.made === M.n, at = performance.now(); this.until = m.left ? at + m.left : 0; this.ready = new Set(m.ready); this.S = M; this.hold = m.w ? { at: m.clock, who: m.w } : null;
     if (seen && (m.t === 'card' || m.t === 'over')) { const ended = was.phase === 'card' || was.phase === 'over'; this.closed = m.t; this.hold = null; this.fingers.clear(); this.final(m); if (ended) return this.finishUp(); this.ending = 1.7; this.praise(); this.chips(); this.status(); this.layout(); return; }
     this.own = this.demo ? [] : M.on.filter((i) => this.seats.has(M.players[i].id)); this.wait = m.t === 'start';
     if (!same) { this.L = mountain(M.top, M.on.length, M.seed); this.F = new Phone(new Tape(this.L, M.spots, M.players.map((p) => ({ mass: massOf(p.boost), assist: p.assist })), M.slip / 1000), this.own, { clock: m.clock, at }); this.men = M.players.map((p, i) => (M.spots[i] ? { i, x: 0, z: 0, vx: 0, vz: 0 } : null)); this.heardOf.clear(); this.fingers.clear(); this.dashes.clear(); this.balls = []; this.threw = -THROW; this.slow = 0; this.warned = false; this.outs = new Set(); this.told = 0; this.fell = new Set(); }
@@ -99,7 +99,7 @@ export class Bump extends Play {
   }
   /** The thumb of one of ours at tick t, as the film wants it. */
   press(i, t) {
-    const p = this.F.T.now.s[i]; if (!p || p.fell || this.outs.has(i)) return; const a = this.lean(i); let w = thumb(a.x, a.z); const d = this.dashes.get(i);
+    const p = this.F.T.now.s[i]; if (!p || p.fell || this.outs.has(i)) return; if (this.want) return this.F.press(i, t, this.want(i, t)); const a = this.lean(i); let w = thumb(a.x, a.z); const d = this.dashes.get(i);
     if (d) { if (!d.till) d.till = t + EARLY + 4; if (t > d.till) this.dashes.delete(i); else if (p.cool <= 1 && !p.wind) { if (d.to) { const l = Math.hypot(...d.to); w = thumb(d.to[0] / l, d.to[1] / l); } w += DASH; this.dashes.delete(i); this.now1 = true; } }
     this.F.press(i, t, w);
   }
@@ -196,7 +196,7 @@ export class Bump extends Play {
   }
   summary() {
     const S = this.S, l = S.players.map((p, i) => ({ p, i, score: S.scores[i], note: S.wins[i] ? `${many(S.wins[i], 'round')} won` : '' })).sort((a, b) => b.score - a.score), top = l.filter((r) => r.score === l[0].score), aw = [], most = (key) => { const q = S.players.map((p, i) => [S[key][i], p]).sort((a, b) => b[0] - a[0]); return q[0][0] > 0 && (!q[1] || q[0][0] > q[1][0]) ? q[0] : null; }, k = most('kos'), t = most('time'), h = most('hits');
-    if (k) aw.push(['Bully of the hill', k[1], `bumped off ${k[0]}`]); if (t) aw.push(['Longest on top', t[1], `${Math.round(t[0] / TPS)} seconds`]); if (h && h[0] > 9) aw.push(['Bumper car', h[1], many(h[0], 'bump')]);
+    if (k) aw.push(['Best bumper', k[1], `bumped off ${k[0]}`]); if (t) aw.push(['Longest on top', t[1], `${Math.round(t[0] / TPS)} seconds`]); if (h && h[0] > 9) aw.push(['Bumper car', h[1], many(h[0], 'bump')]);
     return { title: top.length > 1 ? (top.length === l.length ? 'A tie!' : `${names(top.map((r) => r.p.name))} share it!`) : `${top[0].p.name} wins!`, rows: l.map(({ p, note, score }) => ({ p, note, score })), awards: aw, again: null };
   }
 }

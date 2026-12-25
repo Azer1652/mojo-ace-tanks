@@ -16,6 +16,7 @@ import { launch, step } from './curl/sim.js';
 import { newMatch } from './curl/score.js';
 import { LAKES, lake, places, newRunner, WHOLE } from './ice/sim.js';
 import { GIFTS } from './ice/host.js';
+import * as hill from './sled/sim.js';
 import { KINDS, wake } from './stack/sim.js';
 import { newMatch as newTower, serve } from './stack/score.js';
 import { UP, SNOW, lay, newMan, launch as toss, trace } from './snow/sim.js';
@@ -41,6 +42,11 @@ function worlds() {
   { const v = view('ice'); Object.keys(LAKES).forEach((key, id) => out.push([GAMES.ice.name, LAKES[key].name, () => { // every lake: whole, breaking, with presents, somebody in the water, from close by and from above
     const L = lake(key, 4), S = { id, r: 0, n: 't' + id, lake: key, on: [0, 1, 2, 3], players: who }, at = places(L, 4), men = at.map((t) => ({ ...newRunner(L, t), off: 0 })), gone = L.tiles.map((_, i) => (i % 3 ? WHOLE : 40 + (i % 60))), g = { S, tick: 0, gone, men, watch: 0, gifts: GIFTS.map((kind, k) => ({ id: k, kind, tile: L.near[at[k]][0], till: 1e6 })), balls: [], lead: 1, crowd: false };
     v.setLake(S, [0]); v.rise = 9; v.frame(0.02, g); men[2].wet = 30; men[1].on = false; men[1].y += 1; v.splash(2, true); v.thrown(2, at[3], 30); v.got('frost', 0, 6, 0); v.frame(0.05, { ...g, tick: 50, balls: [{ i: 2, tile: at[3], at: 30 }] }); v.frame(0.05, { ...g, tick: 70, watch: -1, crowd: true }); v.cheer(0); v.frame(0.05, { ...g, tick: 130, watch: -1 }); }])); }
+
+  { const v = view('sled'); Object.keys(hill.TOPS).forEach((key, id) => out.push([GAMES.sled.name, hill.TOPS[key].name, () => { // every mountain: whole, crumbling, with presents and everything they do, somebody who falls and somebody in the cable car
+    const L = hill.mountain(key, 4, 3), spots = hill.places(L, 4), S = { id, r: id % 3, n: 't' + id, on: [0, 1, 2, 3], players: who }, men = hill.newRound(spots).s.map((s, i) => ({ i, ...s, lx: 0.5, lz: 0.5 })), at = L.gifts[1] ? L.gifts[1].at + 5 : 700, b = hill.throwOver(L, 3, at - 90, 0, 16, 0, 0), g = { S, L, tick: -60, time: -60, men, got: 0, balls: [], tx: 0, tz: 0, lead: 1, watch: 0, crowd: false, slow: 0, closed: false };
+    v.setTop(S, [0], L); v.rise = 9; v.frame(0.02, g); Object.assign(men[0], { heavy: 200, grip: 200, glove: 1 }); men[1].wind = 3; men[2].fell = at - 20; men[3].fell = at - 400; men[2].x = L.R + 1; v.launch(1); v.bump(0, 1, 0.9, 0, 0, true); hill.GIFTS.forEach((kind) => v.gift(kind, 0, 0, 0, true)); if (L.men.length) v.boing(0, 1, true); v.hit(1, false); v.over(2, true); v.mark(1, 1);
+    for (const [more, o] of [[0, { balls: [b] }], [30, { balls: [b], watch: -1 }], [90, { watch: -1, crowd: true }], [1500, { slow: 1 }]]) v.frame(0.05, { ...g, ...o, tick: at + more, time: at + more }); v.cheer(0); v.party(); v.frame(0.05, { ...g, tick: 1600, time: 1600, closed: true }); }])); }
 
   { const v = view('stack'); [['at dusk', 3], ['by night', 4], ['by day', 5]].forEach(([name, id]) => out.push([GAMES.stack.name, name, () => { // one present of each kind, balloon, clouds, and the avalanche
     const M = { id, ...newTower(who, { canes: 2, secs: 0, sway: 'normal', puffs: true }, id) }; let y = 0; KINDS.forEach((K, k) => { M.T.b.push([k, k % who.length, 0, y + K.low, 1, 0]); y += K.h; }); M.players[(M.turn + 1) % who.length].out = 1; serve(M, 0);

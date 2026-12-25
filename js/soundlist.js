@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "sled": "7bfecd55"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -350,5 +350,24 @@ export const SHEETS = {
     "goldball": [0.477, 21.0985, 2.013],
     "snowcheer": [0.473, 23.1815, 2.2645],
     "snowaww": [0.22, 25.516, 1.5433]
+  },
+  "sled": {
+    "sledbump": [0.498, 0.25, 0.2949, 0.6149, 0.3248, 1.0097, 0.3171, 1.3967, 0.2978],
+    "sledcrash": [0.813, 1.7645, 0.5617, 2.3963, 0.5632, 3.0295, 0.5192],
+    "sledduck": [0.251, 3.6187, 0.1, 3.7887, 0.1, 3.9587, 0.1],
+    "sleddash": [0.231, 4.1287, 0.7737, 4.9724, 0.7941, 5.8366, 0.7551],
+    "sledboing": [0.484, 6.6617, 0.9975, 7.7292, 0.9835],
+    "sledfall": [0.292, 8.7827, 1.4309, 10.2836, 1.4213, 11.7749, 1.4306],
+    "sledpoof": [0.371, 13.2755, 0.4851, 13.8306, 0.4976],
+    "sledheavy": [0.546, 14.3983, 0.9522],
+    "sledspikes": [0.365, 15.4204, 0.5667],
+    "sledglove": [0.446, 16.0571, 0.6255],
+    "sledgust": [0.535, 16.7527, 1.4563],
+    "sledcreak": [0.237, 18.279, 0.7591, 19.108, 0.7128],
+    "sledcrumble": [0.668, 19.8908, 0.8874, 20.8482, 0.8855],
+    "sledrumble": [0.425, 21.8037, 1.5274],
+    "sledcount": [0.375, 23.4011, 0.5408],
+    "sledgo": [0.495, 24.012, 1.1399],
+    "sledslide": [0.101, "loop", 25.2818, 1.6]
   }
 };
