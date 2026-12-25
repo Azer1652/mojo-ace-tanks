@@ -51,7 +51,7 @@ export class Bump extends Play {
     F.T.base.s.forEach((p, i) => { if (p && p.fell) this.outs.add(i); });
     if (!seen) { this.view.setTop(M, this.own, this.L); this.fresh = 4; if (document.visibilityState === 'hidden') this.here(); }
     const now = this.now(); this.beeps = now < 0 ? Math.ceil(-this.clock() / 1000) : 0; this.ending = 0; this.closed = null; this.cardEl.hidden = true; this.layout(); this.chips(); this.status();
-    if (!same && now < -12 && !this.demo) this.banner(this.L.name, [M.groups.length > 1 ? names(this.own.map((i) => M.players[i].name)) : M.r + 1 >= M.rounds && M.rounds > 1 ? 'The last round' : `Round ${M.r + 1} of ${M.rounds}`, this.note || this.L.text].filter(Boolean).join('. ')); this.note = '';
+    if (!same && now < -12 && !this.demo) this.banner(this.L.name, (M.groups.length > 1 && this.own.length ? names(this.own.map((i) => M.players[i].name)) : [M.r + 1 >= M.rounds && M.rounds > 1 ? 'The last round' : `Round ${M.r + 1} of ${M.rounds}`, this.note || this.L.text].filter(Boolean).join('. '))); this.note = '';
     if (M.phase === 'card') { this.closed = 'card'; this.showCard(); } else if (M.phase === 'over') { this.closed = null; this.on.over(); }
   }
   /** The round is over: this is the last picture. */
@@ -73,7 +73,7 @@ export class Bump extends Play {
   /** Which of ours a place on the screen belongs to. */
   zone(x, y) { const n = this.own.length, w = window.innerWidth, h = window.innerHeight; if (n < 2) return this.own[0]; if (n === 2) return this.own[(w > h ? x > w / 2 : y < h / 2) ? 1 : 0]; if (n === 3 && y < h / 2) return this.own[2]; return this.own[(x > w / 2 ? 1 : 0) + (y < h / 2 ? 2 : 0)]; }
   /** Where the pads wait when nobody touches them. */
-  rest(k) { const n = this.own.length, w = window.innerWidth, h = window.innerHeight, m = 74; if (n === 2) return w > h ? [k ? w - m - 14 : m + 14, h - m - 8] : k ? [w / 2, m + 118] : [w / 2, h - m - 12]; const top = w > h ? m + 62 : m + 112; return [n === 3 && k === 2 ? w / 2 : k % 2 ? w - m : m, k < 2 ? h - m - 10 : top]; }
+  rest(k) { const n = this.own.length, w = window.innerWidth, h = window.innerHeight, m = 74; if (n === 2) return w > h ? [k ? w - m - 14 : m + 14, h - m - 8] : k ? [w / 2, m + 118] : [w / 2, h - m - 12]; const top = w > h ? m + 62 : m + 112; return [n === 3 && k === 2 && w <= h ? w / 2 : k % 2 ? w - m : m, k < 2 ? h - m - 10 : top]; }
   /** On the screen to the right and down: which way is that on the mountain? */
   turn(x, y) { return this.view.quarter ? { x: -y, z: x } : { x: -x, z: -y }; }
   dash(i, to = null) { if (i === undefined || !this.playing(i)) return; const p = this.F.T.now.s[i]; if (p.cool > EARLY) { sfx.tick(); this.view.nope(i); return; } this.dashes.set(i, { till: 0, to }); this.dashed = true; }
@@ -123,7 +123,7 @@ export class Bump extends Play {
       if (!m) continue; const p = n[m.i], q = w[m.i], o = F.off[m.i], j = m.i * 4; if (past && next) { m.x = past[j] + (next[j] - past[j]) * f; m.z = past[j + 1] + (next[j + 1] - past[j + 1]) * f; m.vx = next[j + 2]; m.vz = next[j + 3]; } else { m.x = q.x + (p.x - q.x) * f + o.x; m.z = q.z + (p.z - q.z) * f + o.z; m.vx = this.closed ? 0 : p.vx; m.vz = this.closed ? 0 : p.vz; }
       const mine = this.own.includes(m.i) && !this.closed && now >= -200 && !p.fell; let l = null; if (mine) l = this.lean(m.i); m.lx = l ? l.x : p.w && !this.closed ? this.aim(p, 0) : 0; m.lz = l ? l.z : p.w && !this.closed ? this.aim(p, 1) : 0; m.d = p.d; m.wind = p.wind; m.hot = p.hot; m.cool = p.cool; m.stun = this.closed ? 0 : p.stun; m.heavy = p.heavy; m.grip = p.grip; m.glove = p.glove; m.fell = p.fell && show >= p.fell ? p.fell : 0; m.sure = this.outs.has(m.i) || !!this.closed; if (m.sure && !p.fell) m.sure = false;
     }
-    const solo = this.own.length === 1 ? this.own[0] : -1, me = solo >= 0 ? this.men[solo] : null, g = this.g || (this.g = {}); return Object.assign(g, { S, L: this.L, tick: show, time: this.closed ? (this.shut = Math.max(this.shut || 0, T.now.t) + dt * TPS) : show, men: this.men, got: T.now.got, balls: this.balls, tx: T.now.tx, tz: T.now.tz, lead: clamp((this.clock() + 4300) / 3000, 0, 1), watch: me && !(this.closed && me.fell) && !(me.fell && show - me.fell > 1.6 * TPS) ? solo : -1, crowd: this.own.length !== 1, slow: this.slow ? 1 : 0, closed: !!this.closed });
+    const solo = this.own.length === 1 ? this.own[0] : -1, me = solo >= 0 ? this.men[solo] : null, g = this.g || (this.g = {}); return Object.assign(g, { S, L: this.L, tick: show, time: this.closed ? (this.shut = Math.max(this.shut || 0, T.now.t) + dt * TPS) : show, men: this.men, got: T.now.got, balls: this.balls, tx: T.now.tx, tz: T.now.tz, lead: clamp((this.clock() + 4300) / 3000, 0, 1), watch: me && !(this.closed && me.fell) && !(me.fell && show - me.fell > 1.6 * TPS) ? solo : -1, crowd: this.own.length !== 1, pads: this.own.length > 1 ? this.own.length : 0, slow: this.slow ? 1 : 0, closed: !!this.closed });
   }
   aim(p, z) { const a = ((p.d * 2 * Math.PI) / 64), v = (((p.w - 1) >> 6) + 1) / 8; return (z ? Math.cos(a) : Math.sin(a)) * v; }
   /** Tells the referee about our thumbs: at once when something changed, and now and then because he wants to know that we are still here. */
@@ -159,7 +159,7 @@ export class Bump extends Play {
 
   // ---------- on the screen ----------
   layout() {
-    const S = this.S, solo = this.own.length === 1, alive = solo && this.playing(this.own[0]); this.dashEl.hidden = !alive; $('clock').hidden = true; $('round').textContent = `Round ${S.r + 1}/${S.rounds}`;
+    const S = this.S, solo = this.own.length === 1, alive = solo && this.playing(this.own[0]); this.dashEl.hidden = !alive; this.box.classList.toggle('many', this.own.length > 1); $('clock').hidden = true; $('round').textContent = `Round ${S.r + 1}/${S.rounds}`;
     this.pads.forEach(({ p, n: name }, k) => { const i = this.own[k], on = i !== undefined && this.playing(i); p.hidden = !on; if (!on) return; const q = S.players[i]; p.style.setProperty('--c', css(COLORS[q.color % 8].hex)); name.textContent = solo ? '' : q.name; p.classList.toggle('solo', solo); });
   }
   /** The ring under your thumb, and how long until the next dash. */
@@ -186,7 +186,7 @@ export class Bump extends Play {
     const S = this.S; if (!S) return; if (this.closed === 'card') return this.showCard(); if (this.closed !== 'over') return; this.closed = 'done'; const best = Math.max(...S.scores), top = S.players.filter((_, i) => S.scores[i] === best); this.banner(top.length > 1 ? 'A tie!' : `${top[0].name} wins!`, many(best, 'point')); if (!this.demo) sfx.win(); this.view.party(); setTimeout(() => { if (this.S === S) this.on.over(); }, 1700);
   }
   showCard() {
-    if (this.demo) return; $('banner').hidden = true; const S = this.S, l = S.last, sheet = el('div', 'sheet'), t = el('table', ''), order = S.players.map((_, i) => i).sort((a, b) => S.scores[b] - S.scores[a] || a - b), up = l.on.filter((i) => !l.fell[i]), most = Math.max(...l.on.map((i) => S.got[i])), best = up.length === 1 ? up : l.on.filter((i) => S.got[i] === most); this.status();
+    if (this.demo) return; $('banner').hidden = true; $('toasts').replaceChildren(); const S = this.S, l = S.last, sheet = el('div', 'sheet'), t = el('table', ''), order = S.players.map((_, i) => i).sort((a, b) => S.scores[b] - S.scores[a] || a - b), up = l.on.filter((i) => !l.fell[i]), most = Math.max(...l.on.map((i) => S.got[i])), best = up.length === 1 ? up : l.on.filter((i) => S.got[i] === most); this.status();
     for (const i of order) { const p = S.players[i], r = el('tr', this.seats.has(p.id) ? 'mine' : ''), th = el('th', '', p.name), was = l.on.includes(i); r.style.setProperty('--c', css(COLORS[p.color % 8].hex)); r.append(th, el('td', 'why', !was ? '' : (l.ko[i] ? '💥'.repeat(Math.min(3, l.ko[i])) + (l.ko[i] > 3 ? l.ko[i] : '') : '') + (l.fell[i] ? '' : '👑')), el('td', 'got', was && S.got[i] ? `+${S.got[i]}` : ''), el('td', 'sum', String(S.scores[i]))); t.append(r); }
     sheet.append(el('h2', '', best.length === l.on.length ? 'All at once!' : best.length === 1 ? `${S.players[best[0]].name} ${l.fell[best[0]] ? 'did best' : 'is king of the hill'}` : `${names(best.map((i) => S.players[i].name))} share it`), t); this.footEl = el('div', 'sl-foot'); sheet.append(this.footEl); this.cardEl.replaceChildren(sheet); this.cardEl.hidden = false; this.footed = ''; this.foot();
   }
