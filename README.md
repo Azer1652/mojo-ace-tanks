@@ -148,6 +148,23 @@ A snowman holds up a tray, and everybody builds one tower on it together, in tur
 
 A present is one line in `KINDS` in `js/stack/sim.js`, its shape for the eye is modelled in `art/stack.py`. `npm test` checks that towers of 25 stand still for as long as anybody waits.
 
+### Snowball Fight
+
+Everybody has a wall of snow on the village square, and somebody else to throw at. Hold a finger anywhere on the screen: you come up from behind your wall. Slide to aim, let go to throw, and you duck again by yourself. Every hit is a point, and whoever is hit is a snowman for a moment. Santas against Elves, or everyone for themselves.
+
+- **Behind your wall you are safe,** up you are not. But every ball takes a block away. Run to a better place with the two arrow buttons, or sit still for a moment and mend the hole in front of you.
+- **The dots show where the ball goes.** Hold on a little longer and the ball gets bigger, and breaks more.
+- **Snowed under?** Tap, tap, tap, and you are free sooner.
+- **The sleigh brings presents.** Hit one for an ice ball that goes through walls, a giant snowball that rolls over everything, or a snow blower that throws five at once.
+- **Look up.** There is snow in the tree behind everybody. Hit it, and it comes down on whoever stands under it.
+- **A tie?** Then comes the golden snowball: the first hit wins the round.
+- **One phone:** two people lay it flat between them and each have a half, or sit next to each other and hold it sideways. With more people you take turns, two at a time.
+- **With a keyboard:** hold the space bar to come up, aim with the arrows, let go to throw. A and D run.
+- **For beginners:** *Help me aim* pulls the ball towards the nearest of the others, and 💪 gives someone snowballs that hit more easily and less time under the snow.
+- In the Family Cup, whoever has the most hits earns the 2 extra points.
+
+What the special snowballs do is in `KINDS` in `js/snow/sim.js`, how clever the elves are in `LEVELS` in `js/snow/bot.js`, and the toys are modelled in `art/snow.py`.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -275,6 +292,17 @@ Gift Tower:
 | `js/stack/view.js`, `js/stack/models.js` | The camera that goes up with the tower, the balloons, the worried snowman and the avalanche. |
 | `js/stack/sounds.js` | Cardboard, creaks and a penguin who enjoys himself. |
 
+Snowball Fight:
+
+| File | Job |
+| --- | --- |
+| `js/snow/sim.js` | How a snowball flies and what it hits, the walls, the trees, the sleigh. Identical on every device, so only throwing, running and ducking are sent. |
+| `js/snow/score.js` | Equal sides, whose turn it is on a shared phone, points and rounds. |
+| `js/snow/host.js`, `js/snow/bot.js` | The referee: every ball and block, who is under the snow, late arrivals. Whoever is hit says so themselves, so nobody is hit after they ducked on their own screen. And the elves. |
+| `js/snow/play.js`, `js/snow/seat.js`, `css/snow.css` | The match on this phone, and one seat of it: a finger, a view, a score and the snow on the glass. |
+| `js/snow/view.js`, `js/snow/models.js` | The square and its village, the people, the cameras over their shoulders, and everything that crumbles. |
+| `js/snow/sounds.js` | What snow sounds like, in a wall, in a tree and in your face. |
+
 ### Models
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
@@ -291,7 +319,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl` or `stack`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -312,6 +340,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/curl.e2e.cjs` | Curling: throwing, bending and sweeping with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |
+| `tests/snow.e2e.cjs` | Snowball Fight: up in the very next picture, aiming, throwing, running and shaking off snow with real fingers, two people at one phone at the same time, three who take turns, and three phones with somebody who comes in halfway. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.
