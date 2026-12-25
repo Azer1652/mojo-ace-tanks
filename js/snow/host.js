@@ -2,7 +2,7 @@
 // that way a slow line never costs anybody a throw, and nobody is ever hit behind a wall on their own screen. Walls, trees, the sleigh and the points
 // are the referee's, and so are the elves. Balls are known everywhere from the moment they leave a hand, and every device works out the same flight.
 import { Room } from '../room.js';
-import { TPS, DUCK, UP, THROW, RUN, SNOW, BURIED, LEAST, SAFE, PILE, COLS, PLACES, TREE, KINDS, GIFTS, lay, newMan, whereAt, running, spared, mends, sizeAt, launch, fine, strike, crumble, goesOn, sleighGone, SLEIGH, WIND } from './sim.js';
+import { TPS, DUCK, UP, THROW, RUN, SNOW, BURIED, LEAST, SAFE, COLS, PLACES, TREE, KINDS, GIFTS, lay, newMan, whereAt, running, spared, mends, sizeAt, launch, fine, strike, crumble, goesOn, sleighGone, SLEIGH, WIND } from './sim.js';
 import { newMatch, plays, even, closeRound, done, result } from './score.js';
 import { newMind, think } from './bot.js';
 

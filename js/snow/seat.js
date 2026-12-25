@@ -2,7 +2,6 @@
 // A phone that lies between two people has two of these, one upside down.
 import { el, clamp } from '../play.js';
 import { COLORS, css } from '../models.js';
-import { sfx } from '../audio.js';
 import { DUCK, UP, SNOW, KINDS, PLACES, ROWS, cover } from './sim.js';
 
 const show = (e, on) => { if (e.hidden === on) e.hidden = !on; };
@@ -18,7 +17,7 @@ const ARROW = '<svg viewBox="0 0 48 48"><path d="M30 8 12 24l18 16"/></svg>';
 
 export class Seat {
   constructor(game) {
-    Object.assign(this, { game, i: -1, rect: { x: 0, y: 0, w: 1, h: 1 }, held: false, tapped: false, finger: null, key: '' }); const r = (this.root = el('div', 'sn-seat')), box = (n, tag = 'div') => { const e = el(tag, 'sn-' + n); r.append(e); return e; }; r.hidden = true;
+    Object.assign(this, { game, i: -1, rect: { x: 0, y: 0, w: 1, h: 1 }, held: false, tapped: false, finger: null, key: '', quiet: 0 }); const r = (this.root = el('div', 'sn-seat')), box = (n, tag = 'div') => { const e = el(tag, 'sn-' + n); r.append(e); return e; }; r.hidden = true;
     this.pad = box('pad'); this.lens = box('lens'); this.big = box('count'); this.big.hidden = true; this.scoreEl = box('score'); this.tip = box('tip'); this.tip.setAttribute('role', 'status'); this.shoutEl = box('shout'); this.load = box('load'); this.hint = box('hint'); this.hint.append(el('i', ''), el('b', '')); this.askEl = box('ask'); this.tip.hidden = this.shoutEl.hidden = this.load.hidden = this.hint.hidden = this.askEl.hidden = true;
     this.runs = [-1, 1].map((d) => { const b = box('run ' + (d < 0 ? 'left' : 'right'), 'button'); b.type = 'button'; b.setAttribute('aria-label', d < 0 ? 'Run to the left' : 'Run to the right'); b.innerHTML = ARROW; b.onpointerdown = (e) => { e.preventDefault(); this.game.touched = true; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 130); this.game.run(this.i, d); }; b.onclick = (e) => { if (e.detail === 0) this.game.run(this.i, d); }; /* a keyboard, or somebody who cannot see the screen */ return b; });
     this.scoreEl.innerHTML = ''; this.sideEls = [0, 1].map(() => { const e = el('span', 'sn-s'), q = { root: e, icon: el('i', ''), n: el('b', ''), wins: el('u', '') }; e.append(q.icon, q.n, q.wins); return q; }); this.clock = el('strong', ''); this.scoreEl.append(this.sideEls[0].root, this.clock, this.sideEls[1].root);
@@ -39,8 +38,8 @@ export class Seat {
     const g = this.game, m = this.man(); if (!m || !g.live(g.k)) { this.held = !!at; return; } g.touched = true; if (m.act === SNOW) { this.held = true; g.shake(this.i); return; } this.held = true; this.tapped = true; m.want = false;
     if (m.act === DUCK) g.act(this.i, g.k, true); // at once, not in the next tick
   }
-  release(at) {
-    const g = this.game, m = this.man(); void at; if (!this.held) return; this.held = false; if (!m) return; if (m.act === UP) { m.want = true; g.act(this.i, g.k, g.live(g.k)); }
+  release() {
+    const g = this.game, m = this.man(); if (!this.held) return; this.held = false; if (!m) return; if (m.act === UP) { m.want = true; g.act(this.i, g.k, g.live(g.k)); }
   }
   /** The phone took the finger away: duck, without a throw. */
   lost() { const g = this.game, m = this.man(); this.finger = null; this.held = this.tapped = false; if (m && m.act === UP) { m.want = false; g.be(this.i, DUCK, g.k); } }
@@ -60,16 +59,16 @@ export class Seat {
   frame(now, t) {
     const g = this.game, m = this.man(), S = g.S; if (!m) return; const live = g.live(); // keys aim, too
     if (this === g.pair[0] && g.down.has('Space')) { const d = g.down, x = (d.has('ArrowRight') ? 1 : 0) - (d.has('ArrowLeft') ? 1 : 0), y = (d.has('ArrowUp') ? 1 : 0) - (d.has('ArrowDown') ? 1 : 0), dt = Math.min(0.05, (t - (this.keyAt || t)) / 1000); if (x || y) { m.yaw = clamp(m.yaw - x * dt * 0.55, -REACH[S.sides ? 0 : 1], REACH[S.sides ? 0 : 1]); m.pitch = clamp(m.pitch + y * dt * 0.35, -0.12, 0.98); g.learnt.slide += 200 * dt; } } this.keyAt = t;
-    const key = `${m.act === SNOW ? 1 : 0}${live ? 1 : 0}${m.p}${m.act === UP ? 1 : 0}${g.learnt.hold > 1 ? 2 : g.learnt.hold}${g.learnt.slide > 60 ? 1 : 0}${m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run ? 1 : 0}${m.load || ''}${S.phase}`; if (key !== this.key) { this.key = key; this.edges(); }
+    const key = `${t < this.quiet ? 1 : 0}${m.act === SNOW ? 1 : 0}${live ? 1 : 0}${m.p}${m.act === UP ? 1 : 0}${g.learnt.hold > 1 ? 2 : g.learnt.hold}${g.learnt.slide > 60 ? 1 : 0}${m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run ? 1 : 0}${m.load || ''}${S.phase}`; if (key !== this.key) { this.key = key; this.edges(); }
   }
   /** What the buttons and the words have to say. Only when something changed. */
   edges() {
-    const g = this.game, m = this.man(), S = g.S; if (!S || !m) { show(this.hint, false); for (const b of this.runs) show(b, false); this.tell(''); return; } const live = g.live(), snowed = m.act === SNOW, play = S.phase === 'play' || S.phase === 'grid', learn = !g.demo && live && g.learnt.hold < 1 && !snowed;
+    const g = this.game, m = this.man(), S = g.S; if (!S || !m) { show(this.hint, false); for (const b of this.runs) show(b, false); this.tell(''); return; } const live = g.live(), snowed = m.act === SNOW, play = S.phase === 'play' || S.phase === 'grid', learn = !g.demo && live && performance.now() >= this.quiet && /* one thing at a time: first "Go!" */ g.learnt.hold < 1 && !snowed;
     this.runs.forEach((b, k) => { show(b, play && !g.demo); b.classList.toggle('off', k ? m.p >= PLACES - 1 : m.p <= 0); b.classList.toggle('call', live && !snowed && m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run && !(k ? m.p >= PLACES - 1 : m.p <= 0)); });
     this.root.classList.toggle('snowed', snowed && play); show(this.hint, learn && m.act === DUCK); if (snowed && play) this.tell('Tap, tap, tap!'); else if (learn) this.tell(m.act === UP ? (g.learnt.slide > 60 ? 'Let go to throw!' : 'Slide to aim') : 'Hold to come up'); else if (live && g.learnt.hold < 2 && m.act === UP) this.tell('Let go to throw!'); else this.tell(''); this.badge(m.load);
   }
   /** 3, 2, 1, go! Everybody reads it the right way up. */
-  count(text, cls = '') { const b = this.big; b.hidden = !text; if (!text) return; b.textContent = text; b.className = 'sn-count'; void b.offsetWidth; b.className = 'sn-count on ' + cls; }
+  count(text, cls = '') { const b = this.big; b.hidden = !text; if (!text) return; b.textContent = text; b.className = 'sn-count'; void b.offsetWidth; b.className = 'sn-count on ' + cls; this.quiet = performance.now() + 700; }
   tell(text) { if (text === this.tipT) return; this.tipT = text; this.tip.textContent = text; show(this.tip, !!text); }
   /** A special ball in your hands. */
   badge(kind) { if (kind === this.kind) return; this.kind = kind; show(this.load, !!kind); if (!kind) return; const K = KINDS[kind]; this.load.replaceChildren(el('i', '', K.icon), el('b', '', K.name), el('small', '', K.does)); }
@@ -96,4 +95,3 @@ export class Seat {
   }
   time(t, hurry) { this.clock.textContent = t; this.clock.classList.toggle('hurry', hurry); show(this.clock, !!t); }
 }
-void sfx;

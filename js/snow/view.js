@@ -3,8 +3,8 @@
 import * as T from '../../vendor/three.min.js';
 import { Scene3D } from '../scene.js';
 import { SKY, skyDome } from '../sky.js';
-import { TPS, DUCK, UP, THROW, RUN, SNOW, COLS, WIDE, HIGH, HALF, WALL, PLACES, KINDS, TREE, out, at, upAt, whereAt, running, placeOf, sizeAt, sleighAt } from './sim.js';
-import { Many, Fighter, kit, makeCorners, makeVillage, makeSleigh, makeCrowd, makeFlakes, makeNames, makeAim, makeBlobs, hexOf, TEAM } from './models.js';
+import { TPS, UP, THROW, SNOW, COLS, WIDE, HIGH, HALF, WALL, KINDS, TREE, out, at, upAt, whereAt, running, placeOf, sizeAt, sleighAt } from './sim.js';
+import { Fighter, kit, makeCorners, makeVillage, makeSleigh, makeCrowd, makeFlakes, makeNames, makeAim, makeBlobs, hexOf } from './models.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t), WHITE = [0xffffff, 0xf2f8ff, 0xdfeaf8], GLEE = [0xffd23f, 0xff6b6b, 0x6be3a8, 0x8fc7ff, 0xffffff];
 const p = {}, q = {}, V = new T.Vector3(), LOOKS = ['dusk', 'night', 'day'], hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -42,7 +42,7 @@ export class View extends Scene3D {
   shaken(i) { const m = this.men[i]; if (!m) return; const s = this.spot(i, m.u, 0); m.hot = 1; this.burst(s.x, 1.0, s.z, 7, 3, WHITE, { size: 0.24, life: 0.55, g: 10, up: 1.4 }); this.crumbs(s.x, 1.0, s.z, 2, 3); }
   /** n blocks of column c of wall i are gone. */
   fall(i, c, n, b) {
-    const m = this.men[i], o = this.forts[i]; if (!m || !o) return; this.dirty = true; m.shiver = 1; const h = this.now[i].wall[c], u = (c + 0.5) * WIDE - HALF, push = b ? Math.hypot(b.vx, b.vz) / 1000 : 0; for (let r = 0; r < n; r++) { const s = this.spot(i, u, WALL), y = (h + r + 0.5) * HIGH; this.crumbs(s.x, y, s.z, 6, 2.2, b ? (b.vx / 1000) * 0.16 : 0, b ? (b.vz / 1000) * 0.16 : 0, 0.16); this.burst(s.x, y, s.z, 9, 2.2, WHITE, { size: 0.34, life: 0.7, g: 6, up: 0.6, drag: 1.4 }); } void push; void o;
+    const m = this.men[i]; if (!m || !this.forts[i]) return; this.dirty = true; m.shiver = 1; const h = this.now[i].wall[c], u = (c + 0.5) * WIDE - HALF; for (let r = 0; r < n; r++) { const s = this.spot(i, u, WALL), y = (h + r + 0.5) * HIGH; this.crumbs(s.x, y, s.z, 6, 2.2, b ? (b.vx / 1000) * 0.16 : 0, b ? (b.vz / 1000) * 0.16 : 0, 0.16); this.burst(s.x, y, s.z, 9, 2.2, WHITE, { size: 0.34, life: 0.7, g: 6, up: 0.6, drag: 1.4 }); }
     this.marks = this.marks.filter((k) => k.i !== i || k.c !== c || k.y < h * HIGH - 0.05);
   }
   mend(i, c) { const m = this.men[i]; if (!m) return; this.dirty = true; m.pop[c] = 1; const s = this.spot(i, (c + 0.5) * WIDE - HALF, WALL); this.burst(s.x, this.now[i].wall[c] * HIGH, s.z, 7, 1.4, WHITE, { size: 0.22, life: 0.5, g: 5 }); }
@@ -60,7 +60,7 @@ export class View extends Scene3D {
   thrown(i, kind) { const m = this.men[i]; if (!m) return; m.f.squash = kind === 'snow' ? 0.1 : 0.25; if (kind === 'fan' || kind === 'ice') { const g = m.f.grip(); this.burst(g.x, g.y, g.z, 14, 3, kind === 'ice' ? [0x9fe0ff, 0xffffff] : WHITE, { size: 0.3, life: 0.5, a: 0.8 }); } }
   jolt(i, v) { const c = this.cams.get(i); if (c) c.shake = Math.max(c.shake, v); else this.shake = Math.max(this.shake, v * 0.4); }
   bump(i, dir) { const m = this.men[i]; if (m) m.nudge = dir; }
-  plus(i, by) { void by; const m = this.men[i]; if (!m || this.split) return; const s = this.spot(i, m.u, 0); this.float(s.x, 2.6, s.z, '+1', 'sn-plus'); }
+  plus(i) { const m = this.men[i]; if (!m || this.split) return; const s = this.spot(i, m.u, 0); this.float(s.x, 2.6, s.z, '+1', 'sn-plus'); }
   cheer(teams, w) { const won = this.S.players.map((p, i) => i).filter((i) => this.men[i] && (w === 'draw' || (teams ? teams.includes(this.S.players[i].t) : this.S.players[i].id === w))), pts = (i) => (this.now && this.now[i] && this.now[i].now) || 0; this.star = won.length ? won.reduce((a, b) => (pts(b) > pts(a) ? b : a)) : -1; // whom the camera goes to
     this.men.forEach((m, i) => { if (!m) return; const p = this.S.players[i], won = teams ? teams.includes(p.t) : w === 'draw' || p.id === w; m.party = won ? 1 : -1; }); this.glee = 3; }
   say(id, face) { const m = this.men.find((m) => m && m.id === id); if (!m) return; m.em.textContent = face; m.em.classList.remove('on'); void m.em.offsetWidth; m.em.classList.add('on'); m.said = 2.4; }
@@ -144,9 +144,9 @@ export class View extends Scene3D {
   /** Over the shoulder of player e.i. */
   behind(e, dt, k, F) {
     const m = F.men[e.i], v = this.men[e.i], o = this.forts[e.i], C = this.camera; if (C.view) C.clearViewOffset(); const asp = e.rect.w / e.rect.h; let c = this.cams.get(e.i); const follow = this.S.sides ? 0.62 : 0.78, snowed = m.act === SNOW ? 1 : 0; if (!c) this.cams.set(e.i, (c = { u: v.u, up: 0, yaw: m.yaw * follow, pitch: 0, shake: 0, snow: 0, pack: 0 }));
-    const s = (r) => 1 - Math.exp(-dt * r); c.u += (v.u - c.u) * s(13); c.up += (v.up - c.up) * s(24); c.yaw += (e.yaw * follow - c.yaw) * s(15); c.pitch += (e.pitch - c.pitch) * s(12); c.snow += (snowed - c.snow) * s(7); c.pack += (e.pack - c.pack) * s(8); c.shake = Math.max(0, c.shake - dt * 2.6); const low = 1 - c.up, t = this.time, narrow = asp < 0.8 ? 1 : 0;
+    const s = (r) => 1 - Math.exp(-dt * r); c.u += (v.u - c.u) * s(13); c.up += (v.up - c.up) * s(24); c.yaw += (e.yaw * follow - c.yaw) * s(15); c.pitch += (e.pitch - c.pitch) * s(12); c.snow += (snowed - c.snow) * s(7); c.pack += (e.pack - c.pack) * s(8); c.shake = Math.max(0, c.shake - dt * 2.6); const t = this.time, narrow = asp < 0.8 ? 1 : 0;
     const a = o.a + c.yaw, at0 = out(o, c.u, 0), S1 = Math.sin(a), C1 = Math.cos(a), du = mix(0.0, mix(0.66, 0.78, narrow), c.up) - c.snow * 0.5, d = -(mix(3.15, 2.75, c.up) + narrow * mix(0.35, 0.75, c.up)) + c.pack * 0.22, y = mix(1.98, 2.36, c.up) + Math.sin(t * 1.3) * 0.012 + c.snow * 0.25, j = c.shake * c.shake * 0.12;
-    C.position.set(at0.x + C1 * du - S1 * d + Math.sin(t * 71) * j, y + Math.sin(t * 57) * j, at0.z - S1 * du - C1 * d + Math.sin(t * 63) * j); C.rotation.set(mix(-0.2, -0.13 + c.pitch * 0.3, c.up) - c.snow * 0.1 - narrow * 0.05, a, Math.sin(t * 49) * j * 0.3 + Math.sin(t * 0.7) * 0.003); C.fov = clamp((2 * Math.atan(Math.tan(0.4) / asp) * 180) / PI, 50, 71) - c.pack * 4; C.aspect = asp; C.updateProjectionMatrix(); void low;
+    C.position.set(at0.x + C1 * du - S1 * d + Math.sin(t * 71) * j, y + Math.sin(t * 57) * j, at0.z - S1 * du - C1 * d + Math.sin(t * 63) * j); C.rotation.set(mix(-0.2, -0.13 + c.pitch * 0.3, c.up) - c.snow * 0.1 - narrow * 0.05, a, Math.sin(t * 49) * j * 0.3 + Math.sin(t * 0.7) * 0.003); C.fov = clamp((2 * Math.atan(Math.tan(0.4) / asp) * 180) / PI, 50, 71) - c.pack * 4; C.aspect = asp; C.updateProjectionMatrix();
     if (e.rect.turn) { C.projectionMatrix.elements[0] *= -1; C.projectionMatrix.elements[5] *= -1; C.projectionMatrixInverse.copy(C.projectionMatrix).invert(); }
   }
   /** Draws it once for everybody who looks. */
@@ -168,4 +168,3 @@ export class View extends Scene3D {
     const golden = e.pack > 0.98; A.dots.material.color.set(golden ? 0xffe27a : 0xffffff);
   }
 }
-void DUCK; void RUN; void PLACES; void Many; void TEAM;

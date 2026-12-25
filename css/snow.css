@@ -35,7 +35,7 @@
 .sn-hint { position: absolute; left: 50%; top: 56%; width: 0; height: 0; pointer-events: none; } .sn-hint b { position: absolute; left: -37px; top: -37px; width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 0 0 2px rgba(60, 10, 40, .4), inset 0 0 0 2px rgba(60, 10, 40, .4); animation: sn-press 3s infinite; }
 .sn-hint i { position: absolute; left: -15px; top: -8px; width: 56px; height: 76px; animation: sn-hand 3s infinite; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 76'%3E%3Cpath d='M17 5c4 0 7 3 7 7v21l19 5c5 1 8 5 7 10l-3 15c-1 6-5 10-11 10H24c-4 0-7-2-9-5L4 50c-2-3-1-6 1-8 3-2 6-1 8 1l-3 1V12c0-4 3-7 7-7z' fill='%23fff8ea' stroke='%23331020' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; z-index: 1; }
 @keyframes sn-hand { 0%, 100% { transform: translateY(16px) scale(1.12); } 14%, 80% { transform: none; } 40% { transform: translate(-46px, -14px); } 62% { transform: translate(44px, -22px); } 88% { transform: translateY(16px) scale(1.12); } } @keyframes sn-press { 0%, 10%, 86%, 100% { transform: scale(1.35); opacity: 0; } 16%, 80% { transform: none; opacity: .9; } 40% { transform: translate(-46px, -14px); } 62% { transform: translate(44px, -22px); } }
-.two .sn-hint { scale: .72; }
+.two .sn-hint, .low .sn-hint { scale: .72; top: 46%; } @media (max-height: 460px) { .sn-hint { scale: .72; top: 42%; } }
 
 /* cards */
 .sn-ask, .sn-card { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; pointer-events: none; } .sn-ask { background: rgba(40, 12, 40, .45); pointer-events: auto; z-index: 2; } .sn-ask .sheet { width: auto; min-width: min(250px, 100%); max-width: 320px; padding: 14px 18px 18px; border-top: 9px solid var(--c); text-align: center; gap: 8px; } .sn-ask small { font-weight: 800; color: var(--soft); } .sn-ask p { font-size: 15px; } .sn-ask h2 { font-size: 27px; overflow: hidden; text-overflow: ellipsis; }
@@ -48,7 +48,7 @@
 .floater.sn-plus { font: 400 34px/1 Lilita, sans-serif; color: #ffd23f; text-shadow: 0 2px 0 #7a1030, 0 0 8px #400; }
 
 /* what the other games have on this screen moves out of the way */
-.sn-hud #side { bottom: auto; top: calc(56px + var(--st)); left: calc(8px + var(--sl)); } .sn-hud :is(#status, #clock, #round, #wind) { display: none; } .sn-hud #chips { margin-top: 46px; } .sn-hud #chips.sn-tight .chip { font-size: 12px; padding: 4px 7px 7px; max-width: 92px; }
+.sn-hud #side { bottom: auto; top: calc(56px + var(--st)); left: calc(8px + var(--sl)); } .sn-hud :is(#status, #clock, #round, #wind) { display: none; } .sn-hud #chips { margin-top: 46px; } .sn-hud #chips.sn-tight .chip { font-size: 12px; padding: 4px 7px 7px; max-width: 92px; } @media (min-width: 900px) { .sn-hud #chips.sn-tight .chip { font-size: 15px; max-width: 122px; } }
 .sn-flat header { position: absolute; top: 50%; left: calc(6px + var(--sl)); transform: translateY(-50%); } .sn-hud.sn-flat #side { top: 50%; left: auto; right: calc(6px + var(--sr)); transform: translateY(-50%); }
 .sn-hud #toasts { top: calc(98px + var(--st)); } .sn-hud #banner { inset: 24% 0 auto; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sn-run.call, .snowed .sn-tip, .sn-score strong.hurry { animation: none; } }

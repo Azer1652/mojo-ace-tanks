@@ -3,8 +3,8 @@
 import { $, el, clamp, EMOTES, Play } from '../play.js';
 import { COLORS, css } from '../models.js';
 import { sfx, buzz } from '../audio.js';
-import { TPS, DUCK, UP, THROW, RUN, SNOW, WIND, PACK, RELOAD, FOLLOW, DROP, BURIED, LEAST, TAP, SAFE, PLACES, KINDS, TREE, newMan, whereAt, running, spared, mends, sizeAt, launch, strike, crumble, goesOn, trace, at, sleighGone } from './sim.js';
-import { thick, COUNT, TAIL } from './host.js';
+import { TPS, DUCK, UP, THROW, RUN, SNOW, WIND, PACK, RELOAD, FOLLOW, DROP, BURIED, LEAST, TAP, SAFE, PLACES, KINDS, newMan, whereAt, running, spared, mends, sizeAt, launch, strike, crumble, goesOn, trace, sleighGone } from './sim.js';
+import { thick, COUNT } from './host.js';
 import { SIDES, table, winner, sum } from './score.js';
 import { aimAt, foes } from './bot.js';
 import { snow } from './sounds.js';
@@ -77,11 +77,11 @@ export class SnowFight extends Play {
 
   // ---------- one tick ----------
   step(k) {
-    const S = this.S, live = this.live(k); for (const i of this.me) this.act(i, k, live); const F = this.F;
+    const live = this.live(k); for (const i of this.me) this.act(i, k, live); const F = this.F;
     for (const b of this.balls) while (b.seen < k && !b.done) { const h = strike(F, b, ++b.seen); if (h) this.lands(b, h, b.seen); } if (this.balls.some((b) => b.done)) this.balls = this.balls.filter((b) => !b.done);
     for (const f of this.falls) if (f.at === k) { this.view.dropped(f.i); if (!this.demo) snow.flump(this.loud(f.i)); for (const i of this.me) if (f.i === i && this.men[i].p === this.at[i] && !running(this.men[i], k) && !spared(this.men[i], k)) this.ouch(i, f.by, null, k); } this.falls = this.falls.filter((f) => f.at > k - 60);
     if (this.sleigh && sleighGone(this.sleigh, k)) this.sleigh = null;
-    if (k === this.end + 1 && !this.gold) { snow.bell(); for (const s of this.pair) s.tell(''); } void S;
+    if (k === this.end + 1 && !this.gold) { snow.bell(); for (const s of this.pair) s.tell(''); }
   }
   /** What our own people do by themselves: come up when a finger is waiting, throw as soon as the ball is ready, dig themselves out. */
   act(i, k, live) {
@@ -130,7 +130,7 @@ export class SnowFight extends Play {
   frame(dt) {
     const S = this.S; if (!S) return this.view.frame(dt, null); this.sync(); const now = this.clock() / BEAT, to = Math.ceil(now); if (S.phase === 'play' && !S.hold) { if (to - this.k > 400) this.k = to - 400; while (this.k < to) this.step(++this.k); } else if (S.phase === 'grid') this.k = Math.min(to, S.base);
     for (const i of this.me) { const m = this.men[i]; if (m.next && m.act !== THROW) { const d = m.next; m.next = 0; this.run(i, d); } }
-    const p = performance.now(); if (this.fresh && --this.fresh === 0) this.here(); if (S.phase === 'play' && !this.demo) this.chat(p); if (this.ending) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.away(); this.on.over(); } }
+    const p = performance.now(); if (this.fresh && --this.fresh === 0) this.here(); if (S.phase === 'play' && !this.demo) this.chat(p); if (this.ending) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.card.hidden = true; this.on.over(); } }
     const eyes = this.pair.filter((s) => s.i >= 0).map((s) => { const m = this.men[s.i], up = m.act === UP && this.live(), a = up ? this.aim(s.i) : m; let arc = null; if (up) { const b = launch(this.forts[s.i], whereAt(m, now), a.yaw, a.pitch, m.load || 'snow', sizeAt(now - m.k), Math.floor(now), s.i, 0); arc = b.map((x) => { x.b = m.b || 0; return { b: x, end: trace(this.F, x) }; }); } return { i: s.i, rect: s.rect, arc, pack: up ? clamp((now - m.k - WIND) / (PACK - WIND), 0, 1) : 0, yaw: a.yaw, pitch: a.pitch }; });
     this.view.frame(dt, { k: now, S, F: this.F, eyes, live: this.live(), rest: S.phase === 'rest' || S.phase === 'over', card: !this.card.hidden, gold: !!this.gold }); for (const s of this.pair) if (s.i >= 0) s.frame(now, p); this.counting(now); this.timer(now);
   }
@@ -179,7 +179,8 @@ export class SnowFight extends Play {
     c.append(sheet); c.hidden = false; $('hud').classList.add('sn-bell'); for (const s of this.pair) s.lens.replaceChildren();
   }
   /** The bell has rung: cheers for whoever won it. */
-  rung() { const S = this.S, l = S.log.at(-1); if (!l) return; const mine = this.me.map((i) => S.players[i]), won = S.sides ? mine.some((p) => p.t === l.w) : mine.some((p) => p.id === l.w); snow.bell(); setTimeout(() => { if (this.S === S) snow[won || !mine.length ? 'cheer' : l.w === 'draw' ? 'cheer' : 'aww'](); }, 350); this.view.cheer(S.sides ? (l.w === 'draw' ? [0, 1] : [l.w]) : null, l.w); }
+  rung() { const S = this.S, l = S.log.at(-1); if (!l) return; this.men.forEach((m, i) => { if (m.act === SNOW) { m.act = DUCK; m.k = this.k; this.view.freed(i); } }); // nobody misses the party
+    const mine = this.me.map((i) => S.players[i]), won = S.sides ? mine.some((p) => p.t === l.w) : mine.some((p) => p.id === l.w); snow.bell(); setTimeout(() => { if (this.S === S) snow[won || !mine.length ? 'cheer' : l.w === 'draw' ? 'cheer' : 'aww'](); }, 350); this.view.cheer(S.sides ? (l.w === 'draw' ? [0, 1] : [l.w]) : null, l.w); }
 
   // ---------- the end ----------
   summary() {
@@ -206,11 +207,10 @@ const HAPPENS = {
   mend(e) { const m = this.men[e.i]; if (!m || m.out || this.me.includes(e.i)) return; m.sure[e.c] = Math.min(3, m.sure[e.c] + 1); this.wall(e.i); },
   hit(e, S) {
     const m = this.men[e.i], o = this.men[e.by], mine = this.me.includes(e.by); if (!m) return; if (!this.me.includes(e.i)) { Object.assign(m, { act: SNOW, k: e.k, until: e.until }); this.view.buried(e.i, e.by); if (!mine) snow.splat(this.loud(e.i) * 0.6); } if (o) o.now = e.now; this.balls = this.balls.filter((b) => b.id !== e.b);
-    if (mine) { this.view.plus(e.i, e.by); snow.point(); buzz([20, 30, 40]); const s = this.seatOf(e.by); if (s) s.got(S.players[e.i], e.kind); } this.scores();
+    if (mine) { this.view.plus(e.i); snow.point(); buzz([20, 30, 40]); const s = this.seatOf(e.by); if (s) s.got(S.players[e.i], e.kind); } this.scores();
   },
   tree(e) { const m = this.men[e.i]; if (!m) return; m.tree = e.tree; if (!this.falls.some((f) => f.i === e.i && f.at === e.at)) this.falls.push({ i: e.i, by: e.by, at: Math.max(e.at, this.k + 1) }); this.view.loosen(e.i, e.at); snow.slide(this.loud(e.i)); const s = this.seatOf(e.i); if (s && m.p === this.at[e.i]) s.shout('Look out above!'); },
   sleigh(e) { this.sleigh = e.s; snow.bells(); if (!this.saidS && this.me.length) { this.saidS = true; for (const s of this.pair) if (s.i >= 0) s.shout('Hit the present!'); } },
   got(e, S) { const K = KINDS[e.kind], m = this.men[e.i], s = this.seatOf(e.i); if (this.sleigh && this.sleigh.id === e.s) this.sleigh.got = true; if (!m) return; m.load = e.kind; m.spent = 0; if (s) { snow.special(); s.loaded(e.kind); } else this.toast(`${K.icon} ${S.players[e.i].name} has ${e.kind === 'ice' ? 'an ice ball' : e.kind === 'giant' ? 'a giant snowball' : 'the snow blower'}!`, S.players[e.i].color); },
   gold(e) { this.gold = e.k; this.balls = []; snow.gold(); if (!this.demo) this.banner('Golden snowball!', 'The next hit wins the round'); this.scores(); },
 };
-void TREE; void at; void COLORS; void TAIL;

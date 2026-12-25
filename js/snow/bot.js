@@ -14,7 +14,7 @@ const bell = (rnd) => rnd() + rnd() + rnd() - 1.5; // mostly small, now and then
 
 /** Which way and how high to aim from wall o, place u, at a point in the world. */
 export function aimAt(o, u, x, y, z, kind = 'snow') {
-  const h = hand(u), p = out(o, h.u, h.d), q = into(o, x, z), du = q.u - h.u, dd = q.d - h.d; void p;
+  const h = hand(u), q = into(o, x, z), du = q.u - h.u, dd = q.d - h.d;
   return { yaw: Math.atan2(-du, dd), pitch: pitchFor(Math.hypot(du, dd), y - h.y, kind), far: Math.hypot(du, dd) };
 }
 /** Everybody i may throw at. */
