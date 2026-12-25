@@ -21,7 +21,7 @@ export class SnowFight extends Play {
     window.addEventListener('resize', () => { if (this.active && this.S) this.arrange(); });
   }
   enter() { super.enter(); this.box.hidden = false; $('chips').replaceChildren(); $('hud').classList.add('sn-hud'); }
-  leave() { super.leave(); this.S = null; this.men = []; this.balls = []; this.box.hidden = true; for (const s of this.pair) s.drop(); $('hud').classList.remove('sn-hud', 'sn-flat', 'sn-two'); $('chips').replaceChildren(); $('status').hidden = $('clock').hidden = true; }
+  leave() { super.leave(); this.S = null; this.men = []; this.balls = []; this.box.hidden = true; for (const s of this.pair) s.drop(); $('hud').classList.remove('sn-hud', 'sn-flat', 'sn-two', 'sn-bell'); $('chips').replaceChildren(); $('status').hidden = $('clock').hidden = true; }
   speaker() { const S = this.S; return S && this.me.length ? S.players[this.me[0]].id : [...this.seats][0]; }
 
   // ---------- what the referee says ----------
@@ -130,9 +130,9 @@ export class SnowFight extends Play {
   frame(dt) {
     const S = this.S; if (!S) return this.view.frame(dt, null); this.sync(); const now = this.clock() / BEAT, to = Math.ceil(now); if (S.phase === 'play' && !S.hold) { if (to - this.k > 400) this.k = to - 400; while (this.k < to) this.step(++this.k); } else if (S.phase === 'grid') this.k = Math.min(to, S.base);
     for (const i of this.me) { const m = this.men[i]; if (m.next && m.act !== THROW) { const d = m.next; m.next = 0; this.run(i, d); } }
-    const p = performance.now(); if (this.fresh && --this.fresh === 0) this.here(); if (S.phase === 'play' && !this.demo) this.chat(p); if (this.ending) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.on.over(); } }
+    const p = performance.now(); if (this.fresh && --this.fresh === 0) this.here(); if (S.phase === 'play' && !this.demo) this.chat(p); if (this.ending) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.away(); this.on.over(); } }
     const eyes = this.pair.filter((s) => s.i >= 0).map((s) => { const m = this.men[s.i], up = m.act === UP && this.live(), a = up ? this.aim(s.i) : m; let arc = null; if (up) { const b = launch(this.forts[s.i], whereAt(m, now), a.yaw, a.pitch, m.load || 'snow', sizeAt(now - m.k), Math.floor(now), s.i, 0); arc = b.map((x) => { x.b = m.b || 0; return { b: x, end: trace(this.F, x) }; }); } return { i: s.i, rect: s.rect, arc, pack: up ? clamp((now - m.k - WIND) / (PACK - WIND), 0, 1) : 0, yaw: a.yaw, pitch: a.pitch }; });
-    this.view.frame(dt, { k: now, S, F: this.F, eyes, live: this.live(), rest: S.phase === 'rest' || S.phase === 'over', gold: !!this.gold }); for (const s of this.pair) if (s.i >= 0) s.frame(now, p); this.counting(now); this.timer(now);
+    this.view.frame(dt, { k: now, S, F: this.F, eyes, live: this.live(), rest: S.phase === 'rest' || S.phase === 'over', card: !this.card.hidden, gold: !!this.gold }); for (const s of this.pair) if (s.i >= 0) s.frame(now, p); this.counting(now); this.timer(now);
   }
   /** Now and then a word to the referee: still here, and aiming that way. */
   chat(p) {
@@ -162,20 +162,21 @@ export class SnowFight extends Play {
   }
   /** The cards: before a round on a shared phone, and between two rounds. */
   cards(rung = false) {
-    const S = this.S; for (const s of this.pair) s.ask(null); this.card.hidden = true; this.card.replaceChildren(); if (this.demo) return;
+    const S = this.S; for (const s of this.pair) s.ask(null); this.away(); this.card.replaceChildren(); if (this.demo) return;
     if (S.phase === 'pass') { for (const s of this.pair) if (s.i >= 0) { const p = S.players[s.i], ready = !(S.hold && S.hold.who.includes(p.id)); s.ask({ p, ready, two: this.me.length > 1, flat: this.flat, round: S.heats ? `Turn ${S.r + 1} of ${S.of}` : S.of > 1 ? `Round ${S.r + 1}` : '', go: () => { sfx.tap(); this.send(p.id, { t: 'here', n: S.id }); } }); } return; }
     if (S.phase === 'rest' || (S.phase === 'over' && rung)) this.tally(); else if (S.phase === 'grid' && !S.base && !this.told_ && this.me.length < 2) { this.told_ = true; }
     if (S.phase === 'grid' && !S.base && this.shown !== S.id + ':' + S.r) { this.shown = S.id + ':' + S.r; const p = this.me.length ? S.players[this.me[0]] : null, last = S.of > 1 && S.r > 0; if (this.me.length < 2) this.banner(last ? (S.sides && !S.heats && S.wins[0] === S.wins[1] && S.r === S.of - 1 ? 'Last round!' : `Round ${S.r + 1}`) : 'Snowball fight!', [last || !p ? '' : S.sides ? `You are with the ${SIDES[p.t]}` : 'Everybody for themselves', !last && this.note].filter(Boolean).join('\n')); }
   }
-  /** What a round has brought. */
+  away() { this.card.hidden = true; $('hud').classList.remove('sn-bell'); }
+  /** What a round has brought: a card out of the way of whoever is cheering. */
   tally() {
     const S = this.S, l = S.log.at(-1), c = this.card, sheet = el('div', 'sheet'); if (!l) return; const who = (id) => S.players.find((p) => p.id === id), top = Object.entries(l.by).filter(([id]) => who(id)).sort((a, b) => b[1] - a[1])[0];
     sheet.append(el('h2', '', S.sides ? (l.w === 'draw' ? 'A draw!' : `The ${SIDES[l.w]} win ${S.of > 1 ? 'the round' : ''}!`.replace(' !', '!')) : l.w === 'draw' ? 'Neck and neck!' : `${who(l.w) ? who(l.w).name : 'Somebody'} was best!`));
     if (S.sides) { const row = el('div', 'sn-big'); row.append(el('i', 't0', '🎅'), el('b', '', String(l.s[0])), el('u', '', '–'), el('b', '', String(l.s[1])), el('i', 't1', '🧝')); sheet.append(row); if (S.of > 1 && !S.heats) { const pips = el('div', 'sn-pips'); for (const t of [0, 1]) { const q = el('span', 't' + t); for (let k = 0; k < Math.ceil(S.of / 2); k++) q.append(el('i', k < S.wins[t] ? 'on' : '')); pips.append(q); } sheet.append(pips); } }
-    else { const ul = el('ol', 'sn-list'); for (const r of table(S).filter((r) => r.p.id in l.by || r.pts).slice(0, 5)) { const li = el('li', ''); li.style.setProperty('--c', css(COLORS[r.p.color % 8].hex)); li.append(el('b', '', r.p.name), el('small', '', r.p.id in l.by ? `+${l.by[r.p.id]}` : ''), el('strong', '', String(r.pts))); ul.append(li); } sheet.append(ul); }
-    if (S.sides && top && top[1]) sheet.append(el('p', '', `${who(top[0]).name} hit ${many(top[1], 'time')}`));
+    else { const ul = el('ol', 'sn-list'); for (const r of table(S).filter((r) => r.p.id in l.by || r.pts).slice(0, this.flat ? 3 : 5)) { const li = el('li', ''); li.style.setProperty('--c', css(COLORS[r.p.color % 8].hex)); li.append(el('b', '', r.p.name), el('small', '', l.by[r.p.id] ? `+${l.by[r.p.id]}` : ''), el('strong', '', String(r.pts))); ul.append(li); } sheet.append(ul); }
+    if (S.sides && top && top[1]) sheet.append(el('p', '', `Best thrower: ${who(top[0]).name}, ${many(top[1], 'hit')}`));
     if (S.phase === 'rest') { const next = S.heats && S.heats[S.r + 1]; if (next) sheet.append(el('p', 'sn-next', `Next: ${next.filter(Boolean).map((id) => who(id).name).join(' and ')}`)); if (this.me.length && this.seats.size > 1 && !this.demo) { const b = el('button', 'big', 'Next round'); b.type = 'button'; b.onclick = () => { sfx.tap(); this.send(S.players[this.me[0]].id, { t: 'on', n: S.id }); }; sheet.append(b); } }
-    c.append(sheet); c.hidden = false;
+    c.append(sheet); c.hidden = false; $('hud').classList.add('sn-bell'); for (const s of this.pair) s.lens.replaceChildren();
   }
   /** The bell has rung: cheers for whoever won it. */
   rung() { const S = this.S, l = S.log.at(-1); if (!l) return; const mine = this.me.map((i) => S.players[i]), won = S.sides ? mine.some((p) => p.t === l.w) : mine.some((p) => p.id === l.w); snow.bell(); setTimeout(() => { if (this.S === S) snow[won || !mine.length ? 'cheer' : l.w === 'draw' ? 'cheer' : 'aww'](); }, 350); this.view.cheer(S.sides ? (l.w === 'draw' ? [0, 1] : [l.w]) : null, l.w); }

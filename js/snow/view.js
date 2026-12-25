@@ -11,7 +11,7 @@ const p = {}, q = {}, V = new T.Vector3(), LOOKS = ['dusk', 'night', 'day'], has
 
 export class View extends Scene3D {
   constructor(canvas, tags) {
-    super(canvas, tags, { reach: 15, near: 0.12, far: 260, fov: [70, 50] }); this.camera.rotation.order = 'YXZ'; this.men = []; this.cams = new Map(); this.chunks = []; this.marks = []; this.trail = 0; this.glee = 0; this.shut = 0; this.dirty = true; this.S = null; this.key = ''; this.spin = 0; this.crowded = 0;
+    super(canvas, tags, { reach: 15, near: 0.12, far: 260, fov: [70, 50] }); this.camera.rotation.order = 'YXZ'; this.men = []; this.cams = new Map(); this.chunks = []; this.marks = []; this.trail = 0; this.glee = 0; this.shut = 0; this.dirty = true; this.S = null; this.key = ''; this.spin = 0; this.crowded = 0; this.aside = 0;
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.camera.far = 110; this.sun.shadow.radius = 2.4;
   }
   /** Only built when this game is really played: it takes a moment. */
@@ -26,7 +26,7 @@ export class View extends Scene3D {
 
   // ---------- what the game tells ----------
   /** Another round: nothing is left of the last one. */
-  fresh() { this.chunks = []; this.marks = []; this.parts = []; this.cams.clear(); this.clearFloaters(); this.glee = 0; for (const m of this.men) if (m) Object.assign(m, { snow: 0, cheer: 0, sad: 0, loose: null, up: 0, party: 0 }); }
+  fresh() { this.star = -1; this.chunks = []; this.marks = []; this.parts = []; this.cams.clear(); this.clearFloaters(); this.glee = 0; for (const m of this.men) if (m) Object.assign(m, { snow: 0, cheer: 0, sad: 0, loose: null, up: 0, party: 0 }); }
   /** Who stands where. */
   square(S, forts, tree, men, me) {
     this.build(); const seed = String(S.id).split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) >>> 0, look = LOOKS[seed % 3], who = JSON.stringify([S.id, S.sides, forts, S.players.map((p, i) => [p.id, p.name, p.color, p.hat, p.t, men[i].out])]); this.S = S; this.forts = forts; this.tree = tree; this.mine = me; this.now = men; this.dirty = true; if (who === this.key) return; this.key = who;
@@ -61,14 +61,15 @@ export class View extends Scene3D {
   jolt(i, v) { const c = this.cams.get(i); if (c) c.shake = Math.max(c.shake, v); else this.shake = Math.max(this.shake, v * 0.4); }
   bump(i, dir) { const m = this.men[i]; if (m) m.nudge = dir; }
   plus(i, by) { void by; const m = this.men[i]; if (!m || this.split) return; const s = this.spot(i, m.u, 0); this.float(s.x, 2.6, s.z, '+1', 'sn-plus'); }
-  cheer(teams, w) { this.men.forEach((m, i) => { if (!m) return; const p = this.S.players[i], won = teams ? teams.includes(p.t) : w === 'draw' || p.id === w; m.party = won ? 1 : -1; }); this.glee = 3; }
+  cheer(teams, w) { const won = this.S.players.map((p, i) => i).filter((i) => this.men[i] && (w === 'draw' || (teams ? teams.includes(this.S.players[i].t) : this.S.players[i].id === w))), pts = (i) => (this.now && this.now[i] && this.now[i].now) || 0; this.star = won.length ? won.reduce((a, b) => (pts(b) > pts(a) ? b : a)) : -1; // whom the camera goes to
+    this.men.forEach((m, i) => { if (!m) return; const p = this.S.players[i], won = teams ? teams.includes(p.t) : w === 'draw' || p.id === w; m.party = won ? 1 : -1; }); this.glee = 3; }
   say(id, face) { const m = this.men.find((m) => m && m.id === id); if (!m) return; m.em.textContent = face; m.em.classList.remove('on'); void m.em.offsetWidth; m.em.classList.add('on'); m.said = 2.4; }
 
   // ---------- every picture ----------
   frame(dt, f) {
     this.build(); this.time += dt; dt = Math.min(dt, 0.1); const K = this.kit; this.stepParticles(dt); if (!f || !this.forts) { this.split = false; this.look3(dt, null); this.shoot([{ x: 0, y: 0, w: this.w, h: this.h }], [], null); this.adapt(dt); return; }
     const { k, S, F, eyes } = f; this.golden = f.gold; this.now = F.men; for (const n of ['ball', 'ice', 'giant', 'blower', 'crumb', 'splat']) K[n].begin(); this.blobs.begin(); this.people(dt, k, S, F, f.rest); this.flying(dt, k, F); this.walls(dt, F); this.rubble(dt); this.beasts(dt, k, F); for (const n of ['ball', 'ice', 'giant', 'blower', 'crumb', 'splat']) K[n].end(); this.blobs.end();
-    this.flakes.material.uniforms.t.value = this.time; this.split = eyes.length > 1; const watch = !eyes.length || f.rest; if (watch) { this.look3(dt, S); this.shoot([{ x: 0, y: 0, w: this.w, h: this.h }], [], k); } else this.shoot(eyes.map((e) => e.rect), eyes, k, dt, F); this.adapt(dt);
+    this.flakes.material.uniforms.t.value = this.time; this.split = eyes.length > 1; const watch = !eyes.length || f.rest; if (watch) { this.look3(dt, S, f.card); this.shoot([{ x: 0, y: 0, w: this.w, h: this.h }], [], k); } else this.shoot(eyes.map((e) => e.rect), eyes, k, dt, F); this.adapt(dt);
   }
   /** Everybody, and what they have in their hands. */
   people(dt, k, S, F, rest) {
@@ -129,12 +130,20 @@ export class View extends Scene3D {
 
   // ---------- who looks from where ----------
   /** From above, for whoever only watches, and between two rounds. */
-  look3(dt, S) {
-    this.spin += dt; const c = this.camera, tall = this.w < this.h, sides = S && S.sides, wide = this.forts ? Math.max(...this.forts.filter(Boolean).map((o) => Math.hypot(o.x, o.z))) : 6, more = Math.max(0, wide - 6.2), a = (tall ? 0.45 : sides ? PI / 2 : 1.1) + Math.sin(this.spin * 0.09) * 0.32, r = tall ? 15.5 + more * 0.6 : 11.6 + more * 1.1, y = tall ? 12.5 + more : 5.6 + more * 0.9 + Math.sin(this.spin * 0.13) * 0.4; c.aspect = this.w / this.h; c.fov = tall ? 62 : 47; c.position.set(Math.sin(a) * r, y, Math.cos(a) * r); this.shake = Math.max(0, this.shake - dt * 2.5); if (this.shake) { c.position.x += Math.sin(this.time * 61) * this.shake * 0.1; c.position.y += Math.sin(this.time * 47) * this.shake * 0.1; } c.lookAt(0, tall ? 0.2 : 0.75, 0); c.updateProjectionMatrix();
+  /** The whole square. With a card on the screen, everybody moves aside for it. */
+  look3(dt, S, card = false) {
+    this.aside += ((card ? 1 : 0) - this.aside) * (1 - Math.exp(-dt * 6)); if (S && this.star >= 0 && this.men[this.star] && this.forts[this.star]) return this.winner(dt);
+    this.spin += dt; const c = this.camera, tall = this.w < this.h, sides = S && S.sides, wide = this.forts ? Math.max(...this.forts.filter(Boolean).map((o) => Math.hypot(o.x, o.z))) : 6, more = Math.max(0, wide - 6.2), a = (tall ? 0.45 : sides ? PI / 2 : 1.1) + Math.sin(this.spin * 0.09) * 0.32, r = tall ? 15.5 + more * 0.6 : 11.6 + more * 1.1, y = tall ? 12.5 + more : 5.6 + more * 0.9 + Math.sin(this.spin * 0.13) * 0.4; c.aspect = this.w / this.h; c.fov = tall ? 62 : 47; c.position.set(Math.sin(a) * r, y, Math.cos(a) * r); this.shake = Math.max(0, this.shake - dt * 2.5); if (this.shake) { c.position.x += Math.sin(this.time * 61) * this.shake * 0.1; c.position.y += Math.sin(this.time * 47) * this.shake * 0.1; } c.lookAt(0, tall ? 0.2 : 0.75, 0); this.beside(c, tall);
+  }
+  /** Makes room for the card: at the top of a phone that stands up, on the left of anything that is wide. */
+  beside(c, tall) { c.setViewOffset(this.w, this.h, tall ? 0 : -this.w * 0.17 * this.aside, tall ? -this.h * 0.2 * this.aside : 0, this.w, this.h); }
+  /** Whoever won the round, from the front, jumping for joy. */
+  winner(dt) {
+    this.spin += dt; const i = this.star, m = this.men[i], c = this.camera, tall = this.w < this.h, u = Math.sin(this.spin * 0.45), eye = this.spot(i, m.u + u * 1.5, tall ? 6.4 : 6), at = this.spot(i, m.u, 0); this.shake = 0; c.aspect = this.w / this.h; c.fov = tall ? 58 : 44; c.position.set(eye.x, 2.1 + 0.15 * Math.sin(this.spin * 0.7), eye.z); c.lookAt(at.x, 1.35, at.z); this.beside(c, tall);
   }
   /** Over the shoulder of player e.i. */
   behind(e, dt, k, F) {
-    const m = F.men[e.i], v = this.men[e.i], o = this.forts[e.i], C = this.camera, asp = e.rect.w / e.rect.h; let c = this.cams.get(e.i); const follow = this.S.sides ? 0.62 : 0.78, snowed = m.act === SNOW ? 1 : 0; if (!c) this.cams.set(e.i, (c = { u: v.u, up: 0, yaw: m.yaw * follow, pitch: 0, shake: 0, snow: 0, pack: 0 }));
+    const m = F.men[e.i], v = this.men[e.i], o = this.forts[e.i], C = this.camera; if (C.view) C.clearViewOffset(); const asp = e.rect.w / e.rect.h; let c = this.cams.get(e.i); const follow = this.S.sides ? 0.62 : 0.78, snowed = m.act === SNOW ? 1 : 0; if (!c) this.cams.set(e.i, (c = { u: v.u, up: 0, yaw: m.yaw * follow, pitch: 0, shake: 0, snow: 0, pack: 0 }));
     const s = (r) => 1 - Math.exp(-dt * r); c.u += (v.u - c.u) * s(13); c.up += (v.up - c.up) * s(24); c.yaw += (e.yaw * follow - c.yaw) * s(15); c.pitch += (e.pitch - c.pitch) * s(12); c.snow += (snowed - c.snow) * s(7); c.pack += (e.pack - c.pack) * s(8); c.shake = Math.max(0, c.shake - dt * 2.6); const low = 1 - c.up, t = this.time, narrow = asp < 0.8 ? 1 : 0;
     const a = o.a + c.yaw, at0 = out(o, c.u, 0), S1 = Math.sin(a), C1 = Math.cos(a), du = mix(0.0, mix(0.66, 0.78, narrow), c.up) - c.snow * 0.5, d = -(mix(3.15, 2.75, c.up) + narrow * mix(0.35, 0.75, c.up)) + c.pack * 0.22, y = mix(1.98, 2.36, c.up) + Math.sin(t * 1.3) * 0.012 + c.snow * 0.25, j = c.shake * c.shake * 0.12;
     C.position.set(at0.x + C1 * du - S1 * d + Math.sin(t * 71) * j, y + Math.sin(t * 57) * j, at0.z - S1 * du - C1 * d + Math.sin(t * 63) * j); C.rotation.set(mix(-0.2, -0.13 + c.pitch * 0.3, c.up) - c.snow * 0.1 - narrow * 0.05, a, Math.sin(t * 49) * j * 0.3 + Math.sin(t * 0.7) * 0.003); C.fov = clamp((2 * Math.atan(Math.tan(0.4) / asp) * 180) / PI, 50, 71) - c.pack * 4; C.aspect = asp; C.updateProjectionMatrix(); void low;
