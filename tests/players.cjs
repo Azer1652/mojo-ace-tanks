@@ -98,6 +98,25 @@ PLAYERS.stack = {
     M.players.forEach((p, i) => { if (p.bot && !p.out && i !== M.turn && M.players.filter((q) => !q.out).length > 2) { p.canes = 0; p.out = ++M.outs; } }); }, // and most of the elves have had enough
 };
 
+PLAYERS.snow = {
+  set: { Play: 'Santas v Elves', 'Time for each round': '1 min', Rounds: '1' },
+  /** A finger in each half of the screen: comes up, slides to where a clever elf would aim, lets go, and taps when there is snow on it. */
+  play: () => Promise.all(['js/snow/bot.js', 'js/snow/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { const mind = [{ at: 0 }, { at: 0 }]; window.__hand = setInterval(() => {
+    const g = window.__game.game, S = g.S; if (!S || g.demo || !g.pair) return; const next = [...document.querySelectorAll('.sn-ask .big, .sn-card .big')].find((e) => e.offsetParent && !e.disabled); if (next) return next.click();
+    g.pair.forEach((s, n) => {
+      const m = g.men[s.i], w = mind[n], r = s.rect, now = performance.now(); if (s.i < 0 || !m) return; const id = 90 + n, send = (type, x, y) => s.pad.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, clientX: x, clientY: y, isPrimary: true })), mid = [r.x + r.w / 2, r.y + r.h / 2];
+      if (w.down && (!s.finger || !g.live())) { send('pointerup', w.x, w.y); w.down = false; } if (!g.live()) return;
+      if (m.act === R.SNOW) { send('pointerdown', ...mid); send('pointerup', ...mid); w.down = false; return; }
+      if (!w.down) { if (now < w.at) return; const list = B.foes(g.F, s.i); if (!list.length) return; if (Math.random() < 0.12) { const b = s.runs[Math.floor(Math.random() * 2)]; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); w.at = now + 400; return; } w.who = list.sort((a, b) => R.upAt(g.men[b], g.k) - R.upAt(g.men[a], g.k) + Math.random() - 0.5)[0]; [w.x, w.y] = mid; send('pointerdown', w.x, w.y); w.down = true; w.until = now + 500 + Math.random() * 500; return; }
+      const a = B.point(g.F, s.i, { i: w.who }, g.k, m.load || 'snow'); if (a) { const turn = r.turn ? -1 : 1, one = Math.max(280, Math.min(560, Math.min(r.w, r.h * 1.25))), k = g.S.sides ? 1.2 : 1.7; w.x += Math.max(-60, Math.min(60, ((m.yaw - a.yaw) * one) / k * turn)); w.y += Math.max(-60, Math.min(60, ((m.pitch - a.pitch) * one) / 0.95 * turn)); send('pointermove', w.x, w.y); }
+      if (now > w.until) { send('pointerup', w.x, w.y); w.down = false; w.at = now + 300 + Math.random() * 700; }
+    }); }, 90); }),
+  going: () => { const g = window.__game.game, S = g.S; return S.r > 0 || S.phase === 'rest' || S.phase === 'over' || (S.phase === 'play' && g.k > 300); },
+  /** Everybody plays at the same time. Two people at one phone: now the one, now the other. */
+  who: () => { const g = window.__game.game, S = g.S; return S && S.phase === 'play' && g.me.length > 0 && S.players[g.me[Math.floor(performance.now() / 1000) % g.me.length]].name; },
+  hurry: () => { const { ses, game: g } = window.__game, h = ses.host; for (const S of [g.S, h && h.S]) if (S && S.phase === 'play') S.secs = Math.min(S.secs, Math.ceil(g.k / 60) + 4); },
+};
+
 /** In the lobby of the host: this game, and a short match. Also for Safari, which cannot do as much as Playwright. */
 async function choose(p, kind, until, set = PLAYERS[kind].set) {
   await until(kind + ' can be chosen', () => p.evaluate(async (k) => {

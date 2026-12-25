@@ -22,4 +22,4 @@ export function peerOptions(token) {
 }
 
 /** Bump when messages or rules change, or with a new game, so old tabs are told to refresh. */
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;

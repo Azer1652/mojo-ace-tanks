@@ -8,6 +8,8 @@ import { cupOf, speedOf } from '../js/golf/sim.js';
 import { think as punch, newMind } from '../js/box/bot.js';
 import { think as march, newMind as elf } from '../js/yule/bot.js';
 import { think as eye } from '../js/stack/bot.js';
+import { point, foes } from '../js/snow/bot.js';
+import { UP, SNOW, upAt } from '../js/snow/sim.js';
 import { level } from '../js/yule/levels.js';
 import { through } from '../js/yule/way.js';
 import { KINDS } from '../js/yule/foes.js';
@@ -88,7 +90,19 @@ const stack = {
     if (g.now() >= g.dropAt || (g.dropAt === Infinity && !S.q.until && R() < 0.02)) g.drop();
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, stack };
+const snow = {
+  name: 'Snowball Fight', id: (S) => S.id, step: (h) => `${h.S.id}:${h.S.r}:${h.phase}:${Math.floor(h.k / 300)}:${[...h.busy]}`,
+  set: (set, pick) => { set('Play', pick(['Santas v Elves', 'Santas v Elves', 'Everyone for themselves'])); set('Time for each round', '1 min'); set('Rounds', pick(['1', 'Best of 3'])); set('Surprises from the sleigh', pick(['On', 'On', 'Off'])); },
+  /** A finger on the snow: comes up, aims about as well as a sleepy elf, lets go. Runs now and then, and taps when there is snow on it. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.pair) return; for (const s of g.pair) {
+      if (s.askEl && !s.askEl.hidden) { const b = s.askEl.querySelectorAll('button')[0]; if (b && R() < 0.06) b.click(); continue; } const m = g.men[s.i]; if (s.i < 0 || !m || !g.live()) continue; if (m.act === SNOW) { if (R() < 0.5) { s.press({}); s.release({}); } continue; }
+      if (!s.held) { if (R() < 0.05) g.run(s.i, R() < 0.5 ? -1 : 1); else if (R() < 0.15) s.press({}); continue; } const who = foes(g.F, s.i); if (!who.length) continue; const i = who.reduce((a, b) => (upAt(g.men[b], g.k) > upAt(g.men[a], g.k) ? b : a)), a = point(g.F, s.i, { i }, g.k, m.load || 'snow'); if (!a) continue;
+      s.slide((m.yaw - a.yaw + (R() - 0.5) * 0.06) * 250, (m.pitch - a.pitch) * 300); if (m.act === UP && R() < 0.15) s.release({});
+    }
+  },
+};
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, stack, snow };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

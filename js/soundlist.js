@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -323,5 +323,32 @@ export const SHEETS = {
     "crowdgasp": [0.198, 23.4564, 1.1042],
     "crowdcheer": [0.256, 24.6306, 1.3923],
     "penguinwhee": [0.143, 26.0929, 1.2778]
+  },
+  "snow": {
+    "comeup": [0.196, 0.25, 0.2, 0.52, 0.2],
+    "snowsteps": [0.305, 0.79, 0.291, 1.151, 0.2939],
+    "throwball": [0.334, 1.5149, 0.2894, 1.8744, 0.2891, 2.2334, 0.289],
+    "icethrow": [0.3, 2.5924, 0.7758],
+    "roller": [0.473, 3.4382, 1.2887],
+    "blower": [0.286, 4.7968, 0.75],
+    "wallhit": [0.627, 5.6168, 0.3116, 5.9985, 0.3217, 6.3901, 0.3195],
+    "icesmash": [0.645, 6.7797, 0.6372],
+    "snowsplat": [1.115, 7.4869, 0.3075, 7.8644, 0.342, 8.2764, 0.339],
+    "facefull": [1.145, 8.6854, 0.554],
+    "gotone": [0.352, 9.3095, 0.9125],
+    "shakeoff": [0.3, 10.292, 0.1707, 10.5327, 0.1708, 10.7735, 0.1683],
+    "burstout": [0.504, 11.0118, 0.9168],
+    "patpat": [0.427, 11.9986, 0.204],
+    "sleighpass": [0.129, 12.2726, 1.2742],
+    "giftpop": [0.403, 13.6168, 1.1157],
+    "powerup": [0.336, 14.8024, 1.4904],
+    "treeslide": [0.184, 16.3628, 0.8018],
+    "treeload": [0.75, 17.2346, 0.7461],
+    "countdown": [0.338, 18.0507, 0.5857],
+    "gowhistle": [0.189, 18.7064, 0.6847],
+    "roundbell": [0.328, 19.4611, 1.5674],
+    "goldball": [0.477, 21.0985, 2.013],
+    "snowcheer": [0.473, 23.1815, 2.2645],
+    "snowaww": [0.22, 25.516, 1.5433]
   }
 };

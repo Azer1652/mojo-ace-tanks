@@ -18,6 +18,8 @@ import { LAKES, lake, places, newRunner, WHOLE } from './ice/sim.js';
 import { GIFTS } from './ice/host.js';
 import { KINDS, wake } from './stack/sim.js';
 import { newMatch as newTower, serve } from './stack/score.js';
+import { UP, SNOW, lay, newMan, launch as toss, trace } from './snow/sim.js';
+import { newMatch as newSnow } from './snow/score.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -43,6 +45,11 @@ function worlds() {
   { const v = view('stack'); [['at dusk', 3], ['by night', 4], ['by day', 5]].forEach(([name, id]) => out.push([GAMES.stack.name, name, () => { // one present of each kind, balloon, clouds, and the avalanche
     const M = { id, ...newTower(who, { canes: 2, secs: 0, sway: 'normal', puffs: true }, id) }; let y = 0; KINDS.forEach((K, k) => { M.T.b.push([k, k % who.length, 0, y + K.low, 1, 0]); y += K.h; }); M.players[(M.turn + 1) % who.length].out = 1; serve(M, 0);
     const L = wake(M.T, M.q, []), see = (after) => v.frame(0.02, { L, a: 1, M, tick: 60, late: [0, 0], guide: !after, after, whole: false }); v.setMatch(M); v.setRecords([[9, 5], [14, 0]]); see(null); see({ fell: true, t: 1.4 });
+  }])); }
+  { const v = view('snow'); [['at dusk', 'z', true], ['by night', 'x', false], ['by day', 'y', true]].forEach(([name, id, sides]) => out.push([GAMES.snow.name, name, () => { // the whole square, over a shoulder, two people on one phone, and somebody who has won
+    const S = { ...newSnow(who, { sides, snowSecs: 90, bouts: 1 }, 1, false), id, phase: 'play' }, t = sides ? S.players.map((p) => p.t) : null, forts = lay(t, S.players.length), men = S.players.map((p, i) => ({ ...newMan(), k: -99, n: 0, now: i, act: i % 2 ? UP : 0, load: [null, 'ice', 'giant', 'fan'][i % 4] })), w = innerWidth, h = innerHeight;
+    const F = { forts, men, sides: t, at: men.map(() => 0), sleigh: { id: 1, k: 20, dir: 1, kind: 'ice', got: false }, balls: ['snow', 'ice', 'giant', 'fan'].flatMap((kind) => toss(forts[0], 0, 0, 0.35, kind, 0.15, 0, 0, 0)), falls: [] }, eye = (i, x) => ({ i, rect: { x, y: 0, w: w / 2, h }, arc: [{ b: F.balls[0], end: trace(F, F.balls[0]) }], pack: 0.5, yaw: 0, pitch: 0.1 }), see = (k, eyes, rest) => v.frame(0.05, { k, S, F, eyes, live: !rest, rest, card: rest, gold: false });
+    v.square(S, forts, F.at, men, [0, 1]); see(30, []); Object.assign(men[1], { act: SNOW, k: 35, until: 500 }); v.buried(1, 0); men[0].wall[3] = 1; v.fall(0, 3, 2, F.balls[0]); see(40, [{ ...eye(0, 0), rect: { x: 0, y: 0, w, h } }]); see(44, [eye(0, 0), eye(1, w / 2)]); v.cheer(sides ? [0] : null, who[0].id); see(50, [], true);
   }])); }
   return out;
 }
