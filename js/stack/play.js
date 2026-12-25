@@ -96,7 +96,7 @@ export class Stack extends Play {
   // ---------- every picture ----------
   frame(dt) {
     const M = this.S; if (!M || !this.L) return this.view.frame(dt, {});
-    const tick = this.now(); this.run(Math.ceil(tick)); const L = this.L, a = done(L) ? 1 : clamp(1 - (L.tick - tick), 0, 1), k = Math.exp(-9 * dt); this.late[0] *= k; this.late[1] *= k;
+    const tick = this.now(); this.run(Math.ceil(tick)); const L = this.L, key = `${M.id}:${M.n}`; if (L.phase === 'idle' && this.shown !== key) { this.shown = key; this.since = performance.now(); } const a = done(L) ? 1 : clamp(1 - (L.tick - tick), 0, 1), k = Math.exp(-9 * dt); this.late[0] *= k; this.late[1] *= k;
     if (done(L) && (L.fell || L.bodies.length >= FULL)) { const t = (tick - L.tick) / TPS; if (!this.after) this.over(L); this.after.t = Math.max(0.001, t); } else this.after = null;
     if (this.ending) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.finishUp(); } }
     const p = this.up(), mine = this.seats.has(p.id), guide = !this.demo && mine && this.helper.has(p.id) && M.phase === 'play'; if (!this.held) this.view.turned *= Math.exp(-(mine ? 5 : 1.2) * dt); this.crack(L);
@@ -180,8 +180,8 @@ export class Stack extends Play {
   // ---------- letting go ----------
   /** May somebody on this device let go now? */
   can() { const L = this.L, M = this.S; return !!(M && L && M.phase === 'play' && !M.drop && !this.sent && L.phase === 'idle' && this.seats.has(this.up().id) && !this.demo && L.tick >= L.q.from + (this.mine().length > 1 ? 14 : READY) && !(L.q.until && L.tick >= L.q.until)); }
-  /** One phone for several people: whoever keeps on tapping must not let go of the present of the next one. The first tap of a turn has to be a new one. */
-  hasty() { const t = performance.now(), soon = t - (this.tapped || 0) < 450; this.tapped = t; return soon && this.mine().length > 1 && this.L && this.L.phase === 'idle'; }
+  /** One phone for several people: whoever keeps on tapping must not let go of the present of the next one. The first tap of a turn has to be a new one, and from after the next one could be seen: a phone that stood still for a moment hands over all taps at once. */
+  hasty(e) { const t = performance.now(), soon = Math.abs(e.timeStamp - (this.tapped ?? -1e9)) < 450, M = this.S; this.tapped = e.timeStamp; /* when the finger came down, not when this phone got round to it */ return this.mine().length > 1 && !!this.L && this.L.phase === 'idle' && (soon || (this.seats.has(this.up().id) && (this.shown !== `${M.id}:${M.n}` || t - this.since < 230))); }
   drop() {
     if (!this.can()) return false; const L = this.L, M = this.S, id = this.up().id; letGo(L); stack.release(); buzz(12); this.learnt = this.touched = true; this.hint.hidden = true;
     const m = { t: 'drop', n: M.n, tick: L.tick, w: L.winds.length }; this.sent = { id, m, again: 0 }; this.send(id, m); this.status(); return true;
@@ -189,10 +189,10 @@ export class Stack extends Play {
   listen() {
     const cv = $('view'), live = () => this.active && !this.demo && this.S;
     // A finger anywhere lets go, at once. Only when there is nothing to let go of, it turns the view a little.
-    cv.addEventListener('pointerdown', (e) => { if (!live()) return; $('emotes').hidden = true; if (this.hasty()) return; if (this.drop()) return; this.held = { id: e.pointerId, x: e.clientX }; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } });
+    cv.addEventListener('pointerdown', (e) => { if (!live()) return; $('emotes').hidden = true; if (this.hasty(e)) return; if (this.drop()) return; this.held = { id: e.pointerId, x: e.clientX }; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } });
     cv.addEventListener('pointermove', (e) => { const h = this.held; if (!h || h.id !== e.pointerId || !live()) return; this.view.turned = clamp(this.view.turned - (e.clientX - h.x) * 0.006, -0.75, 0.75); h.x = e.clientX; });
     const up = (e) => { if (this.held && this.held.id === e.pointerId) this.held = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', (e) => { if (live()) e.preventDefault(); });
-    window.addEventListener('keydown', (e) => { if (!live() || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target && e.target.tagName) || '')) return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowDown') { e.preventDefault(); if (!e.repeat) this.drop(); } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); if (!e.repeat) this.puff(e.code === 'ArrowLeft' ? -1 : 1); } });
+    window.addEventListener('keydown', (e) => { if (!live() || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target && e.target.tagName) || '')) return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowDown') { e.preventDefault(); if (!e.repeat && !this.hasty(e)) this.drop(); } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); if (!e.repeat) this.puff(e.code === 'ArrowLeft' ? -1 : 1); } });
     window.addEventListener('blur', () => { this.held = null; });
   }
 }
