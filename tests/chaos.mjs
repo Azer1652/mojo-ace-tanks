@@ -7,6 +7,7 @@ import { think } from '../js/golf/bot.js';
 import { cupOf, speedOf } from '../js/golf/sim.js';
 import { think as punch, newMind } from '../js/box/bot.js';
 import { think as march, newMind as elf } from '../js/yule/bot.js';
+import { think as eye } from '../js/stack/bot.js';
 import { level } from '../js/yule/levels.js';
 import { through } from '../js/yule/way.js';
 import { KINDS } from '../js/yule/foes.js';
@@ -66,7 +67,17 @@ const curl = {
     const p = slide(S.stones, g.man(g.turn), S.sides, 'easy', S.order.length - S.k - 1, R); let r; do r = p.next(); while (!r.done); g.bend(r.value.w); g.aiming(Math.atan2(r.value.vx, r.value.vz), Math.max(0.07, pullOf(Math.hypot(r.value.vx, r.value.vz)))); g.shoot();
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl };
+const stack = {
+  name: 'Gift Tower', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.n}:${h.phase}:${!!h.M.drop}`, state: (h) => h.M,
+  set: (set, pick) => { set('Candy canes', pick(['1', '1', 'Best fit'])); set('Time for each', pick(['6 s', '10 s', '20 s'])); set('The tower', pick(['Steady', 'Wobbly', 'Very wobbly'])); },
+  /** Lets go about when a sleepy elf would. Now and then somebody forgets, and whoever is out blows. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.L || !g.puff) return; if (g.blower && R() < 0.03) return g.puff(R() < 0.5 ? -1 : 1); if (!g.can()) return; const n = `${S.id}:${S.n}:${S.winds.length}`;
+    if (g.planned !== n) { g.planned = n; const p = eye(S.T, S.q, S.winds, 'easy', Math.ceil(g.now()) + 10, R); let r; do r = p.next(); while (!r.done); g.dropAt = R() < 0.06 ? Infinity : r.value; } // the clock lets go for whoever forgets
+    if (g.now() >= g.dropAt || (g.dropAt === Infinity && !S.q.until && R() < 0.02)) g.drop();
+  },
+};
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, stack };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

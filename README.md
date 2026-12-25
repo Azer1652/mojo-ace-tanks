@@ -133,6 +133,21 @@ Slide your stones down the ice, as close to the middle of the rings as you can, 
 - **For beginners:** *Show where my stone will stop* draws its whole way over the ice while you aim, and 💪 gives someone a stone that finds the middle more easily.
 - **With a keyboard:** the arrows aim, Q and E bend, the space bar throws and sweeps, and V shows the rings.
 
+### Gift Tower
+
+A snowman holds up a tray, and everybody builds one tower on it together, in turns. A balloon swings your present to and fro. Tap anywhere to let go of it. Whoever makes a present fall loses a candy cane, an avalanche with a penguin on it clears everything away, and a new tower begins. No candy canes left, and you are out. The last one wins.
+
+- **The tray leans** to where the weight is. If the tower hangs to the left, drop a little to the right.
+- **Perfect!** Right in the middle of the present below, and yours stays put, earns a star, and the tower stands still for a while.
+- **Boxes are easy.** Baubles, Christmas puddings and gingerbread houses are not. The list on the right shows who gets what next.
+- **The higher the tower, the faster the balloon.** With 24 presents a tower is finished: three stars for whoever puts on the last one, and nobody loses a thing.
+- **Out of candy canes?** You are a cloud now. Once for every tower you may blow at it, left or right. If it falls that very turn, you can be back in the game.
+- **One phone:** it says whose turn it is, and the next present waits for a fresh tap. **Alone,** without elves, it is about how high you get: the flag on the big candy cane shows your record.
+- **For beginners:** *Show where my present will land* does just that, and 💪 gives someone a slower balloon and a kinder tower. In the lobby you can also choose how wobbly the tower is.
+- In the Family Cup, whoever has the most stars earns the 2 extra points.
+
+A present is one line in `KINDS` in `js/stack/sim.js`, its shape for the eye is modelled in `art/stack.py`. `npm test` checks that towers of 25 stand still for as long as anybody waits.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -249,6 +264,17 @@ Curling:
 | `js/curl/play.js`, `css/curl.css` | The finger on the stone, the sweeping, the small map and the score card. |
 | `js/curl/view.js`, `js/curl/models.js`, `js/curl/sounds.js` | The rink, the penguins and the camera, and what it all sounds like. |
 
+Gift Tower:
+
+| File | Job |
+| --- | --- |
+| `js/stack/sim.js` | The presents, how they fall, and how the tray leans. Identical on every device, so only the moment of letting go is sent. |
+| `js/stack/score.js` | Candy canes, stars, who is up, what comes next, and who gets back in. |
+| `js/stack/host.js`, `js/stack/bot.js` | The referee: works out at once how a drop ends, the clock, the wind, late arrivals. And the elves, who try a drop in their heads first. |
+| `js/stack/play.js`, `css/stack.css` | The tap, whose turn it is, and what the screen says. |
+| `js/stack/view.js`, `js/stack/models.js` | The camera that goes up with the tower, the balloons, the worried snowman and the avalanche. |
+| `js/stack/sounds.js` | Cardboard, creaks and a penguin who enjoys himself. |
+
 ### Models
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
@@ -265,7 +291,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule` or `curl`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl` or `stack`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -285,6 +311,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/curl.e2e.cjs` | Curling: throwing, bending and sweeping with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
+| `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.

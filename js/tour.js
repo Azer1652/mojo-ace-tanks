@@ -14,6 +14,8 @@ import { newToys } from './yule/foes.js';
 import { GOODS, ORDER as ARMS } from './yule/arms.js';
 import { launch, step } from './curl/sim.js';
 import { newMatch } from './curl/score.js';
+import { KINDS, wake } from './stack/sim.js';
+import { newMatch as newTower, serve } from './stack/score.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -32,6 +34,10 @@ function worlds() {
   { const v = view('curl'); for (const id of [0, 1, 2]) out.push([GAMES.curl.name, `Rink ${id + 1}`, () => { // each kind of light, everybody's stone and scarf, before a throw, on the way and at the rings
     const S = { ...newMatch(who, { sides: id !== 1, ends: 3 }), id, k: 4, order: who.map((p) => p.id) }, stones = who.map((p, n) => ({ n, id: p.id, t: S.players[n].t, x: n - 1.5, z: n % 2 })), g = { S, L: null, part: 0, stones, up: S.players[0], aim: null, ghost: null, bend: 1, level: 0, who: [], whole: false, counts: stones.slice(0, 1) }; v.made = null; v.setRink(S, false); v.tour = 1;
     v.frame(0.02, g); v.frame(0.02, { ...g, aim: { yaw: 0.05, pull: 0.5, w: 1 } }); const L = launch(stones, { n: 4, id: who[0].id, t: S.players[0].t, vx: 0, vz: 7.4, w: 1, tick: 0 }); v.released(S.players[0]); for (let k = 0; k < 300; k++) { step(L, 3); if (k % 60 === 59) v.frame(0.05, { ...g, L, up: null, stones: L.stones, level: 3, who: [who[2].id], ghost: { x: 0, z: 0, out: 0 } }); } v.hitAt(0, 0, 3); v.gone(4, 1); v.cheer(0, 0); v.frame(0.05, { ...g, up: null, whole: true }); }]); }
+  { const v = view('stack'); [['at dusk', 3], ['by night', 4], ['by day', 5]].forEach(([name, id]) => out.push([GAMES.stack.name, name, () => { // one present of each kind, balloon, clouds, and the avalanche
+    const M = { id, ...newTower(who, { canes: 2, secs: 0, sway: 'normal', puffs: true }, id) }; let y = 0; KINDS.forEach((K, k) => { M.T.b.push([k, k % who.length, 0, y + K.low, 1, 0]); y += K.h; }); M.players[(M.turn + 1) % who.length].out = 1; serve(M, 0);
+    const L = wake(M.T, M.q, []), see = (after) => v.frame(0.02, { L, a: 1, M, tick: 60, late: [0, 0], guide: !after, after, whole: false }); v.setMatch(M); v.setRecords([[9, 5], [14, 0]]); see(null); see({ fell: true, t: 1.4 });
+  }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */
