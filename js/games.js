@@ -34,6 +34,9 @@ import { LEVELS } from './yule/levels.js';
 import { CurlHost } from './curl/host.js';
 import { Curling } from './curl/play.js';
 import { View as CurlView } from './curl/view.js';
+import { StackHost } from './stack/host.js';
+import { Stack } from './stack/play.js';
+import { View as StackView } from './stack/view.js';
 
 const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
@@ -175,5 +178,26 @@ export const GAMES = {
       ['Changed your mind?', 'Slide back to where you started and let go there.'],
       ['Look around.', 'One finger anywhere else turns the view. The round target button shows the rings from above.'],
       ['With a keyboard:', 'arrow keys aim, up and down set the strength, Q and E choose the bend, space throws and sweeps.']],
+  },
+
+  stack: {
+    name: 'Gift Tower', icon: '🎁', blurb: 'Drop presents on a wobbly tower. Don\'t be the one who topples it!',
+    Referee: StackHost, Play: Stack, View: StackView,
+    need: 'Need a player', boost: 'a slower balloon and a kinder tower',
+    help: ['Show where my present will land (for beginners)', 'Show them where the present will land'],
+    options: (set, alone) => [
+      ['canes', 'Candy canes each', [[0, 'Best fit'], [1, '1'], [2, '2'], [3, '3']]],
+      ['sway', 'The tower', [['calm', 'Steady'], ['normal', 'Wobbly'], ['wild', 'Very wobbly']]],
+      !alone && ['secs', 'Time for each drop', [[6, '6 s'], [10, '10 s'], [20, '20 s']]],
+      ['puffs', 'Whoever is out', [[true, 'May blow at it'], [false, 'Just watches']]],
+    ],
+    tips: ['Everybody builds one tower together, in turns. Tap anywhere to let go of your present. Whoever makes a present fall loses a candy cane. No canes left, and you are out. The last one wins.',
+      ['The tray leans', 'to where the weight is. If the tower hangs to the left, drop a little to the right.'],
+      ['Perfect!', 'Right in the middle of the present below, and yours stays put, earns a star, and the tower stands still for a while.'],
+      ['Baubles, puddings and gingerbread houses', 'are hard to build on. The list on the right shows who gets what next.'],
+      ['The higher, the faster.', 'Every present makes the balloon swing a bit quicker. With 24 presents a tower is finished: three stars, and nobody loses a thing.'],
+      ['Out of candy canes?', 'You are a cloud now. Once for every tower you may blow at it. If it falls that very turn, you can be back in the game.'],
+      ['Alone?', 'Then it is all about how high you get. The flag on the candy cane shows your record.'],
+      ['With a keyboard:', 'space lets go, the left and right arrow keys blow.']],
   },
 };

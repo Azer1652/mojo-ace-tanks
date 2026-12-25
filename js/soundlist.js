@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "stack": "e4501396"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -285,5 +285,29 @@ export const SHEETS = {
     "cheer": [0.28, 8.512, 1.8495, 10.4315, 1.8496],
     "pity": [0.217, 12.3511, 1.3731],
     "lean": [0.375, 13.7942, 0.09, 13.9542, 0.09]
+  },
+  "stack": {
+    "burner": [0.17, 0.25, 0.85],
+    "letgo": [0.404, 1.17, 0.32],
+    "parcel": [0.909, 1.56, 0.2745, 1.9045, 0.2742, 2.2488, 0.2743],
+    "longparcel": [0.715, 2.5931, 0.2807, 2.9438, 0.2775],
+    "bigparcel": [0.928, 3.2913, 0.3853, 3.7466, 0.3795],
+    "toydrum": [0.795, 4.1961, 0.4348, 4.701, 0.4338],
+    "baubleland": [0.464, 5.2048, 0.7592, 6.034, 0.7924],
+    "puddingland": [0.706, 6.8964, 0.375, 7.3413, 0.3749],
+    "biscuitland": [0.781, 7.7863, 0.2612, 8.1175, 0.2672],
+    "perfectdrop": [0.348, 8.4547, 1.3242],
+    "towercreak": [0.271, 9.8489, 0.6, 10.5189, 0.75, 11.3389, 0.5],
+    "slipoff": [0.13, 11.9089, 1.0123],
+    "snowthud": [0.864, 12.9912, 0.316, 13.3771, 0.3785, 13.8257, 0.3538],
+    "avalanche": [0.728, 14.2495, 2.3475],
+    "deepbreath": [0.222, 16.667, 0.62],
+    "cloudpuff": [0.453, 17.357, 0.9352],
+    "towerdone": [0.468, 18.3622, 2.2268],
+    "backagain": [0.359, 20.659, 1.2752],
+    "canelost": [0.211, 22.0042, 1.4024],
+    "crowdgasp": [0.194, 23.4765, 1.1024],
+    "crowdcheer": [0.28, 24.6489, 1.3906],
+    "penguinwhee": [0.141, 26.1095, 1.293]
   }
 };

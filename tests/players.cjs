@@ -75,6 +75,19 @@ PLAYERS.curl = {
   hurry: () => { const { game: g, ses } = window.__game; for (const M of [g.S, ses.host && ses.host.M]) if (M) { M.ends = Math.min(M.ends, M.e + 1); M.order.length = Math.min(M.order.length, M.k + 2); } },
 };
 
+PLAYERS.stack = {
+  set: { 'Candy canes': '1' },
+  /** Lets go when a clever elf would. When it has to be over soon, it is all thumbs. */
+  play: () => Promise.all(['js/stack/bot.js', 'js/stack/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { let n = -1, at = 0; window.__hand = setInterval(() => {
+    const g = window.__game.game, S = g.S, L = g.L; if (!S || !L || !g.can || !g.can()) return; const soon = Math.ceil(g.now()) + 20;
+    if (n !== S.n || at < soon - 90) { n = S.n; at = soon; if (window.__thumbs) while (Math.abs(R.craneAt(S.q, at)) < 2.7 && at < soon + 200) at++; else at = B.decide(S.T, S.q, S.winds, 'hard', soon); }
+    if (g.now() >= at) g.drop(); }, 30); }),
+  going: () => window.__game.game.S.n >= 4,
+  who: () => { const g = window.__game.game, S = g.S; return S && S.phase === 'play' && g.up() && g.seats.has(g.up().id) && g.up().name; },
+  hurry: () => { window.__thumbs = true; const h = window.__game.ses.host; if (!h || !h.M) return; const M = h.M; for (const p of M.players) p.canes = Math.min(p.canes, 1);
+    M.players.forEach((p, i) => { if (p.bot && !p.out && i !== M.turn && M.players.filter((q) => !q.out).length > 2) { p.canes = 0; p.out = ++M.outs; } }); }, // and most of the elves have had enough
+};
+
 /** In the lobby of the host: this game, and a short match. Also for Safari, which cannot do as much as Playwright. */
 async function choose(p, kind, until, set = PLAYERS[kind].set) {
   await until(kind + ' can be chosen', () => p.evaluate(async (k) => {
