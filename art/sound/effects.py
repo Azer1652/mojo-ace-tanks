@@ -621,3 +621,43 @@ def cheering(k): a = applause(0)[:secs(1.8)]; return fade(mix((many(1.1, 12, [(0
 def pity(k): return fade(many(0.9, 9, [(0, 260), (0.3, 235), (0.9, 160)], [(0, 'a'), (0.5, 'o'), (0.9, 'u')], 0.15), 0.4)
 @sound('curl', 'lean', -33, 2)
 def leaning(k): return fade(mix((lp(white(0.09), 900) * decay(0.09, 0.02, 0.01), 0, 1), (wood(300 + 60 * k, 0.08, 0.01, 1400), 0, 0.5)), 0.03)
+
+
+# ---------- thin ice ----------
+def _split(f, d): return mix((hp(white(0.012), 3200) * decay(0.012, 0.002), 0, 0.8), (modal(d, [(f, 1, d * 0.12), (f * 1.72, 0.7, d * 0.08), (f * 2.9, 0.5, d * 0.05), (f * 4.6, 0.3, d * 0.03)], 9000), 0, 1))
+@sound('ice', 'icecrack', -27, 5)
+def icecrack(k):
+    """A tile that has been stood on: a few quick ticks, running outwards."""
+    f = [1750, 1980, 1560, 2150, 1830][k]; at = 0; parts = []
+    for j in range(5 + k % 3): parts.append((_split(f * pick(0.8, 1.35), 0.16), at, 0.95 * 0.78 ** j)); at += pick(0.012, 0.045)
+    return fade(room(mix(*parts, (sweep([(0, 520), (0.05, 180)], 0.08) * decay(0.08, 0.016), 0, 0.35)), 0.2, 0.7, 6000), 0.1)[:secs(0.45)]
+@sound('ice', 'icesnap', -21, 4)
+def icesnap(k):
+    """It gives way."""
+    f = [620, 700, 560, 760][k]; return fade(room(mix((_split(f, 0.4), 0, 1), (_split(f * 2.3, 0.2), 0.018, 0.6), (sweep([(0, 210), (0.1, 62)], 0.24) * decay(0.24, 0.06), 0, 0.8), (shards(0.5, 60, 2400, 6500), 0.03, 0.55)), 0.24, 0.8, 5200), 0.2)[:secs(0.9)]
+@sound('ice', 'icehop', -27, 3)
+def icehop(k): return mix((sweep([(0, 300 + 30 * k), (0.12, 720 + 60 * k)], 0.15) * decay(0.15, 0.06, 0.008), 0, 0.8), (whoosh(0.16, 700, 2200, 1100, 1.0, 0.3), 0, 0.5))
+@sound('ice', 'iceland', -28, 4)
+def iceland(k): return fade(mix((wood([420, 460, 390, 440][k], 0.12, 0.016, 2600), 0, 1), (snow(0.12, 0.5), 0.004, 0.4), (sweep([(0, 190), (0.05, 90)], 0.08) * decay(0.08, 0.02), 0, 0.6)), 0.04)
+@sound('ice', 'icefloor', -20, 3)
+def icefloor(k):
+    """Down on the next layer, flat on the biscuit."""
+    return fade(room(mix((sweep([(0, 170 + 12 * k), (0.12, 52)], 0.3) * decay(0.3, 0.08), 0, 1), (wood(330 + 30 * k, 0.18, 0.025, 2400), 0, 0.7), (snow(0.3, 0.9), 0.01, 0.5), (_split(1300 + 150 * k, 0.2), 0.02, 0.4)), 0.2, 0.7, 4200), 0.15)[:secs(0.8)]
+@sound('ice', 'yelp', -23, 4)
+def yelp(k):
+    """A biscuit that misses the floor."""
+    f = [520, 600, 470, 660][k]; d = 0.62; return fade(mix((voice(d, [(0, f * 0.9), (0.08, f * 1.5), (0.3, f * 1.3), (d, f * 0.62)], [(0, 'i'), (0.12, 'a'), (d, 'a')], 0.04, 0.12) * points(d, [(0, 0), (0.03, 1), (0.35, 0.8), (d, 0)]), 0, 1)), 0.1)
+@sound('ice', 'slurp', -21)
+def slurp(k): return fade(mix((moving(white(0.42), [(0, 500), (0.3, 2600), (0.42, 3400)], 'band', 3.0) * points(0.42, [(0, 0), (0.05, 0.6), (0.34, 1), (0.42, 0)]) * (1 + 0.8 * np.sign(np.sin(2 * np.pi * 34 * T(0.42)))), 0, 0.8), (sweep([(0, 240), (0.4, 760)], 0.42) * points(0.42, [(0, 0), (0.1, 0.4), (0.4, 0.5), (0.42, 0)]), 0, 0.4), (inst(MARIMBA, [(0, 72, 0.3, 0.9), (0.07, 76, 0.3, 0.9), (0.14, 79, 0.3, 0.9), (0.21, 84, 0.6, 1)], 0.8), 0.42, 0.8)), 0.2)
+@sound('ice', 'plume', -22)
+def plume(k): return fade(room(mix((inst(CELESTA, [(j * 0.045, n, 0.5, 0.7 + 0.03 * j) for j, n in enumerate([76, 79, 83, 86, 88, 91])], 1.1), 0, 1), (whoosh(0.5, 900, 3600, 1800, 1.0, 0.5), 0, 0.25)), 0.25, 0.9), 0.4)
+@sound('ice', 'refreeze', -20)
+def refreeze(k): return fade(room(mix((shards(0.55, 70, 3000, 8000, 0.4)[::-1].copy(), 0, 0.7), (inst(VIBES, [(0, 72, 0.6, 0.8), (0.1, 79, 0.6, 0.85), (0.2, 84, 1.0, 0.95)], 1.3), 0.3, 0.8), (glass(2300, 0.9, 0.25), 0.52, 0.5)), 0.28, 0.9), 0.4)
+@sound('ice', 'groan', -19, 2)
+def groan(k):
+    """The whole lake, far away and deep: it is melting."""
+    d = 1.7; return fade(room(mix((drive(sweep([(0, 74 + 8 * k), (0.5, 58), (0.9, 96), (d, 44)], d, 'saw') * points(d, [(0, 0), (0.2, 1), (0.8, 0.7), (d, 0)]), 1.6), 0, 0.6), (moving(white(d), [(0, 200), (0.7, 520), (d, 160)], 'band', 3.0) * points(d, [(0, 0), (0.3, 1), (d, 0)]), 0, 0.8), (_split(420, 0.5), 0.35, 0.6), (_split(900, 0.3), 0.8, 0.5), (_split(640, 0.3), 1.05, 0.5)), 0.35, 1.0, 2600), 0.6)
+@sound('ice', 'icecount', -22)
+def icecount(k): return fade(room(mix((glass(1320, 0.5, 0.12), 0, 0.7), (inst(MARIMBA, [(0, 76, 0.4, 1)], 0.5), 0, 1)), 0.15, 0.6), 0.15)
+@sound('ice', 'icego', -18)
+def icego(k): return fade(room(mix((inst(MARIMBA, [(0, 81, 0.6, 1), (0, 88, 0.6, 0.9)], 0.8), 0, 1), (inst(BRASS, chord(0, [69, 73, 76], 0.45, 0.9), 0.7), 0, 0.7), (glass(1760, 0.8, 0.25), 0, 0.5), (sleigh([0, 0.1, 0.2], 0.6), 0, 0.3)), 0.2, 0.7), 0.3)

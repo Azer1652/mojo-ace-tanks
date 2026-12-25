@@ -13,6 +13,7 @@ import { KINDS } from '../js/yule/foes.js';
 import { paths, cellAt } from '../js/yule/world.js';
 import { think as slide } from '../js/curl/bot.js';
 import { pullOf } from '../js/curl/sim.js';
+import { wish, memory, SKILL } from '../js/ice/bot.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
@@ -66,7 +67,17 @@ const curl = {
     const p = slide(S.stones, g.man(g.turn), S.sides, 'easy', S.order.length - S.k - 1, R); let r; do r = p.next(); while (!r.done); g.bend(r.value.w); g.aiming(Math.atan2(r.value.vx, r.value.vz), Math.max(0.07, pullOf(Math.hypot(r.value.vx, r.value.vz)))); g.shoot();
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl };
+const ice = {
+  name: 'Thin ice', id: (M) => M.id, step: (h) => `${h.M.n}:${h.phase}:${h.wet ? h.wet.join() : ''}:${h.gone ? Math.floor(h.gone.filter((g) => g !== Infinity && g < 1e8).length / 6) : ''}:${[...h.ready]}`, state: (h) => h.M,
+  set: (set, pick) => { set('Rounds', pick(['3', '3', '5'])); set('The ice is', pick(['thin', 'thinner', 'paper thin'])); set('Lake', pick(['Another one every round', 'The Doughnut', 'The Wedding Cake'])); },
+  /** Everybody on this phone runs about as well as a sleepy elf, and those who are wet throw a snowball now and then. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; }
+    if (!g.tame) { g.tame = new Map(); g.want = (i, at) => { const key = g.S.n + ':' + i; if (!g.tame.has(key)) g.tame.set(key, memory()); return wish(g.men[i].p, g.tame.get(key), g.L, g.gone, at, g.men.filter(Boolean).map((k) => (k === g.men[i] ? k.p : { ...k.s, wet: k.wet })).filter((s) => s.x !== undefined), SKILL.easy, g.gifts, R); }; }
+    if (g.own.length === 1 && g.men[g.own[0]].p.wet && R() < 0.02) g.lob(R() * 300, R() * 500);
+  },
+};
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

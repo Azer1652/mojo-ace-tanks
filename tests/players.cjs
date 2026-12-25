@@ -74,6 +74,16 @@ PLAYERS.curl = {
   /** Two more stones, and no more ends. */
   hurry: () => { const { game: g, ses } = window.__game; for (const M of [g.S, ses.host && ses.host.M]) if (M) { M.ends = Math.min(M.ends, M.e + 1); M.order.length = Math.min(M.order.length, M.k + 2); } },
 };
+PLAYERS.ice = {
+  set: { Rounds: '3', 'The ice is': 'thinner', Lake: 'The Duck Pond' },
+  /** Runs like a clever elf, for everybody on this device at once, and goes on when the score has been seen. */
+  play: () => import(new URL('js/ice/bot.js', location.href)).then((B) => { const g = window.__game.game, minds = new Map(); window.__hand = setInterval(() => { const b = [...document.querySelectorAll('.ic-card .big')].find((e) => e.offsetParent); if (b) b.click(); }, 300);
+    g.want = (i, at) => { const key = g.S.n + ':' + i; if (!minds.has(key)) minds.set(key, B.memory()); return B.wish(g.men[i].p, minds.get(key), g.L, g.gone, at, g.men.filter(Boolean).map((k) => (k === g.men[i] ? k.p : { ...k.s, wet: k.wet })).filter((s) => s.x !== undefined), B.SKILL.hard, g.gifts); }; }),
+  going: () => { const g = window.__game.game, S = g.S; return S.r > 0 || S.h > 0 || !!g.closed || g.now() > 240; },
+  who: () => { const g = window.__game.game, l = g.own.filter((i) => g.playing(i)); return l.length && g.now() > 0 && g.S.players[l[Math.floor(Math.random() * l.length)]].name; },
+  /** This round is the last one, and the ice is as thin as paper. */
+  hurry: () => { const { game: g, ses } = window.__game; for (const M of [g.S, ses.host && ses.host.M]) if (M) { M.rounds = Math.min(M.rounds, M.r + 1); M.groups.length = Math.min(M.groups.length, M.h + 1); M.hold = 14; } },
+};
 
 /** In the lobby of the host: this game, and a short match. Also for Safari, which cannot do as much as Playwright. */
 async function choose(p, kind, until, set = PLAYERS[kind].set) {

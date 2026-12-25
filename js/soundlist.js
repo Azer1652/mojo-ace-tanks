@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -285,5 +285,19 @@ export const SHEETS = {
     "cheer": [0.28, 8.512, 1.8495, 10.4315, 1.8496],
     "pity": [0.217, 12.3511, 1.3731],
     "lean": [0.375, 13.7942, 0.09, 13.9542, 0.09]
+  },
+  "ice": {
+    "icecrack": [0.553, 0.25, 0.45, 0.77, 0.45, 1.29, 0.45, 1.81, 0.45, 2.33, 0.45],
+    "icesnap": [0.672, 2.85, 0.6751, 3.5951, 0.7448, 4.4099, 0.7361, 5.216, 0.7261],
+    "icehop": [0.245, 6.0121, 0.16, 6.2421, 0.16, 6.4721, 0.16],
+    "iceland": [0.584, 6.7021, 0.1563, 6.9283, 0.1521, 7.1504, 0.1526, 7.373, 0.1557],
+    "icefloor": [0.887, 7.5987, 0.5059, 8.1746, 0.4963, 8.7409, 0.5144],
+    "yelp": [0.261, 9.3254, 0.62, 10.0154, 0.62, 10.7054, 0.62, 11.3954, 0.62],
+    "slurp": [0.437, 12.0854, 1.1368],
+    "plume": [0.35, 13.2922, 1.3105],
+    "refreeze": [0.396, 14.6727, 1.7715],
+    "groan": [0.478, 16.5142, 2.0711, 18.6553, 2.047],
+    "icecount": [0.365, 20.7723, 0.5389],
+    "icego": [0.619, 21.3812, 0.9117]
   }
 };

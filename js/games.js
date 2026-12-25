@@ -34,6 +34,10 @@ import { LEVELS } from './yule/levels.js';
 import { CurlHost } from './curl/host.js';
 import { Curling } from './curl/play.js';
 import { View as CurlView } from './curl/view.js';
+import { IceHost } from './ice/host.js';
+import { Skate } from './ice/play.js';
+import { View as IceView } from './ice/view.js';
+import { LAKES } from './ice/sim.js';
 
 const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
@@ -175,5 +179,26 @@ export const GAMES = {
       ['Changed your mind?', 'Slide back to where you started and let go there.'],
       ['Look around.', 'One finger anywhere else turns the view. The round target button shows the rings from above.'],
       ['With a keyboard:', 'arrow keys aim, up and down set the strength, Q and E choose the bend, space throws and sweeps.']],
+  },
+  ice: {
+    name: 'Thin ice', icon: '🧊', blurb: 'The ice breaks under your feet. Stay dry the longest.',
+    Referee: IceHost, Play: Skate, View: IceView,
+    need: 'Need two players', boost: 'ice that holds longer',
+    help: ['Stop me at the edge of a hole (for beginners)', 'Stop them at the edge of a hole'],
+    options: () => [
+      ['rounds', 'Rounds', [[3, '3'], [5, '5'], [7, '7']]],
+      ['hold', 'The ice is', [[54, 'thin'], [42, 'thinner'], [30, 'paper thin']]],
+      ['lake', 'Lake', [['random', 'Another one every round'], ...Object.entries(LAKES).map(([k, l]) => [k, l.name])]],
+    ],
+    tips: ['You are made of gingerbread, so do not get wet! Every tile you step on cracks, and a moment later it falls. Keep moving.',
+      ['Three layers.', 'Fall through the first one, and you land on the next. Under the last one is only water.'],
+      ['Points:', 'one for everybody who falls in before you.'],
+      ['Run', 'by dragging a thumb, anywhere on the screen. The further you drag, the faster you go.'],
+      ['Hop', 'over a hole with the button, or with a quick tap. On a tile you do not touch, nothing cracks.'],
+      ['Presents on the ice:', 'cocoa makes you quick, a feather makes you so light that nothing cracks, and a snowflake freezes everything around you again.'],
+      ['Fell in?', 'Then you float around in a rubber ring, and throw snowballs at the ice of the others: just tap a tile.'],
+      ['It does not last.', 'After a minute the lake melts, from the outside in.'],
+      ['Sharing one phone?', 'Up to four play at once, everybody with a thumb in their own corner. With more, you take turns.'],
+      ['With a keyboard:', 'arrow keys or W A S D run, and space hops. Two can share: arrow keys with enter, W A S D with space.']],
   },
 };

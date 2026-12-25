@@ -145,6 +145,20 @@ Slide your stones down the ice, as close to the middle of the rings as you can, 
 
 Every push to `main` runs `.github/workflows/pages.yml`, which tests the game rules, plays a few virtual evenings and only then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
 
+### Thin ice
+
+You are a gingerbread man on a lake of three layers of ice, and gingerbread does not like water. Every tile you touch cracks and falls a moment later. Stay dry the longest.
+
+- **Drag anywhere to run.** The ring under your thumb shows which way and how fast. Tap, or press the button, to hop over a hole.
+- **Fell through?** You land on the layer below and run on. Under the last layer there is only water.
+- **Points:** one for everybody who fell in before you. After 3, 5 or 7 rounds the most points win.
+- **Presents on the ice:** hot cocoa makes you fast, a feather makes you so light that nothing breaks under you, and frost mends the ice all around.
+- **In the water** you float in a rubber duck and throw snowballs: tap a tile and it breaks. After a minute the lake starts to melt, from the outside in.
+- **One phone:** up to four people at the same time, each with a thumb in their own corner. With more, you take turns. **Keyboard:** the arrows or W, A, S, D run and the space bar hops. Two can share: arrows with Enter, and W, A, S, D with the space bar.
+- **For beginners:** *Stop me at the edge of a hole* does what it says, and 💪 gives someone ice that holds longer.
+
+A lake is a few lines in `LAKES` in `js/ice/sim.js`; `npm test` checks that it is in one piece and has room for everybody.
+
 ## How it works
 
 What every game shares:
@@ -249,6 +263,15 @@ Curling:
 | `js/curl/play.js`, `css/curl.css` | The finger on the stone, the sweeping, the small map and the score card. |
 | `js/curl/view.js`, `js/curl/models.js`, `js/curl/sounds.js` | The rink, the penguins and the camera, and what it all sounds like. |
 
+Thin ice:
+
+| File | Job |
+| --- | --- |
+| `js/ice/sim.js` | The lakes, running, hopping and falling, tick by tick. Every phone moves its own people. |
+| `js/ice/host.js`, `js/ice/bot.js` | The referee, who keeps track of the ice, the presents and who is still dry, and the elves, who look a few tiles ahead. |
+| `js/ice/play.js`, `css/ice.css` | Thumbs, hopping, showing the others smoothly, and the score card. |
+| `js/ice/view.js`, `js/ice/models.js`, `js/ice/sounds.js` | The ice, the water, the gingerbread men and the camera, and what it all sounds like. |
+
 ### Models
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
@@ -265,7 +288,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule` or `curl`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl` or `ice`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -284,6 +307,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
+| `tests/ice.e2e.cjs` | Thin ice: running and hopping with real fingers and with a keyboard, four thumbs on one phone, and three phones that must agree on every hole. |
 | `tests/curl.e2e.cjs` | Curling: throwing, bending and sweeping with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 

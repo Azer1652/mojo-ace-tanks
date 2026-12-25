@@ -14,6 +14,8 @@ import { newToys } from './yule/foes.js';
 import { GOODS, ORDER as ARMS } from './yule/arms.js';
 import { launch, step } from './curl/sim.js';
 import { newMatch } from './curl/score.js';
+import { LAKES, lake, places, newRunner, WHOLE } from './ice/sim.js';
+import { GIFTS } from './ice/host.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -32,6 +34,9 @@ function worlds() {
   { const v = view('curl'); for (const id of [0, 1, 2]) out.push([GAMES.curl.name, `Rink ${id + 1}`, () => { // each kind of light, everybody's stone and scarf, before a throw, on the way and at the rings
     const S = { ...newMatch(who, { sides: id !== 1, ends: 3 }), id, k: 4, order: who.map((p) => p.id) }, stones = who.map((p, n) => ({ n, id: p.id, t: S.players[n].t, x: n - 1.5, z: n % 2 })), g = { S, L: null, part: 0, stones, up: S.players[0], aim: null, ghost: null, bend: 1, level: 0, who: [], whole: false, counts: stones.slice(0, 1) }; v.made = null; v.setRink(S, false); v.tour = 1;
     v.frame(0.02, g); v.frame(0.02, { ...g, aim: { yaw: 0.05, pull: 0.5, w: 1 } }); const L = launch(stones, { n: 4, id: who[0].id, t: S.players[0].t, vx: 0, vz: 7.4, w: 1, tick: 0 }); v.released(S.players[0]); for (let k = 0; k < 300; k++) { step(L, 3); if (k % 60 === 59) v.frame(0.05, { ...g, L, up: null, stones: L.stones, level: 3, who: [who[2].id], ghost: { x: 0, z: 0, out: 0 } }); } v.hitAt(0, 0, 3); v.gone(4, 1); v.cheer(0, 0); v.frame(0.05, { ...g, up: null, whole: true }); }]); }
+  { const v = view('ice'); Object.keys(LAKES).forEach((key, id) => out.push([GAMES.ice.name, LAKES[key].name, () => { // every lake: whole, breaking, with presents, somebody in the water, from close by and from above
+    const L = lake(key, 4), S = { id, r: 0, n: 't' + id, lake: key, on: [0, 1, 2, 3], players: who }, at = places(L, 4), men = at.map((t) => ({ ...newRunner(L, t), off: 0 })), gone = L.tiles.map((_, i) => (i % 3 ? WHOLE : 40 + (i % 60))), g = { S, tick: 0, gone, men, watch: 0, gifts: GIFTS.map((kind, k) => ({ id: k, kind, tile: L.near[at[k]][0], till: 1e6 })), balls: [], lead: 1, crowd: false };
+    v.setLake(S, [0]); v.rise = 9; v.frame(0.02, g); men[2].wet = 30; men[1].on = false; men[1].y += 1; v.splash(2, true); v.thrown(2, at[3], 30); v.got('frost', 0, 6, 0); v.frame(0.05, { ...g, tick: 50, balls: [{ i: 2, tile: at[3], at: 30 }] }); v.frame(0.05, { ...g, tick: 70, watch: -1, crowd: true }); v.cheer(0); v.frame(0.05, { ...g, tick: 130, watch: -1 }); }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */
