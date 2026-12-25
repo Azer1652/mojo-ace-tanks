@@ -19,6 +19,7 @@ import { pullOf } from '../js/curl/sim.js';
 import { wish, memory, SKILL } from '../js/ice/bot.js';
 import { mind, steer, SKILL as FLYING } from '../js/drop/bot.js';
 import { inSack } from '../js/drop/sim.js';
+import * as sledBot from '../js/sled/bot.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
@@ -91,6 +92,17 @@ const drop = {
     for (const i of g.own) { const k = g.men[i], key = S.n + ':' + i; if (!k) continue; if (!g.tame.has(key)) g.tame.set(key, mind(R)); const w = steer(k.p, g.tame.get(key), g.st, at, FLYING.easy, { sack: inSack(k.sack, at), shut: at < 1, boost: S.players[i].boost, treats: g.st.treats.filter((t) => !g.asked.has(t.i)) }, R); k.p.tx = w.x; k.p.ty = w.y; if (w.drop) g.letGo(i); }
   },
 };
+
+const sled = {
+  name: 'Sled bumping', id: (M) => M.id, step: (h) => `${h.M.n}:${h.phase}:${h.T ? h.T.base.s.map((p) => (p ? (p.fell ? 1 : 0) : '')).join('') + ':' + Math.floor(h.T.base.t / 240) : ''}:${[...h.ready]}`, state: (h) => h.M,
+  set: (set, pick) => { set('Rounds', pick(['3', '3', '5'])); set('The ice is', pick(['Frosty', 'Slippery', 'Like soap'])); set('Mountain', pick(['Another one every round', 'The Doughnut', 'The Two Humps', 'The Merry-go-round'])); },
+  /** Everybody on this phone steers about as well as a sleepy elf, and those who are out roll a snowball now and then. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; }
+    if (!g.tame) { g.tame = new Map(); g.want = (i, at) => { const key = g.S.n + ':' + i; if (!g.tame.has(key)) g.tame.set(key, sledBot.memory()); return sledBot.wish(g.L, g.F.T.now, i, g.tame.get(key), sledBot.SKILL.easy, at, R, g.F.T.balls); }; }
+    if (g.own.length === 1 && g.outs.has(g.own[0]) && R() < 0.02) g.lob(R() * 300, R() * 500);
+  },
+};
 const stack = {
   name: 'Gift Tower', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.n}:${h.phase}:${!!h.M.drop}`, state: (h) => h.M,
   set: (set, pick) => { set('Candy canes', pick(['1', '1', 'Best fit'])); set('Time for each', pick(['6 s', '10 s', '20 s'])); set('The tower', pick(['Steady', 'Wobbly', 'Very wobbly'])); },
@@ -113,7 +125,7 @@ const snow = {
     }
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, drop, stack, snow };
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, drop, sled, stack, snow };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

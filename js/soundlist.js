@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -374,5 +374,24 @@ export const SHEETS = {
     "dropcount": [0.342, 20.6492, 0.6],
     "hohoho": [0.533, 21.3192, 1.3902],
     "sleighbells": [0.156, "loop", 22.8393, 1.2]
+  },
+  "sled": {
+    "sledbump": [0.522, 0.25, 0.2949, 0.6149, 0.3229, 1.0078, 0.3154, 1.3932, 0.2978],
+    "sledcrash": [0.781, 1.7611, 0.5619, 2.393, 0.5635, 3.0265, 0.5182],
+    "sledduck": [0.249, 3.6147, 0.1, 3.7847, 0.1, 3.9547, 0.1],
+    "sleddash": [0.245, 4.1247, 0.7891, 4.9838, 0.771, 5.8248, 0.7748],
+    "sledboing": [0.445, 6.6696, 0.9975, 7.7371, 0.9834],
+    "sledfall": [0.291, 8.7904, 1.4322, 10.2927, 1.4225, 11.7852, 1.4307],
+    "sledpoof": [0.413, 13.2859, 0.4914, 13.8472, 0.4702],
+    "sledheavy": [0.558, 14.3875, 0.9522],
+    "sledspikes": [0.356, 15.4097, 0.5585],
+    "sledglove": [0.408, 16.0382, 0.6267],
+    "sledgust": [0.507, 16.7348, 1.4334],
+    "sledcreak": [0.235, 18.2383, 0.7239, 19.0322, 0.7164],
+    "sledcrumble": [0.654, 19.8186, 0.8445, 20.7332, 0.8652],
+    "sledrumble": [0.425, 21.6684, 1.5274],
+    "sledcount": [0.376, 23.2658, 0.5408],
+    "sledgo": [0.546, 23.8766, 1.1398],
+    "sledslide": [0.101, "loop", 25.1464, 1.6]
   }
 };
