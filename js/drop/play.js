@@ -87,7 +87,7 @@ export class Sleighs extends Play {
   }
   /** What comes down in this picture. */
   landings(now) {
-    let any = false; for (const f of this.falls) { if (f.done) continue; const k = this.men[f.i], t = f.own ? now : k ? Math.min(now, Math.max(k.rt, now - 45)) : now; if (t < f.l.t) continue; f.done = true; any = true; this.came(f, k); }
+    let any = false; for (const f of this.falls) { if (f.done) continue; const k = this.men[f.i], t = f.own ? now : k ? Math.min(now, Math.max(k.rt, now - 45)) : now; f.now = t; if (t < f.l.t) continue; f.done = true; any = true; this.came(f, k); }
     if (this.falls.length > 40) this.falls = this.falls.filter((f) => !f.done || now - f.l.t < 600); return any;
   }
   came(f, k) {
@@ -95,7 +95,7 @@ export class Sleighs extends Play {
     if (!pot) { if (l.k === 'roof') { sound[l.rim ? 'clonk' : 'roof'](loud); } else sound[l.k === 'head' ? 'bonk' : l.k === 'crow' ? 'caw' : 'plop'](loud); } else if (pot.k === 'coal') sound.coal(loud); else if (mk.full) sound.clonk(loud); else { sound.hit(loud, mk.n); if (pot.k === 'gold') sound.gold(loud); }
     if (this.demo) return; this.chips(); if (!f.own) return; const y = l.y + 1.2, text = mk.pts > 0 ? `+${mk.pts}` : mk.pts < 0 ? `−${-mk.pts}` : ''; if (text) this.view.float(l.x, y, 0, text, mk.pts < 0 ? 'ouch' : l.k === 'in' ? 'dr-good' : 'dr-ok');
     if (pot && pot.k === 'coal') { buzz([30, 40, 60]); this.view.float(l.x, y + 1.5, 0, 'Naughty house!', 'ouch dr-word'); } else if (mk.full) this.view.float(l.x, y, 0, 'Full!', 'dr-word'); else if (pot) {
-      buzz(25); const w = mk.n === 3 || mk.n === 6 ? `${mk.n} in a row: ×${times(mk.n)}!` : pot.k === 'gold' ? 'Golden chimney!' : mk.high >= 10 ? 'From so high!' : mk.first && S.on.length > 1 && mk.n % 2 ? 'First!' : ''; if (w) this.view.float(l.x, y + 1.6, 0, w, 'dr-word'); if (mk.n === 3 || mk.n === 6) sound.series(times(mk.n));
+      buzz(25); const w = mk.n === 3 || mk.n === 6 ? `${mk.n} in a row: ×${times(mk.n)}!` : pot.k === 'gold' ? 'Golden chimney!' : mk.high >= 10 ? 'From so high!' : mk.first && S.on.length > 1 && mk.n % 2 ? 'First!' : ''; if (w) this.view.float(l.x, y + 1.6, 0, w, 'dr-word'); if (mk.n === 3 || mk.n === 6) sound.series(1, times(mk.n));
     } else if (l.k === 'head') this.view.float(l.x, y + 1.5, 0, 'Bonk! Sorry!', 'dr-word'); else if (l.k === 'crow') this.view.float(l.x, y + 1.5, 0, 'Take that, crow!', 'dr-word');
   }
 
@@ -139,7 +139,7 @@ export class Sleighs extends Play {
       const k = this.men[i]; if (!k) continue; let s = k.s; if (this.own.includes(i)) { const p = k.p, f = this.hold || this.closed ? 0 : part, sack = inSack(k.sack, now); s.x = p.x; s.y = p.y + p.vy * f; s.wx = along(this.st, now) + p.x; s.vy = p.vy; s.dizzy = p.dizzy > now; s.arm = k.arm; s.sack = sack; s.safe = p.safe > now; s.own = true; if (this.guide(i, now)) G.push(i); } else { s = this.shown(k, now); s.own = false; s.ghost = !!k.tape; }
       s.row = this.T[i] ? this.T[i].row : 0; s.cold = !!(this.cold && this.cold.i !== i && now < this.cold.till && now >= 0); men[i] = s;
     }
-    const any = this.landings(now); void any; this.view.frame(dt, { S, st: this.st, tick: now, men, own: this.own, falls: this.falls, took: this.took, guides: G, lead: clamp((ms + 4200) / 2600, 0, 1), end: now > LONG ? (now - LONG) / TPS : 0, closed: !!this.closed, hold: !!this.hold });
+    this.landings(now); this.view.frame(dt, { S, st: this.st, tick: now, men, own: this.own, falls: this.falls, took: this.took, guides: G, lead: clamp((ms + 4200) / 2600, 0, 1), end: now > LONG ? (now - LONG) / TPS : 0, closed: !!this.closed, hold: !!this.hold });
     this.sounds(men, now); this.buttons(now); if (this.ending > 0 && (this.ending -= dt) <= 0) this.finishUp(); if (this.told !== undefined && performance.now() - this.told > 200) { this.told = performance.now(); this.status(); this.secs(now); if (!this.cardEl.hidden) this.foot(true); }
   }
   /** The dotted line: always for whoever asked for help, and for everybody over the first few houses. */

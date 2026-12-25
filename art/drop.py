@@ -11,7 +11,7 @@ def toy(name, *parts, step=.012, back=True, **o):
     """As in shape.py, but on a grid: that packs a lot smaller, and nobody sees it. back=False leaves out what looks away from the street."""
     shape.toy(name, *parts, **o); P, N, I, sh = shape._toys[name]
     if not back:
-        q = P.reshape(-1, 3, 3); n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; m = q.mean(1); seen = np.repeat(~(((n[:, 2] < -.12) & (m[:, 2] < .2)) | ((n[:, 1] < -.3) & (m[:, 1] < .1))), 3); P, N, I, sh = P[seen], N[seen], I[seen], sh[seen]; print(' ' * 14, len(P) // 3)
+        q = P.reshape(-1, 3, 3); n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; m = q.mean(1); seen = np.repeat(~(((n[:, 2] * .6 + np.abs(n[:, 0]) * .8 < -.05) & (n[:, 2] < 0) & (m[:, 2] < .2)) | ((n[:, 1] < -.3) & (m[:, 1] < .1))), 3); P, N, I, sh = P[seen], N[seen], I[seen], sh[seen]; print(' ' * 14, len(P) // 3)
     shape._toys[name] = (np.round(P / step) * step, np.round(N * 20) / 20, I, np.round(sh * 18) / 18)
 def around(parts, at=(0, 0, 0)): return [p.put(rot=(0, PI, 0)).put(at) for p in flat(parts)]
 def line(pts, r, colour, n=5, per=1, closed=False): return tube(pts, r, colour, n, 0 if closed else per, sharp=180, closed=closed)
@@ -131,7 +131,7 @@ def villa():
     for x in (-1.15, 1.15): out += [tube([(x, .3, d + .62), (x, 2.5, d + .62)], .15, 'white', 10, 1), box(.42, .16, .42, 'white', .04).put((x, .4, d + .62)), box(.42, .16, .42, 'white', .04).put((x, 2.52, d + .62))]
     out += [door(0, d, 1.15, 1.95, 'darkred'), box(2.9, .2, 1.1, 'white', .05).put((0, 2.7, d + .4)), *[box(.08, .5, .08, 'white', .02, 1).put((x, 3.02, d + .86)) for x in np.linspace(-1.3, 1.3, 8)], box(2.8, .1, .16, 'gold', .03).put((0, 3.3, d + .86)), window(0, 3.8, 1.0, 1.2, d, ledge=False)]
     garland = [(-1.35, 3.3), (-.9, 3.08), (-.45, 3.3), (0, 3.08), (.45, 3.3), (.9, 3.08), (1.35, 3.3)]; out += [tube([(x, y, d + .96) for x, y in garland], .1, 'needle2', 6, 2, sharp=40), *[p.put((x, 3.32, d + 1.0), (H, 0, 0), .34) for x in (-1.35, -.45, .45, 1.35) for p in flat(bow(1, 'red', False))]]
-    out += [icicles(-3.5, 3.5, 4.62, 2.42, 12), lights([(-3.75, 4.8, 2.5), (-1.9, 4.8, 2.54), (0, 4.8, 2.54), (1.9, 4.8, 2.54), (3.75, 4.8, 2.5)], ('bulby', 'lamp'))]
+    out += [icicles(-3.5, 3.5, 4.62, 2.42, 12), lights([(-3.75, 4.8, 2.5), (-1.9, 4.8, 2.54), (0, 4.8, 2.54), (1.9, 4.8, 2.54), (3.75, 4.8, 2.5)], ('bulby',))]
     return out
 def grump():
     """Nobody is good in here: a crooked house with a face that does not like presents."""
@@ -141,8 +141,9 @@ def grump():
         out += [slab([(s * .5, 3.35), (s * 1.9, 3.75), (s * 1.85, 4.75), (s * .55, 4.45)][::s], d - .04, d + .06, 'coal', .03), slab([(s * .62, 3.5), (s * 1.75, 3.85), (s * 1.7, 4.55), (s * .66, 4.28)][::s], d + .02, d + .1, 'window', .01), ball(.2, 'dark', 9, 6, (1, 1, .4)).put((s * 1.02, 3.95, d + .12)), box(1.75, .3, .34, 'coal', .08).put((s * 1.15, 4.72, d + .16), (0, 0, s * .3))]
     mouth = [(-1.35, .35), (-1.3, 1.45), (-.75, 2.05), (0, 2.25), (.75, 2.05), (1.3, 1.45), (1.35, .35), (.95, .3), (.9, 1.2), (.5, 1.62), (0, 1.75), (-.5, 1.62), (-.9, 1.2), (-.95, .3)]; out += [slab([(-.95, .1), (.95, .1), (.9, 1.2), (.5, 1.62), (0, 1.75), (-.5, 1.62), (-.9, 1.2)], d - .02, d + .05, 'dark', .01), slab(mouth, d, d + .22, 'coal', .06)]
     for k in range(5): x = (k - 2) * .36; y = 1.72 - .3 * abs(k - 2) * .8; out.append(lathe([(0, -.42), (.15, 0), (0, .05)], 'cream', 6, 40).put((x, y, d + .1)))
-    out += [box(.9, .5, .14, 'wood2', .04).put((.2, 5.75, d + .12), (0, 0, -.12)), letters('NO!', .42, .06, 'white', .01).put((.2, 5.75, d + .22), (0, 0, -.12)), lathe([(0, 0), (.3, .2), (.36, .6), (0, .9)], 'yetinose', 7, 40).put((0, 2.6, d + .05), (.35, 0, 0))]
+    out += [lathe([(0, 0), (.3, .2), (.36, .6), (0, .9)], 'yetinose', 7, 40).put((0, 2.6, d + .05), (.35, 0, 0))]
     return lean(out) + [pot(1.2, 8.7, 1.0, 5.6, 'coal'), ground(2.8, 2.3, 11), *[tube([(x, 0, 2.4), (x + .1, 1.0, 2.45)], [.1, .05], 'bark', 5, 1) for x in (-2.6, -2.1, 2.1, 2.6)], tube([(-2.7, .6, 2.45), (-2, .7, 2.45)], .05, 'bark', 5, 1), tube([(2.0, .55, 2.45), (2.7, .75, 2.45)], .05, 'bark', 5, 1)]
+def no(): return [box(.9, .5, .14, 'wood2', .04), letters('NO!', .42, .06, 'white', 0).put((0, 0, .1))]
 def church():
     d = 1.7; out = [box(5.7, 4.3, 2 * d, 'paint', .06).put((-1.75, 2.1, 0)), ground(4.6, 2.4, 13), box(3.0, 9.4, 3.2, 'paint', .07).put((3, 4.6, .1)), box(3.2, .6, 3.4, 'stone', .06).put((3, .3, .1)), pot(-2.4, 7.7, .78, 5.6, 'slim')]
     out += [p.put((-1.72, 0, 0)) for p in along(2.94, 2.6, 3.92, 6.18, 2.2, 'brick2', 13)]
@@ -285,6 +286,6 @@ if __name__ == '__main__':
     toy('dr-coal', lump(), rays=16, step=.01); toy('dr-cloud', cloud(), rays=32, deep=.45); toy('dr-bolt', bolt(), rays=8, deep=.1); toy('dr-goose', goose(), rays=24, deep=.4, step=.006); toy('dr-goosewing', wing('goose', 'stone'), rays=8, deep=.2, step=.006); toy('dr-crow', join(*flat(crow()), sharp=60).thin(760), rays=24, deep=.4, step=.006); toy('dr-crowwing', wing('hatblack', 'coal', 1.0, .34), rays=8, deep=.2, step=.006)
     toy('dr-plane', join(*flat(plane()), sharp=45).thin(1050), rays=32, deep=.5); toy('dr-balloon', balloon(), rays=24, deep=.4); toy('dr-flake', join(*flat(flake()), sharp=40).thin(420), rays=16, deep=.3, step=.008)
     for k, p in enumerate((person('red', 'bobble', 'blue'), person('purple', 'bun', 'cream'), penguin(), person('green', 'santa', 'yellow'), snowkid())): toy(f'dr-folk{k}', join(*flat(p), sharp=60).thin(520), floor=0, rays=24, deep=.45, step=.008)
-    toy('dr-lamp', join(*flat(lamppost()), sharp=45).thin(380), floor=0, rays=16, deep=.4); toy('dr-fence', fence(), floor=0, rays=16, deep=.4)
+    toy('dr-no', no(), rays=8, deep=.2); toy('dr-lamp', join(*flat(lamppost()), sharp=45).thin(380), floor=0, rays=16, deep=.4); toy('dr-fence', fence(), floor=0, rays=16, deep=.4)
     for n, p in (('johns', johns()), ('shirt', shirt()), ('sock', sock())): toy('dr-' + n, p, rays=8, deep=.2, step=.008)
     save('drop', steps=2047, turns=6)

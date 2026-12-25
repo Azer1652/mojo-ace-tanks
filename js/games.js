@@ -38,6 +38,9 @@ import { IceHost } from './ice/host.js';
 import { Skate } from './ice/play.js';
 import { View as IceView } from './ice/view.js';
 import { LAKES } from './ice/sim.js';
+import { DropHost } from './drop/host.js';
+import { Sleighs } from './drop/play.js';
+import { View as DropView } from './drop/view.js';
 import { StackHost } from './stack/host.js';
 import { Stack } from './stack/play.js';
 import { View as StackView } from './stack/view.js';
@@ -203,6 +206,26 @@ export const GAMES = {
       ['It does not last.', 'After a minute the lake melts, from the outside in.'],
       ['Sharing one phone?', 'Up to four play at once, everybody with a thumb in their own corner. With more, you take turns.'],
       ['With a keyboard:', 'arrow keys or W A S D run, and space hops. Two can share: arrow keys with enter, W A S D with space.']],
+  },
+  drop: {
+    name: 'Chimney drop', icon: '🎁', blurb: 'Fly your sleigh over the village and drop presents down the chimneys.',
+    Referee: DropHost, Play: Sleighs, View: DropView,
+    need: 'Need one player', boost: 'wider chimneys',
+    help: ['Show me where the present lands (for beginners)', 'Show them where the present lands'],
+    options: () => [
+      ['flights', 'Flights', [[2, '2'], [3, '3'], [4, '4']]],
+      ['air', 'The sky is', [[0, 'calm'], [1, 'lively'], [2, 'wild']]],
+    ],
+    tips: ['Everybody flies over the same street at the same time. Drag up and down to fly, and tap to let a present go.',
+      ['Drop early.', 'A present flies on for a while before it lands, so let it go before you are over the chimney.'],
+      ['Points:', 'narrow chimneys count more than wide ones, golden ones the most. From high up you get more, and so does whoever is the first.'],
+      ['In a row:', 'the third one in a row counts double, from the sixth on three times. A miss or a bump, and you start again.'],
+      ['The black house', 'with the angry face does not want presents. It throws them back, and that costs points.'],
+      ['Watch out', 'for chimneys, thunder clouds, geese, windmills and aeroplanes. The crow does not bump into you: it steals a present.'],
+      ['Balloons:', 'the striped one fills your sack. The one with the snowflake freezes the sacks of all the others for a moment.'],
+      ['Out of presents?', 'Wait a moment: the elves in the back wrap a new one every two seconds.'],
+      ['Sharing one phone?', 'Two fly at once, each on half of the screen. With more, you take turns, and you see how the others flew.'],
+      ['With a keyboard:', 'arrow keys fly, and space drops. Two can share: W A S D with space, arrow keys with enter.']],
   },
 
   stack: {
