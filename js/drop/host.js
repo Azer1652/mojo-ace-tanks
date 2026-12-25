@@ -76,7 +76,9 @@ export class DropHost extends Room {
 
   // ---------- time goes by ----------
   tick() {
-    const M = this.M; if (!M || this.phase === 'lobby' || this.phase === 'over') return; const now = Date.now();
+    const M = this.M; if (!M || this.phase === 'lobby' || this.phase === 'over') return; const now = Date.now(), gap = now - (this.beat || now); this.beat = now;
+    // While this device itself stood still it could not hear anybody: that time is not their silence. (A page in the background still ticks once a second, so that does not count as standing still.)
+    if (gap > 1200) for (const k of this.men) if (k) k.heard = Math.min(now, k.heard + gap);
     if (this.phase === 'card') { if ((this.nextAt && now >= this.nextAt) || this.everybody()) this.next(); return; }
     if (this.phase === 'grid') {
       const was = this.held; for (const id of this.busy) if (now - this.lined > PATIENCE || !this.present(id)) this.busy.delete(id);

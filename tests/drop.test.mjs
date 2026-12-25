@@ -76,7 +76,7 @@ function table(people, o = {}) {
   const real = Date.now, wait = globalThis.setInterval; let now = 1e12; Date.now = () => now; globalThis.setInterval = () => 0; const heard = [], net = o.net ? { broadcast() {}, close() {} } : null;
   const host = new DropHost({ net, deliver: (m) => heard.push(JSON.parse(JSON.stringify(m))), settings: { flights: 2, ...o.set }, local: () => people.map((id) => ({ id, name: id })), saved: o.saved }); globalThis.setInterval = wait;
   if (!o.saved) { for (const id of people) host.add({ id, name: id, color: 0, hat: 0, local: !o.net }); for (let k = 0; k < (o.elves || 0); k++) host.addBot('normal'); }
-  return { host, heard, of: (t) => heard.filter((m) => m.t === t), on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 50) { now += 50; if (fn) fn(now); host.tick(); } }, end() { Date.now = real; } };
+  return { host, heard, of: (t) => heard.filter((m) => m.t === t), on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 50) { now += 50; if (fn) fn(now); host.tick(); } }, stall(ms) { now += ms; host.tick(); }, end() { Date.now = real; } };
 }
 /** A phone with an elf inside. lose: how many of its messages never arrive. */
 function phone(host, id, lose = 0) {
@@ -104,6 +104,12 @@ test('a phone that comes back takes over again, and what the elf did stays done'
     const link = { said: [], send(m) { this.said.push(m); } }, at = h.now() - 200; h.hear('Ann', { t: 'log', n, l: [[DROP, at, along(S, at) + TAIL, 9]] }, link); assert.equal(h.logs[0].length, all); assert.ok(link.said.some((m) => m.all && m.l.length === all));
     h.hear('Ann', { t: 'pos', n, p: [h.now(), 0, 9, 0, 4] }); assert.ok(!h.men[0].here, 'has the reins again'); const now = h.now(); h.hear('Ann', { t: 'log', n, l: [[DROP, now, along(S, now) + TAIL, 9]] }, link); assert.equal(h.logs[0].length, all + 1); h.hear('Ann', { t: 'log', n, l: [[DROP, now, along(S, now) + TAIL, 9]] }, link); assert.equal(h.logs[0].length, all + 1, 'the same thing twice is one thing');
   } finally { t.end(); }
+});
+test('when the phone of the referee stands still for a moment, no elf grabs the reins of the others', () => {
+  for (const ms of [1800, 2600, 3500, 6000]) { const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
+    h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'); t.on(5400 + 9000, () => { a(); b(); }); assert.ok(!h.men[0].here && !h.men[1].here); const n = h.logs[0].length, m = h.logs[1].length; t.stall(ms);
+    assert.ok(!h.men[0].here && !h.men[1].here, `they still fly themselves after ${ms} ms`); assert.deepEqual([h.logs[0].length, h.logs[1].length], [n, m], 'and nothing fell that they did not drop'); t.on(4000, b); assert.ok(h.men[0].here, 'whoever is really silent does get help');
+  } finally { t.end(); } }
 });
 test('a balloon is for the first one there, and the snow cloud freezes the others for a moment', () => {
   const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
