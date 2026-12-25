@@ -412,7 +412,7 @@ function makeBoard(C) {
   const map = texture(512, 256, (g) => {
     g.fillStyle = '#7a4524'; g.fillRect(0, 0, 512, 256); const rnd = dice(8); for (let k = 0; k < 60; k++) { g.strokeStyle = rnd() < 0.6 ? 'rgba(50,20,5,.25)' : 'rgba(230,170,110,.16)'; g.lineWidth = 1 + rnd() * 2; const y = rnd() * 256; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(170, y + rnd() * 14 - 7, 340, y + rnd() * 14 - 7, 512, y); g.stroke(); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; const say = (t, y, size, c, wide) => { do g.font = `900 ${size}px system-ui, sans-serif`; while (g.measureText(t).width > wide && (size -= 3) > 20); g.fillStyle = 'rgba(30,10,0,.75)'; g.fillText(t, 258, y + 5); g.fillStyle = c; g.fillText(t, 256, y); };
-    say(C.name, 84, 66, '#fff6e4', 470); say(`Par ${C.par}`, 186, 78, '#ffd25a', 400); g.strokeStyle = 'rgba(255,240,215,.55)'; g.lineWidth = 4; for (const x of [70, 370]) { g.beginPath(); g.moveTo(x, 186); g.lineTo(x + 72, 186); g.stroke(); }
+    say(C.name, 84, 66, '#fff6e4', 470); say(C.sign || `Par ${C.par}`, 186, 78, '#ffd25a', 400); g.strokeStyle = 'rgba(255,240,215,.55)'; g.lineWidth = 4; for (const x of C.sign ? [] : [70, 370]) { g.beginPath(); g.moveTo(x, 186); g.lineTo(x + 72, 186); g.stroke(); }
   });
   const m = dissolving(new T.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 })); m.userData.keep = false; return new T.Mesh(new T.PlaneGeometry(2.56, 1.28).rotateY(Math.PI), m);
 }

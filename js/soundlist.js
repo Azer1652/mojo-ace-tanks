@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -275,5 +275,15 @@ export const SHEETS = {
     "knightup": [0.541, 47.6638, 0.9843],
     "wallbutton": [0.609, 48.718, 0.9736],
     "yulewin": [0.462, 49.7617, 2.3989]
+  },
+  "curl": {
+    "clack": [1.683, 0.25, 0.5222, 0.8422, 0.4803, 1.3925, 0.4584, 1.921, 0.4834],
+    "push": [0.22, 2.4744, 0.6946, 3.239, 0.6967],
+    "granite": [0.147, "loop", 4.0657, 2.0],
+    "brush": [0.248, "loop", 6.3157, 1.0],
+    "poof": [0.565, 7.5057, 0.4327, 8.0084, 0.4336],
+    "cheer": [0.28, 8.512, 1.8495, 10.4315, 1.8496],
+    "pity": [0.217, 12.3511, 1.3731],
+    "lean": [0.375, 13.7942, 0.09, 13.9542, 0.09]
   }
 };

@@ -595,3 +595,29 @@ def wallbutton(k): return old(fade(room(mix((wood(260, 0.12, 0.02, 2600), 0, 1),
 def yulewin(k):
     s = 0.13; m = [(67, 1), (67, 1), (67, 1), (72, 3), (71, 1), (72, 1), (74, 1), (76, 5)]; end = 9 * s
     return fade(band([(TRUMPET, tune(m, s, 0, 1, 0.85)), (BRASS, tune([(n - 5, b) for n, b in m[:-1]] + [([67, 72], 5)], s, 0, 0.85, 0.85)), (TROMBONE, tune([(48, 3), (55, 3), (53, 1), (55, 2), (48, 5)], s, 0, 0.95, 0.8)), (GLOCK, tune([(n + 12, b) for n, b in m], s, 0, 0.8)), (TUBULAR, [(end, 72, 1, 0.9), (end + 0.26, 79, 1, 0.9)]), ('drums', [(j * s, SNARE, 0.1, 0.5 + 0.04 * j) for j in range(9)] + [(end, KICK, 0.2, 1), (end, SLEIGH, 0.2, 0.9)])], 2.5), 0.7)
+
+
+# ---------- curling ----------
+@sound('curl', 'clack', -17, 4)
+def stones(k):
+    """Granite on granite: a hard, dry clack with a low body."""
+    f = [980, 1060, 910, 1140][k]; return fade(room(mix((modal(0.3, [(f, 1, 0.024), (f * 1.53, 0.8, 0.017), (f * 2.31, 0.6, 0.011), (f * 3.4, 0.35, 0.007), (f * 5.1, 0.2, 0.004)], 9000), 0, 1), (sweep([(0, 260), (0.04, 120)], 0.12) * decay(0.12, 0.022), 0, 0.7), (hp(white(0.02), 3000) * decay(0.02, 0.003), 0, 0.5)), 0.24, 0.7, 4200), 0.12)
+@sound('curl', 'push', -26, 2)
+def pushed(k): d = 0.7; return fade(mix((moving(white(d), [(0, 260), (0.2, 900 + 120 * k), (d, 420)], 'band', 0.9) * points(d, [(0, 0), (0.12, 1), (0.4, 0.5), (d, 0)]), 0, 1), (whoosh(0.5, 400, 1300, 500, 1.1, 0.35), 0.02, 0.4)), 0.2)
+@sound('curl', 'granite', -30, 1, loop=2.0)
+def gliding(P):
+    """A stone over pebbled ice: a deep roar with a fine grain on top."""
+    n = secs(P); t = np.arange(n) / SR; return texture(P, 51, lambda x: bp(x, 90, 420)) * (1 + 0.22 * np.sin(2 * np.pi * 3 * t)) + 0.5 * texture(P, 52, lambda x: bp(x, 700, 1900)) + 0.16 * texture(P, 53, lambda x: bp(x, 3000, 7000)) * (1 + 0.5 * np.sin(2 * np.pi * 13 * t))
+@sound('curl', 'brush', -25, 1, loop=1.0)
+def brushing(P):
+    """Two brooms that scrub back and forth, not quite together."""
+    n = secs(P); t = np.arange(n) / SR; stroke = lambda f, at: np.abs(np.sin(np.pi * f * t + at)) ** 1.6
+    return texture(P, 61, lambda x: bp(x, 1500, 5200)) * stroke(8, 0) + 0.7 * texture(P, 62, lambda x: bp(x, 1000, 3600)) * stroke(8, 1.2)
+@sound('curl', 'poof', -23, 2)
+def intosnow(k): return fade(mix((snow(0.5 + 0.1 * k, 1.3), 0, 1), (sweep([(0, 170), (0.12, 60)], 0.2) * decay(0.2, 0.05), 0, 0.7)), 0.12)
+@sound('curl', 'cheer', -23, 2)
+def cheering(k): a = applause(0)[:secs(1.8)]; return fade(mix((many(1.1, 12, [(0, 240 + 20 * k), (0.3, 350), (1.1, 270)], [(0, 'e'), (0.3, 'a'), (1.1, 'a')], 0.3, [(0, 0), (0.12, 1), (0.6, 0.8), (1.1, 0)]), 0, 0.8), (a / np.abs(a).max(), 0.05, 0.8)), 0.8)
+@sound('curl', 'pity', -26)
+def pity(k): return fade(many(0.9, 9, [(0, 260), (0.3, 235), (0.9, 160)], [(0, 'a'), (0.5, 'o'), (0.9, 'u')], 0.15), 0.4)
+@sound('curl', 'lean', -33, 2)
+def leaning(k): return fade(mix((lp(white(0.09), 900) * decay(0.09, 0.02, 0.01), 0, 1), (wood(300 + 60 * k, 0.08, 0.01, 1400), 0, 0.5)), 0.03)

@@ -31,6 +31,9 @@ import { Yule } from './yule/host.js';
 import { Shooter } from './yule/play.js';
 import { View as YuleView } from './yule/view.js';
 import { LEVELS } from './yule/levels.js';
+import { CurlHost } from './curl/host.js';
+import { Curling } from './curl/play.js';
+import { View as CurlView } from './curl/view.js';
 
 const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
@@ -150,5 +153,27 @@ export const GAMES = {
       ['Points', 'are for popped toys, presents, secrets and freed friends. Everybody finds their own things on the floor, so there is no need to race for them.'],
       ['Sharing one phone?', 'Everybody plays in turn, and carries on where the last one stopped.'],
       ['With a keyboard:', 'W A S D walks, the mouse turns and shoots, or use the arrow keys and space. 1 to 5 choose a weapon.']],
+  },
+  curl: {
+    name: 'Curling', icon: '🥌', blurb: 'Slide your stones to the middle, and knock the others away.',
+    Referee: CurlHost, Play: Curling, View: CurlView,
+    need: 'Need two players', boost: 'a stone that finds the middle more easily',
+    help: ['Show where my stone will stop (for beginners)', 'Show them where the stone will stop'],
+    teams: (set) => set.sides,
+    options: (set, alone) => [
+      ['sides', 'Play', [[true, 'Santas v Elves'], [false, 'Everyone for themselves']]],
+      ['ends', 'Ends (rounds)', [[2, '2'], [3, '3'], [5, '5']]],
+      !alone && ['curlSecs', 'Time for each stone', [[25, '25s'], [40, '40s'], [60, '60s'], [0, 'No limit']]],
+    ],
+    tips: ['Slide your stones over the ice, one by one. When all stones have gone, the team with the stone closest to the middle scores: a point for each stone that lies closer than the best one of the others.',
+      ['Everyone for themselves?', 'Then every stone in the rings counts: 5 for the button in the middle, then 3, 2 and 1.'],
+      ['Pull the stone back, let go.', 'Put a finger on your stone, pull back like a slingshot, and let go. The green part of the bar ends in the rings. Harder clears stones away.'],
+      ['Every stone bends.', 'The two round buttons choose to which side. That way you get around a stone that lies in front.'],
+      ['Sweep!', 'Rub the screen while a stone of your team slides: it goes further and straighter. The ring on the ice shows where it will stop if you leave it alone.'],
+      ['Too short?', 'A stone that does not get past the red line is taken away. So is one that touches the snow or slides past the rings.'],
+      ['Last stone', 'is a big advantage. Whoever scored throws first in the next end.'],
+      ['Changed your mind?', 'Slide back to where you started and let go there.'],
+      ['Look around.', 'One finger anywhere else turns the view. The round target button shows the rings from above.'],
+      ['With a keyboard:', 'arrow keys aim, up and down set the strength, Q and E choose the bend, space throws and sweeps.']],
   },
 };
