@@ -18,7 +18,8 @@ export class Sleighs extends Play {
   constructor(view, send, on) {
     super(view, send, on); Object.assign(this, { S: null, st: null, men: [], own: [], logs: [], falls: [], took: [], cold: null, fingers: new Map(), keys: new Set(), ready: new Set(), ran: 0, ending: 0, closed: null, flew: 0, dropped: 0, said: '', T: [] });
     const box = (this.box = el('div', '')); box.id = 'drop'; box.hidden = true; $('hud').append(box);
-    this.btns = [0, 1].map((k) => { const b = el('button', 'dr-go'); b.type = 'button'; b.innerHTML = `<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/><circle class="f" cx="50" cy="50" r="45" pathLength="100"/></svg>${PARCEL}<b>5</b><small></small>`; b.setAttribute('aria-label', 'Drop a present'); b.hidden = true; box.append(b); return { b, n: b.querySelector('b'), f: b.querySelector('.f'), who: b.querySelector('small'), k }; });
+    const bit = (tag, cls, html = '') => { const e = el(tag, cls); if (html) e.innerHTML = html; return e; };
+    this.btns = [0, 1].map((k) => { const b = el('button', 'dr-go'), f = bit('i', 'ring', '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/><circle class="f" cx="50" cy="50" r="45" pathLength="100"/></svg>'), n = el('b', '', '5'), who = el('small', ''); b.type = 'button'; b.setAttribute('aria-label', 'Drop a present'); b.hidden = true; b.append(f, bit('i', 'gift', PARCEL), n, who); box.append(b); return { b, n, f, who, k }; });
     this.hand = el('div', 'dr-hand'); this.hand.hidden = true; this.hand.innerHTML = '<svg viewBox="0 0 52 64" aria-hidden="true"><circle class="dot" cx="21" cy="8" r="13"/><path d="M16 34V8a5 5 0 0 1 10 0v16a4.500 4.500 0 0 1 8 1 4.500 4.500 0 0 1 8 2 4.500 4.500 0 0 1 6 4v12c0 10-6 17-16 17h-3c-7 0-11-3-15-9L5 40c-3-5 3-9 7-6l4 4z"/></svg>'; box.append(this.hand);
     this.cardEl = el('div', 'dr-card'); this.cardEl.hidden = true; box.append(this.cardEl); this.bind();
   }
@@ -28,7 +29,7 @@ export class Sleighs extends Play {
 
   // ---------- what the referee says ----------
   handle(m) {
-    if (m.t === 'start' || m.t === 'snap' || m.t === 'card' || m.t === 'over') return this.take(m);
+    if (m.t === 'start' || m.t === 'snap' || m.t === 'card' || m.t === 'over') return this.take(JSON.parse(JSON.stringify(m))); // a copy: on the host's own phone this is the referee's notebook
     const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) { sfx.bloop(); this.view.say(i, EMOTES[m.k] || ''); } return; }
     if (m.n !== S.n) return;
     if (m.t === 'men') { this.heard(m.at); for (let k = 0; k < m.l.length; k++) this.news(m.l[k][0], m.l[k].slice(1)); }
@@ -40,7 +41,7 @@ export class Sleighs extends Play {
   /** Everything about this moment: a new flight, or the same one after a hiccup. */
   take(m) {
     const M = m.M, was = this.S, same = was && was.n === M.n, seen = same && this.view.made === M.n; this.until = m.left ? performance.now() + m.left : 0; this.ready = new Set(m.ready);
-    if (seen && (m.t === 'card' || m.t === 'over')) { const ended = was.phase === 'card' || was.phase === 'over'; this.S = M; this.believe(m.logs, true); this.closed = m.t; this.hold = null; this.fingers.clear(); sound.bells(0); if (ended) return this.finishUp(); this.ending = 1.9; this.praise(); this.chips(); this.status(); return; }
+    if (seen && (M.phase === 'card' || M.phase === 'over')) { const ended = was.phase === 'card' || was.phase === 'over'; this.S = M; this.believe(m.logs, true); this.closed = M.phase; this.hold = null; this.fingers.clear(); sound.bells(0); if (ended) return this.finishUp(); this.ending = 1.9; this.praise(); this.chips(); this.status(); return; }
     this.S = M; this.st = street(M.seed, M.r, M.air); this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.synced = this.seen = 0; this.hold = null; this.wait = m.t === 'start'; this.wides = M.players.map((p) => wider(p.boost));
     this.took = m.took.slice(); this.cold = m.cold; this.asked = new Set(m.took.map((q) => q[0])); this.own = this.demo ? [] : M.on.filter((i) => this.seats.has(M.players[i].id));
     const old = this.men, now = this.now(), flown = M.groups.slice(0, M.h).flat(); this.men = M.players.map((q, i) => {
@@ -76,7 +77,7 @@ export class Sleighs extends Play {
   believe(logs, done) { this.logs = logs.map((l) => l || []); const old = this.falls, now = this.now(); this.falls = []; this.logs.forEach((l, i) => { for (const e of l) if (e[0] === DROP) { const f = old.find((q) => q.i === i && q.e[1] === e[1]); this.falls.push(f ? { ...f, e, l: landing(this.st, e, this.wides[i]) } : this.fall(i, e, done && landing(this.st, e, this.wides[i]).t < now)); } }); this.count(); }
   fall(i, e, done = false) { return { i, e, l: landing(this.st, e, this.wides[i]), done, own: this.own.includes(i) }; }
   learn(m) {
-    const l = this.logs[m.i], k = this.men[m.i]; if (!l) return; if (m.all) { this.logs[m.i] = m.l; this.falls = this.falls.filter((f) => f.i !== m.i || m.l.some((e) => e[0] === DROP && e[1] === f.e[1])); this.count(); }
+    const l = this.logs[m.i], k = this.men[m.i]; if (!l) return; if (m.all) { this.logs[m.i] = m.l.slice(); this.falls = this.falls.filter((f) => f.i !== m.i || m.l.some((e) => e[0] === DROP && e[1] === f.e[1])); this.count(); }
     const to = this.logs[m.i]; for (const e of m.l) { if (!m.all) { if (to.some((q) => q[0] === e[0] && q[1] === e[1])) continue; to.push(e); } if (e[0] === DROP && !this.falls.some((f) => f.i === m.i && f.e[1] === e[1])) this.falls.push(this.fall(m.i, e)); } if (k && !k.tape) this.count();
   }
   count() { this.T = tally(this.st, this.logs, this.wides, this.now() + 0.01); }
@@ -173,9 +174,9 @@ export class Sleighs extends Play {
     this.btns.forEach(({ b, who, k }) => { const i = this.own[k], on = i !== undefined && !this.closed; b.hidden = !on; if (!on) return; const q = S.players[i]; b.style.setProperty('--c', css(COLORS[q.color % 8].hex)); b.classList.toggle('left', two && k === 0); who.textContent = two ? q.name : ''; }); this.box.classList.toggle('two', two);
   }
   buttons(now) {
-    this.btns.forEach((q) => { if (q.b.hidden) return; const i = this.own[q.k], k = this.men[i]; if (!k) return; const n = inSack(k.sack, now), w = Math.round(wrapped(k.sack, now) * 50) * 2, cold = !!(this.cold && this.cold.i !== i && now < this.cold.till), key = `${n}.${w}.${cold}`; if (q.key === key) return; q.key = key; q.n.textContent = n; q.f.style.strokeDashoffset = 100 - (n >= SACK ? 100 : w); q.b.classList.toggle('none', n < 1); q.b.classList.toggle('cold', cold); });
+    this.btns.forEach((q) => { if (q.b.hidden) return; const i = this.own[q.k], k = this.men[i]; if (!k) return; const n = inSack(k.sack, now), w = Math.round(wrapped(k.sack, now) * 50) * 2, cold = !!(this.cold && this.cold.i !== i && now < this.cold.till), key = `${n}.${w}.${cold}`; if (q.key === key) return; q.key = key; q.n.textContent = n; q.f.style.setProperty('--o', 100 - (n >= SACK ? 100 : w)); q.b.classList.toggle('none', n < 1); q.b.classList.toggle('cold', cold); });
     // A finger that shows how, until you have done it.
-    const solo = this.own.length === 1 && !this.closed && !this.hold, want = !solo ? '' : this.flew < 3 && now > -230 ? 'fly' : this.dropped < 1 && now > 60 && this.flew >= 3 ? 'tap' : ''; if (want !== this.shows) { this.shows = want; this.hand.hidden = !want || !coarse(); this.hand.className = 'dr-hand ' + want; this.status(); }
+    const solo = this.own.length === 1 && !this.closed && !this.hold, want = !solo ? '' : this.flew < 1.6 && now > -230 ? 'fly' : this.dropped < 1 && now > 60 && this.flew >= 1.6 ? 'tap' : ''; if (want !== this.shows) { this.shows = want; this.hand.hidden = !want || !coarse(); this.hand.className = 'dr-hand ' + want; this.status(); }
   }
   secs(now) { const e = $('clock'), left = Math.ceil((LONG - Math.max(0, now)) / TPS), on = !this.closed && !this.demo; e.hidden = !on; if (on) { e.textContent = Math.max(0, left); e.classList.toggle('hurry', left <= 5); } }
   chips() {
@@ -184,7 +185,7 @@ export class Sleighs extends Play {
   }
   status() {
     const S = this.S, e = $('status'); if (!S || this.demo) { e.hidden = true; return; } const two = this.own.length > 1, now = this.now(); let text = '';
-    if (this.closed || !this.cardEl.hidden) text = ''; else if (this.hold && this.hold.who.length) text = `Waiting for ${names(this.hold.who.map((i) => S.players[i].name))}`; else if (two && (this.flew < 3 || this.dropped < 2) && now < 12 * TPS) text = 'Each half of the screen flies one sleigh: drag, and tap to drop'; else if (this.shows === 'fly') text = coarse() ? 'Drag up and down to fly' : 'The mouse or the arrow keys fly the sleigh'; else if (this.shows === 'tap') text = coarse() ? 'Tap to drop a present, a little before the chimney' : 'Click or press space, a little before the chimney';
+    if (this.closed || !this.cardEl.hidden) text = ''; else if (this.hold && this.hold.who.length) text = `Waiting for ${names(this.hold.who.map((i) => S.players[i].name))}`; else if (two && (this.flew < 1.6 || this.dropped < 2) && now < 12 * TPS) text = 'Each half of the screen flies one sleigh: drag, and tap to drop'; else if (this.shows === 'fly') text = coarse() ? 'Drag up and down to fly' : 'The mouse or the arrow keys fly the sleigh'; else if (this.shows === 'tap') text = coarse() ? 'Tap to drop a present, a little before the chimney' : 'Click or press space, a little before the chimney';
     else if (!this.own.length && this.seats.size) text = S.players.some((p) => this.seats.has(p.id)) ? `Now: ${names(S.on.filter((i) => !S.players[i].bot).map((i) => S.players[i].name))}` : 'You are in the next flight';
     if (text !== this.said) { this.said = text; e.textContent = text; } e.hidden = !text;
   }

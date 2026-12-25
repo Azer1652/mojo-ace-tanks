@@ -86,7 +86,7 @@ const drop = {
   /** Everybody on this phone flies about as well as a sleepy elf. */
   play: (g, R) => {
     const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; } if (g.closed || g.hold) return; if (!g.tame) g.tame = new Map(); const at = Math.floor(g.now()); if (at < -100) return;
-    for (const i of g.own) { const k = g.men[i], key = S.n + ':' + i; if (!k) continue; if (!g.tame.has(key)) g.tame.set(key, mind()); const w = steer(k.p, g.tame.get(key), g.st, at, FLYING.easy, { sack: inSack(k.sack, at), shut: at < 1, boost: S.players[i].boost, treats: g.st.treats.filter((t) => !g.asked.has(t.i)) }, R); k.p.tx = w.x; k.p.ty = w.y; if (w.drop) g.letGo(i); }
+    for (const i of g.own) { const k = g.men[i], key = S.n + ':' + i; if (!k) continue; if (!g.tame.has(key)) g.tame.set(key, mind(R)); const w = steer(k.p, g.tame.get(key), g.st, at, FLYING.easy, { sack: inSack(k.sack, at), shut: at < 1, boost: S.players[i].boost, treats: g.st.treats.filter((t) => !g.asked.has(t.i)) }, R); k.p.tx = w.x; k.p.ty = w.y; if (w.drop) g.letGo(i); }
   },
 };
 const stack = {

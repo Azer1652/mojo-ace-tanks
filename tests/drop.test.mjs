@@ -122,6 +122,9 @@ test('on one phone two fly at a time, the others see their recording, and the sc
   } finally { t.end(); }
   const u = table(['a', 'b', 'c', 'd', 'e'], { saved }); try { assert.equal(u.host.M.h, 1); assert.ok(u.host.word().tapes.filter(Boolean).length >= 1, 'the recordings are still there'); for (let k = 0; k < 4; k++) { u.on(120000); if (u.host.phase === 'card') u.host.hear('a', { t: 'ready', n: u.host.M.n }); } assert.equal(u.host.phase, 'over'); } finally { u.end(); }
 });
+test('a page that opens when it is all over is told so with a snapshot: only that brings it into the game', () => {
+  const t = table(['Ann', 'Bob'], { net: true }); try { t.host.start(); t.on(300000); assert.equal(t.host.phase, 'over'); const got = []; t.host.catchUp({ send: (m) => got.push(m) }); assert.equal(got[0].t, 'snap'); assert.equal(got[0].M.phase, 'over'); } finally { t.end(); }
+});
 test('everybody may leave in the middle, and the referee still gets to the end', () => {
   const t = table(['Ann', 'Bob'], { net: true, elves: 1 }), h = t.host; try { h.start(); const a = phone(h, 'Ann'); t.on(20000, a); for (const r of h.roster) if (!r.bot) r.on = false; t.on(300000); assert.equal(h.phase, 'over'); assert.ok(LONG + AFTER < 60 * TPS); } finally { t.end(); }
 });

@@ -174,6 +174,22 @@ You are a gingerbread man on a lake of three layers of ice, and gingerbread does
 
 A lake is a few lines in `LAKES` in `js/ice/sim.js`; `npm test` checks that it is in one piece and has room for everybody.
 
+### Chimney drop
+
+Everybody flies a sleigh over the same village street, all at once, and drops presents down the chimneys.
+
+- **Drag up and down, anywhere, to fly.** Left and right helps a little too. **Tap** to let a present go, with the same thumb, another finger or the big button. A present keeps the speed of the sleigh, so let go a little before the chimney.
+- **Points:** 10 for a wide chimney of brick, 15 for a narrow candy stick and 30 for a golden one. From higher up it is worth more, and so is being the first one there. The third in a row counts double, from the sixth on three times.
+- **A miss** slides off the roof. Next to the house it still gives a small point or two, and on somebody's head a few more.
+- **The black house** with the angry face wants nothing. It throws your present back, and that costs points.
+- **Look out** for roofs, church towers, windmills, thunder clouds, geese and aeroplanes with a banner. A bump makes you tumble for a moment and ends your series, no more than that. The crow steals a present instead. The smoke of a factory lifts you up.
+- **Balloons:** the striped one fills your sack. The one with the snowflake freezes the sacks of all the others for a moment. Your sack holds five presents, and a new one is ready every two seconds.
+- **Three flights** (or two, or four) of just under a minute, each faster than the one before. *The sky is* calm, lively or wild: that is how much flies around up there.
+- **One phone:** two people fly at the same time, each on half of the screen. With more, you take turns over the same street, and see how the ones before you flew. **Keyboard:** the arrows fly and the space bar drops. Two can share: W, A, S, D with the space bar, and the arrows with Enter.
+- **For beginners:** *Show me where the present lands* draws its way down, green when it goes down a chimney, and roofs lift you over them instead of throwing you. 💪 gives someone wider chimneys.
+
+The houses are in `HOUSES` in `js/drop/sim.js` and modelled in `art/drop.py`; every match has streets of its own. `npm test` checks that there is always a way through.
+
 ## How it works
 
 What every game shares:
@@ -287,6 +303,15 @@ Thin ice:
 | `js/ice/play.js`, `css/ice.css` | Thumbs, hopping, showing the others smoothly, and the score card. |
 | `js/ice/view.js`, `js/ice/models.js`, `js/ice/sounds.js` | The ice, the water, the gingerbread men and the camera, and what it all sounds like. |
 
+Chimney drop:
+
+| File | Job |
+| --- | --- |
+| `js/drop/sim.js` | The streets, flying, bumping, how a present falls and what it is worth. Every phone flies its own sleighs and only sends where they are and what they let go. |
+| `js/drop/host.js`, `js/drop/bot.js` | The referee, who keeps the list of presents and counts, takes over for whoever drops out and records the flights on a shared phone. And the elves, who look ahead for a way through. |
+| `js/drop/play.js`, `css/drop.css` | Dragging and tapping, showing the others smoothly, the sack on the button and the score card. |
+| `js/drop/view.js`, `js/drop/models.js`, `js/drop/sounds.js` | The night, the village that wakes up house by house, the sleighs and the camera, and what it all sounds like. |
+
 Gift Tower:
 
 | File | Job |
@@ -314,7 +339,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice` or `stack`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice`, `drop` or `stack`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -334,6 +359,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/ice.e2e.cjs` | Thin ice: running and hopping with real fingers and with a keyboard, four thumbs on one phone, and three phones that must agree on every hole. |
+| `tests/drop.e2e.cjs` | Chimney drop: flying, dropping and bumping with real fingers and with a keyboard, two thumbs on one phone, turning the phone halfway, taking turns, and three phones of which one reloads and one goes away. |
 | `tests/curl.e2e.cjs` | Curling: throwing, bending and sweeping with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |

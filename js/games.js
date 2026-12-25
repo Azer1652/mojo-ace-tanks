@@ -208,7 +208,7 @@ export const GAMES = {
       ['With a keyboard:', 'arrow keys or W A S D run, and space hops. Two can share: arrow keys with enter, W A S D with space.']],
   },
   drop: {
-    name: 'Chimney drop', icon: '🎁', blurb: 'Fly your sleigh over the village and drop presents down the chimneys.',
+    name: 'Chimney drop', icon: '🛷', blurb: 'Fly your sleigh over the village and drop presents down the chimneys.',
     Referee: DropHost, Play: Sleighs, View: DropView,
     need: 'Need one player', boost: 'wider chimneys',
     help: ['Show me where the present lands (for beginners)', 'Show them where the present lands'],

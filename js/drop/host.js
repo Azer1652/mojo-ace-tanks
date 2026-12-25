@@ -50,7 +50,8 @@ export class DropHost extends Room {
   word() {
     const at = this.now(); return { t: 'snap', game: 'drop', M: this.M, clock: this.clock(), s: this.goAt, men: this.men.map((k, i) => k && [i, ...pack(k.p, at, inSack(k.sack, at))]).filter(Boolean), here: this.men.map((k) => (k && k.here ? 1 : 0)), logs: this.logs, tapes: this.tapes.map((l, i) => (this.M.on.includes(i) ? null : l)), took: this.took, cold: this.cold, ready: [...this.ready], left: this.nextAt ? Math.max(0, this.nextAt - Date.now()) : 0 };
   }
-  catchUp(link) { const w = this.word(); link.send(this.phase === 'over' ? { ...w, t: 'over' } : w); }
+  /** Always as a 'snap', also when it is all over: that is what brings a fresh page into the game. */
+  catchUp(link) { link.send(this.word()); }
 
   // ---------- what the phones say ----------
   hear(id, m, link) {
