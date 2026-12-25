@@ -39,10 +39,12 @@ function wake() { if (ctx.state !== 'running' && document.visibilityState !== 'h
 
 // ---------- which files ----------
 const FILES = { tanks: 'tanks', race: 'race', kart: 'race', golf: 'golf', box: 'box', yule: 'yule', curl: 'curl', ice: 'ice', drop: 'drop', sled: 'sled', stack: 'stack', snow: 'snow' };
-let game = null;
+let game = null, also = null;
 /** Which game is up: fetches its sounds and lets go of those of the others. */
-export function pack(kind) { if (FILES[kind] === game) return; game = FILES[kind] || null; keep(files()); fetchAll(); }
-const files = () => ['common', ...(game ? [game] : []), ...(sound.music ? ['orchestra'] : [])];
+export function pack(kind) { if (FILES[kind] === game) return; game = FILES[kind] || null; also = null; keep(files()); fetchAll(); }
+/** One more file, for a way to play that has sounds of its own. */
+export function packToo(file) { if (file === also) return; also = file; keep(files()); fetchAll(); }
+const files = () => ['common', ...(game ? [game] : []), ...(also ? [also] : []), ...(sound.music ? ['orchestra'] : [])];
 function fetchAll() { if (ctx && (sound.on || sound.music)) for (const f of files()) load(ctx, f); }
 
 /** Games with sounds of their own build them from these. Always ask ready() first. */

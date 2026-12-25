@@ -5,7 +5,8 @@ import { COLORS, css } from '../models.js';
 import { DUCK, UP, SNOW, KINDS, PLACES, ROWS, cover } from './sim.js';
 
 const show = (e, on) => { if (e.hidden === on) e.hidden = !on; };
-const REACH = [0.72, 1.35]; // how far you can turn: two teams, or a whole circle
+const REACH = [0.72, 1.35, 1.2]; // how far you can turn: two teams, a whole circle, or a fort with everybody around it
+const reach = (g) => REACH[g.storm ? 2 : g.S.sides ? 0 : 1];
 /** The score as seat i sees it: [left, right], each { icon, name, n, mine, wins }. */
 export function scoreOf(S, men, i, gold) {
   const need = S.sides && S.of > 1 && !S.heats ? Math.ceil(S.of / 2) : 0, sum = (t) => men.reduce((n, m, j) => n + (S.players[j] && S.players[j].t === t ? m.now || 0 : 0), 0);
@@ -45,8 +46,8 @@ export class Seat {
   lost() { const g = this.game, m = this.man(); this.finger = null; this.held = this.tapped = false; if (m && m.act === UP) { m.want = false; g.be(this.i, DUCK, g.k); } }
   /** The finger has moved so many pixels: the aim moves along, as evenly as the finger. */
   slide(dx, dy) {
-    const g = this.game, m = this.man(); if (!m || m.act === SNOW) return; const s = this.rect.turn ? -1 : 1, one = clamp(Math.min(this.rect.w, this.rect.h * 1.25), 280, 560), most = REACH[g.S.sides ? 0 : 1];
-    m.yaw = clamp(m.yaw - (dx * s * (g.S.sides ? 1.2 : 1.7)) / one, -most, most); m.pitch = clamp(m.pitch - (dy * s * 0.95) / one, -0.12, 0.98); g.learnt.slide += Math.abs(dx) + Math.abs(dy);
+    const g = this.game, m = this.man(); if (!m || m.act === SNOW) return; const s = this.rect.turn ? -1 : 1, one = clamp(Math.min(this.rect.w, this.rect.h * 1.25), 280, 560), most = reach(g); if (m.pal !== undefined) return;
+    m.yaw = clamp(m.yaw - (dx * s * (g.S.sides || g.storm ? 1.2 : 1.7)) / one, -most, most); m.pitch = clamp(m.pitch - (dy * s * 0.95) / one, -0.12, 0.98); g.learnt.slide += Math.abs(dx) + Math.abs(dy);
   }
   listen() {
     const p = this.pad, g = this.game, live = () => g.active && !g.demo && g.S && this.i >= 0;
@@ -58,13 +59,13 @@ export class Seat {
   // ---------- every picture ----------
   frame(now, t) {
     const g = this.game, m = this.man(), S = g.S; if (!m) return; const live = g.live(); // keys aim, too
-    if (this === g.pair[0] && g.down.has('Space')) { const d = g.down, x = (d.has('ArrowRight') ? 1 : 0) - (d.has('ArrowLeft') ? 1 : 0), y = (d.has('ArrowUp') ? 1 : 0) - (d.has('ArrowDown') ? 1 : 0), dt = Math.min(0.05, (t - (this.keyAt || t)) / 1000); if (x || y) { m.yaw = clamp(m.yaw - x * dt * 0.55, -REACH[S.sides ? 0 : 1], REACH[S.sides ? 0 : 1]); m.pitch = clamp(m.pitch + y * dt * 0.35, -0.12, 0.98); g.learnt.slide += 200 * dt; } } this.keyAt = t;
-    const key = `${t < this.quiet ? 1 : 0}${m.act === SNOW ? 1 : 0}${live ? 1 : 0}${m.p}${m.act === UP ? 1 : 0}${g.learnt.hold > 1 ? 2 : g.learnt.hold}${g.learnt.slide > 60 ? 1 : 0}${m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run ? 1 : 0}${m.load || ''}${S.phase}`; if (key !== this.key) { this.key = key; this.edges(); }
+    if (this === g.pair[0] && g.down.has('Space')) { const d = g.down, x = (d.has('ArrowRight') ? 1 : 0) - (d.has('ArrowLeft') ? 1 : 0), y = (d.has('ArrowUp') ? 1 : 0) - (d.has('ArrowDown') ? 1 : 0), dt = Math.min(0.05, (t - (this.keyAt || t)) / 1000); if (x || y) { m.yaw = clamp(m.yaw - x * dt * 0.55, -reach(g), reach(g)); m.pitch = clamp(m.pitch + y * dt * 0.35, -0.12, 0.98); g.learnt.slide += 200 * dt; } } this.keyAt = t;
+    const key = `${t < this.quiet ? 1 : 0}${m.act === SNOW ? 1 : 0}${live ? 1 : 0}${m.p}${m.act === UP ? 1 : 0}${g.learnt.hold > 1 ? 2 : g.learnt.hold}${g.learnt.slide > 60 ? 1 : 0}${m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run ? 1 : 0}${m.load || ''}${S.phase}${g.storm && g.storm.flees(this.i) ? 'r' : ''}`; if (key !== this.key) { this.key = key; this.edges(); }
   }
   /** What the buttons and the words have to say. Only when something changed. */
   edges() {
     const g = this.game, m = this.man(), S = g.S; if (!S || !m) { show(this.hint, false); for (const b of this.runs) show(b, false); this.tell(''); return; } const live = g.live(), snowed = m.act === SNOW, play = S.phase === 'play' || S.phase === 'grid', learn = !g.demo && live && performance.now() >= this.quiet && /* one thing at a time: first "Go!" */ g.learnt.hold < 1 && !snowed;
-    this.runs.forEach((b, k) => { show(b, play && !g.demo); b.classList.toggle('off', k ? m.p >= PLACES - 1 : m.p <= 0); b.classList.toggle('call', live && !snowed && m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run && !(k ? m.p >= PLACES - 1 : m.p <= 0)); });
+    const flee = !!g.storm && g.storm.flees(this.i); this.runs.forEach((b, k) => { show(b, play && !g.demo); b.classList.toggle('flee', flee && !(k ? m.p >= PLACES - 1 : m.p <= 0)); b.classList.toggle('off', k ? m.p >= PLACES - 1 : m.p <= 0); b.classList.toggle('call', live && !snowed && m.wall[cover(m.p)] < ROWS - 1 && !g.learnt.run && !(k ? m.p >= PLACES - 1 : m.p <= 0)); });
     this.root.classList.toggle('snowed', snowed && play); show(this.hint, learn && m.act === DUCK); if (snowed && play) this.tell('Tap, tap, tap!'); else if (learn) this.tell(m.act === UP ? (g.learnt.slide > 60 ? 'Let go to throw!' : 'Slide to aim') : 'Hold to come up'); else if (live && g.learnt.hold < 2 && m.act === UP) this.tell('Let go to throw!'); else this.tell(''); this.badge(m.load);
   }
   /** 3, 2, 1, go! Everybody reads it the right way up. */
@@ -78,9 +79,9 @@ export class Seat {
   shout(text, cls = '') { const e = this.shoutEl; e.textContent = text; e.className = 'sn-shout'; void e.offsetWidth; e.className = 'sn-shout go ' + cls; e.hidden = false; clearTimeout(this.st); this.st = setTimeout(() => { e.hidden = true; }, 1500); }
   got(p, kind) { this.shout(kind === 'tree' ? `Snowed in ${p.name}!` : `Got ${p.name}!`, 'good'); }
   /** Snow in your face, that slides down the glass. */
-  splash(by) {
+  splash(by, lesson = '') {
     const l = this.lens; l.replaceChildren(); for (let k = 0; k < 9; k++) { const e = el('i', ''), s = k ? 12 + Math.random() * 26 : 58; Object.assign(e.style, { left: (k ? Math.random() * 100 : 50) + '%', top: (k ? Math.random() * 78 : 34) + '%', width: s + 'vmin', height: s * (0.8 + Math.random() * 0.4) + 'vmin' }); e.style.setProperty('--r', Math.round(Math.random() * 360) + 'deg'); e.style.setProperty('--d', (Math.random() * 0.25).toFixed(2) + 's'); l.append(e); }
-    clearTimeout(this.lt); this.lt = setTimeout(() => l.replaceChildren(), 2600); if (by) this.shout(`${by.name} got you!`, 'ouch'); this.edges();
+    clearTimeout(this.lt); this.lt = setTimeout(() => l.replaceChildren(), 2600); if (by || lesson) this.shout(by ? `${by.name} got you!` : lesson, 'ouch'); this.edges();
   }
   free() { this.edges(); }
   /** Ready? For people who share a phone. */

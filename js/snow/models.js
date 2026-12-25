@@ -9,7 +9,7 @@ import '../toys/snow.js';
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
 export const TEAM = [0xe0342f, 0x2a9d57]; // Santas and Elves
 export const hexOf = (p) => COLORS[p.color % 8].hex;
-const solid = (g, cast = true) => { const m = new T.Mesh(g, shared); m.castShadow = cast; m.receiveShadow = true; return m; };
+export const solid = (g, cast = true) => { const m = new T.Mesh(g, shared); m.castShadow = cast; m.receiveShadow = true; return m; };
 
 // ---------- many of the same ----------
 const M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(), E = new T.Euler(), INK = new T.Color();
@@ -24,16 +24,17 @@ export class Many {
 // ---------- those who throw ----------
 const HIP = 0.42, JOINTS = [[0, HIP, 0], [0, 0.66, 0], [-0.235, 0.545, 0], [0.235, 0.545, 0], [-0.125, HIP, 0], [0.125, HIP, 0], [-0.05, 0.63, 0.17]], PARENT = [-1, 0, 0, 0, -1, -1, 0], [TORSO, HEAD, ARML, ARMR, LEGL, LEGR, TAIL] = [0, 1, 2, 3, 4, 5, 6];
 /** One shape out of parts that each hang from a bone of their own. */
-function jointed(parts) {
+export function jointed(parts, joints = JOINTS, parent = PARENT) {
+  const place = (b) => { const o = [0, 0, 0]; for (; b >= 0; b = parent[b]) for (let i = 0; i < 3; i++) o[i] += joints[b][i]; return o; };
   const all = parts.map(bake), n = all.reduce((k, g) => k + g.attributes.position.count, 0), out = new T.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), surf = new Uint8Array(n * 4), bone = new Uint8Array(n * 4), much = new Uint8Array(n * 4), idx = []; let at = 0;
-  all.forEach((g, b) => { const c = g.attributes.position.count, j = JOINTS[b], p = PARENT[b] < 0 ? [0, 0, 0] : JOINTS[PARENT[b]]; g.translate(j[0] + p[0], j[1] + p[1], j[2] + p[2]); pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3); col.set(g.attributes.color.array, at * 3); surf.set(g.attributes.surf.array, at * 4); for (let i = 0; i < c; i++) { bone[(at + i) * 4] = b; much[(at + i) * 4] = 255; } const I = g.index.array, end = g.drawRange.count === Infinity ? I.length : g.drawRange.count; for (let i = 0; i < end; i++) idx.push(at + I[i]); at += c; g.dispose(); });
+  all.forEach((g, b) => { const c = g.attributes.position.count; g.translate(...place(b)); pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3); col.set(g.attributes.color.array, at * 3); surf.set(g.attributes.surf.array, at * 4); for (let i = 0; i < c; i++) { bone[(at + i) * 4] = b; much[(at + i) * 4] = 255; } const I = g.index.array, end = g.drawRange.count === Infinity ? I.length : g.drawRange.count; for (let i = 0; i < end; i++) idx.push(at + I[i]); at += c; g.dispose(); });
   out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3)); out.setAttribute('color', new T.BufferAttribute(col, 3)); out.setAttribute('surf', new T.BufferAttribute(surf, 4, true)); out.setAttribute('skinIndex', new T.BufferAttribute(bone, 4)); out.setAttribute('skinWeight', new T.BufferAttribute(much, 4, true)); out.setIndex(idx); return out;
 }
 const HAT = { 3: 0.9 };
-/** Somebody in a warm coat. p: the player; t: which team, or null. All of it is one shape with bones. */
+/** Somebody in a warm coat. p: the player; t: which team, or null; coat: another colour than that of the team. All of it is one shape with bones. */
 export class Fighter {
-  constructor(p, t) {
-    const own = hexOf(p), cloth = t === null ? own : TEAM[t], elf = t === 1, neck = t === null ? 0xfff3df : own, hat = hatOn(p.hat, 0, 0, 0)[0][0], size = 0.6 * (HAT[p.hat % 8] || 1), arm = [['sn-arm', cloth], ['sn-mitt', neck]];
+  constructor(p, t, coat = 0) {
+    const own = hexOf(p), cloth = coat || (t === null ? own : TEAM[t]), elf = t === 1, neck = t === null ? 0xfff3df : own, hat = hatOn(p.hat, 0, 0, 0)[0][0], size = 0.6 * (HAT[p.hat % 8] || 1), arm = [['sn-arm', cloth], ['sn-mitt', neck]];
     const parts = [[[elf ? 'sn-tunic' : 'sn-coat', cloth], ['sn-scarf', neck, [0, 0.64, 0]]], [['sn-head'], ['sn-grin'], [hat, null, [0, 0.39, 0.015], [0.04, 0, 0], size], ...(t === 0 ? [['sn-beard']] : elf ? [['sn-ears']] : [])], arm.map(([n, c]) => [n, c, [0, 0, 0], [0, 0, 0], [-1, 1, 1]]), arm, [['sn-leg']], [['sn-leg']], [['sn-tail', neck]]];
     const g = jointed(parts.map((l, k) => (k === ARML ? arm.map(([n, c]) => [toy(n, c).clone().rotateY(PI), c]) : l))), bones = JOINTS.map((j) => { const b = new T.Bone(); b.position.set(...j); return b; }); PARENT.forEach((q, k) => { if (q >= 0) bones[q].add(bones[k]); });
     this.root = new T.Group(); this.mesh = new T.SkinnedMesh(g, shared); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; for (const k of [TORSO, LEGL, LEGR]) this.mesh.add(bones[k]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new T.Skeleton(bones)); this.b = bones; this.root.add(this.mesh);
@@ -41,9 +42,9 @@ export class Fighter {
     this.snow = solid(bake([['sn-mound'], ['sn-scarf', neck, [0, 0.72, 0], [0, 0, 0], [1.45, 1.1, 1.45]], [hat, null, [0.02, 1.2, 0.03], [0, 0, -0.14], size * 1.1]])); this.eyes = new T.Mesh(toy('sn-pupils'), shared); this.snow.add(this.eyes); this.snow.visible = false; this.root.add(this.snow);
     this.yaw = 0; this.crouch = 1; this.wag = 0; this.hand = new T.Vector3(); this.off = Math.random() * 9; this.lean = 0; this.grow = 0; this.squash = 0;
   }
-  /** s: { up 0..1, wind (seconds since they came up), thrown (seconds since the throw, or -1), pack 0..1, run (-1, 0, 1), stride, yaw, pitch, cheer 0..1, sad, both (a big thing in both hands), t, dt } */
+  /** s: { up 0..1, wind (seconds since they came up), thrown (seconds since the throw, or -1), pack 0..1, run (-1, 0, 1), stride, yaw, pitch, cheer 0..1, sad, both (a big thing in both hands), dash 0..1 (runs straight ahead), t, dt } */
   pose(s) {
-    const b = this.b, t = s.t + this.off, up = s.up, low = 1 - up, breathe = Math.sin(t * 2.6), fast = Math.min(1, s.dt * 18), hop = s.cheer ? Math.abs(Math.sin(t * 6.5)) * 0.32 * s.cheer : 0, running = Math.abs(s.run), step = Math.sin(s.stride * 13) * running;
+    const b = this.b, t = s.t + this.off, up = s.up, low = 1 - up, breathe = Math.sin(t * 2.6), fast = Math.min(1, s.dt * 18), hop = s.cheer ? Math.abs(Math.sin(t * 6.5)) * 0.32 * s.cheer : 0, running = Math.max(Math.abs(s.run), s.dash || 0), step = Math.sin(s.stride * 13) * running;
     this.squash += (0 - this.squash) * Math.min(1, s.dt * 9); this.mesh.scale.set(1 - this.squash * 0.4, 1 + this.squash, 1 - this.squash * 0.4);
     let wind = up * clamp(s.wind / 0.16, 0, 1), swing = s.thrown >= 0 ? clamp(s.thrown / 0.085, 0, 1) : 0, twist = wind * 0.55 * (1 - swing) - swing * 0.6; if (s.both) twist *= 0.2;
     const hip = mix(0.24, HIP + 0.05, up) + hop + breathe * 0.006 * (1 + low) + Math.abs(step) * 0.05; b[TORSO].position.y = hip; b[TORSO].rotation.set(mix(-0.42, 0.13 * wind * (1 - swing) - 0.34 * swing, up) - running * 0.2, -twist, -s.run * 0.22 + (this.lean += (s.tilt || 0 - this.lean) * fast) * 0, 'YXZ');
@@ -118,7 +119,7 @@ function makeGround(look, pool, forts) {
 }
 export const makeCrowd = () => [0x3f9ff0, 0xe0342f].map((c) => new Many(toy('sn-penguin', c), 10, { cast: false }));
 /** A soft light around every lamp. */
-function halos(list, strong) {
+export function halos(list, strong) {
   const g = new T.BufferGeometry(), c = new T.Color(); g.setAttribute('position', new T.Float32BufferAttribute(list.flatMap((p) => p.slice(0, 3)), 3)); g.setAttribute('size', new T.Float32BufferAttribute(list.map((p) => p[3]), 1)); g.setAttribute('ink', new T.Float32BufferAttribute(list.flatMap((p) => c.set(p[4]).toArray()), 3));
   const o = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { strong: { value: strong }, tall: { value: 900 } },
     vertexShader: 'attribute float size;attribute vec3 ink;varying vec3 vInk;uniform float tall;void main(){vInk=ink;vec4 m=modelViewMatrix*vec4(position,1.);m.xyz*=1.-1.2/max(1.,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=min(256.,tall*abs(projectionMatrix[1][1])*.5*size/max(1.,-m.z));}',

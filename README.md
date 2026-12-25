@@ -158,12 +158,13 @@ Everybody has a wall of snow on the village square, and somebody else to throw a
 - **The sleigh brings presents.** Hit one for an ice ball that goes through walls, a giant snowball that rolls over everything, or a snow blower that throws five at once.
 - **Look up.** There is snow in the tree behind everybody. Hit it, and it comes down on whoever stands under it.
 - **A tie?** Then comes the golden snowball: the first hit wins the round.
+- **Storm the fort** is the third way to play: all of you together against a giant snowman who took the Christmas presents. Break down his wall, run on to the courtyard, and then beat the giant himself, before the children wake up. He shows what he is up to. Run when he lifts a big snowball, duck when he jumps, throw into his mouth when he takes a deep breath, and hit his nose when he sees stars. A friend under the snow? Tap the button and your ball digs them out. If everybody is snowed under, he blows you back a bit. It is as hard for one as for eight, and in the lobby you choose how strong the giant is.
 - **One phone:** two people lay it flat between them and each have a half, or sit next to each other and hold it sideways. With more people you take turns, two at a time.
 - **With a keyboard:** hold the space bar to come up, aim with the arrows, let go to throw. A and D run.
 - **For beginners:** *Help me aim* pulls the ball towards the nearest of the others, and 💪 gives someone snowballs that hit more easily and less time under the snow.
 - In the Family Cup, whoever has the most hits earns the 2 extra points.
 
-What the special snowballs do is in `KINDS` in `js/snow/sim.js`, how clever the elves are in `LEVELS` in `js/snow/bot.js`, and the toys are modelled in `art/snow.py`.
+What the special snowballs do is in `KINDS` in `js/snow/sim.js`, how clever the elves are in `LEVELS` in `js/snow/bot.js`, and the toys are modelled in `art/snow.py`. How strong the giant is, is in `LEVELS` in `js/snow/fort.js`, and he and his castle are modelled in `art/fort.py`: a phone fetches those only when somebody storms the fort.
 
 ### Tips for hosts
 
@@ -376,6 +377,9 @@ Snowball Fight:
 | `js/snow/play.js`, `js/snow/seat.js`, `css/snow.css` | The match on this phone, and one seat of it: a finger, a view, a score and the snow on the glass. |
 | `js/snow/view.js`, `js/snow/models.js` | The square and its village, the people, the cameras over their shoulders, and everything that crumbles. |
 | `js/snow/sounds.js` | What snow sounds like, in a wall, in a tree and in your face. |
+| `js/snow/fort.js` | Storm the fort, the rules: the three stages, what the giant does and when, and what a ball does to him, his wall and his elves. |
+| `js/snow/siege.js`, `js/snow/mates.js` | The referee of the fort: from stage to stage, being blown back, turns on a shared phone. And the elves, both his and ours. |
+| `js/snow/storm.js`, `js/snow/castle.js` | The fort on this phone: what the screen says and who needs help. And the castle and the giant, as you see them. |
 
 ### Models
 
@@ -417,7 +421,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/sled.e2e.cjs` | Sled bumping: leaning, dashing and rolling a snowball with real fingers and with a keyboard, each seen in the very next picture, four thumbs on one phone, and three phones that must agree on where a bump ends. |
 | `tests/curl.e2e.cjs` | Curling: throwing straight and bent, and sweeping, with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |
-| `tests/snow.e2e.cjs` | Snowball Fight: up in the very next picture, aiming, throwing, running and shaking off snow with real fingers, two people at one phone at the same time, three who take turns, and three phones with somebody who comes in halfway. |
+| `tests/snow.e2e.cjs` | Snowball Fight: up in the very next picture, aiming, throwing, running and shaking off snow with real fingers, two people at one phone at the same time, three who take turns, and three phones with somebody who comes in halfway. And the fort, from the wall to the presents. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.

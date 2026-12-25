@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38", "fort": "47a2105b"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -393,5 +393,29 @@ export const SHEETS = {
     "sledcount": [0.376, 23.2658, 0.5408],
     "sledgo": [0.546, 23.8766, 1.1398],
     "sledslide": [0.101, "loop", 25.1464, 1.6]
+  },
+  "fort": {
+    "gigrumble": [0.373, 0.25, 1.1158],
+    "gilift": [0.339, 1.4358, 1.3488],
+    "giheave": [0.457, 2.8546, 0.7676],
+    "giinhale": [0.235, 3.6923, 1.9554],
+    "giblow": [0.555, 5.7177, 1.5261],
+    "gistomp": [0.923, 7.3138, 1.2063],
+    "giboom": [0.837, 8.5901, 0.9586],
+    "gidizzy": [0.245, 9.6187, 1.6956],
+    "gibonk": [0.681, 11.3843, 0.4337, 11.888, 0.3934, 12.3514, 0.3944],
+    "ginose": [0.577, 12.8158, 0.6054, 13.4912, 0.6073],
+    "gipfff": [0.706, 14.1685, 0.1932, 14.4317, 0.1936],
+    "gigulp": [0.484, 14.6952, 0.3985, 15.1637, 0.3985],
+    "gichoke": [0.51, 15.6322, 1.0761],
+    "gilaugh": [0.484, 16.7784, 1.6278],
+    "gimelts": [0.375, 18.4762, 1.9032],
+    "gihug": [0.525, 20.4493, 2.1989],
+    "icehit": [0.564, 22.7183, 0.2764, 23.0647, 0.2683, 23.403, 0.2661],
+    "icefall": [0.475, 23.739, 0.7022, 24.5112, 0.7273],
+    "breach": [0.672, 25.3085, 1.8306],
+    "elfdown": [0.316, 27.2091, 0.7062, 27.9853, 0.7062, 28.7615, 0.7042],
+    "dugout": [0.374, 29.5357, 0.4563, 30.062, 0.4469],
+    "rooster": [0.289, 30.579, 1.3868]
   }
 };

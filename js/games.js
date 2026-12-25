@@ -282,12 +282,11 @@ export const GAMES = {
     Referee: SnowHost, Play: SnowFight, View: SnowView,
     need: 'Need a player', boost: 'snowballs that hit more easily, and less time under the snow',
     help: ['Help me aim (for beginners)', 'Help them aim'],
-    teams: (set) => set.sides,
-    options: () => [
-      ['sides', 'Play', [[true, 'Santas v Elves'], [false, 'Everyone for themselves']]],
-      ['snowSecs', 'Time for each round', [[60, '1 min'], [90, '1½ min'], [120, '2 min']]],
-      ['bouts', 'Rounds', [[1, '1'], [3, 'Best of 3'], [5, 'Best of 5']]],
-      ['treats', 'Surprises from the sleigh', [[true, 'On'], [false, 'Off']]],
+    teams: (set) => set.sides === true,
+    options: (set) => [
+      ['sides', 'Play', [[true, 'Santas v Elves'], [false, 'Everyone for themselves'], ['fort', 'Storm the fort']]],
+      ...(set && set.sides === 'fort' ? [['fortHard', 'The giant', [['easy', 'Easy'], [undefined, 'Normal'], ['hard', 'Hard']]], ['treats', 'Surprises from the elves', [[true, 'On'], [false, 'Off']]]]
+        : [['snowSecs', 'Time for each round', [[60, '1 min'], [90, '1½ min'], [120, '2 min']]], ['bouts', 'Rounds', [[1, '1'], [3, 'Best of 3'], [5, 'Best of 5']]], ['treats', 'Surprises from the sleigh', [[true, 'On'], [false, 'Off']]]]),
     ],
     tips: ['Everybody has a wall of snow. Hold a finger anywhere: you come up and aim. Let go: you throw, and duck again. Every hit is a point, and whoever is hit is a snowman for a moment.',
       ['Behind your wall you are safe.', 'Up you are not. So do not stand there for too long.'],
@@ -296,6 +295,8 @@ export const GAMES = {
       ['Hit?', 'Tap, tap, tap to shake the snow off sooner.'],
       ['The sleigh', 'brings a present. Hit it for an ice ball that goes through walls, a giant snowball that rolls over everything, or a snow blower.'],
       ['Look up.', 'Hit the snow in the tree behind somebody and it comes down on whoever stands under it.'],
+      ['Storm the fort:', 'all of you against a giant snowman who took the presents. Break down his wall, run on, and beat him before the children wake up. He shows what he is up to: run away from a big snowball, duck when he jumps, and throw into his mouth when he takes a deep breath. When he sees stars, hit his nose!'],
+      ['A friend under the snow?', 'Then there is a button to help: your snowball digs them out.'],
       ['Two on one phone?', 'Lay it flat between you: each of you has a half. With more people you take turns, two at a time.'],
       ['A tie?', 'Then the golden snowball decides: the first hit wins.'],
       ['With a keyboard:', 'hold space to come up, aim with the arrow keys, let go to throw. A and D run.']],

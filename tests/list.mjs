@@ -43,7 +43,7 @@ add('browser', 'ice', ['ice solo', 'ice solo 740,360', 'ice shared', 'ice net', 
 add('browser', 'drop', ['drop solo', 'drop sideways', 'drop shared', 'drop net', 'mishap drop']);
 add('browser', 'sled', ['sled solo', 'sled solo 740,360', 'sled shared', 'sled net', 'mishap sled']);
 add('browser', 'stack', ['stack fingers', 'stack table', 'stack clouds', 'mishap stack']);
-add('browser', 'snow', ['snow fingers', 'snow table', 'snow friends', 'mishap snow']);
+add('browser', 'snow', ['snow fingers', 'snow table', 'snow friends', 'snow fort', 'mishap snow']);
 add('browser', EVERY, ['sound games']);
 add('browser', EVERY + ' check', ['safety check', 'scroll 360,640', 'scroll 740,360']);
 add('browser', 'check', ['safety old']);
