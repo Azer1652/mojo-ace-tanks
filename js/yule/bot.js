@@ -25,7 +25,8 @@ function plan(T, i, m, dt, dice = Math.random) {
   const move = (a, v) => { out.ahead += Math.cos(a - h.a) * v; out.side += Math.sin(a - h.a) * v; }, look = (a) => { const d = turn(a - h.a), s = V.turn * dt; h.a = turn(h.a + Math.max(-s, Math.min(s, d))); return Math.abs(turn(a - h.a)); };
   // Out of the way of whatever comes flying.
   for (const s of W.shots) { const p = along(s, W.k), dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy), t = dx * s.dx + dy * s.dy; if (t < 0 || d > (s.blast ? 8 : 6)) continue; const off = dx * s.dy - dy * s.dx; if (Math.abs(off) < (s.blast || 0.8) && m.level !== 'easy') { move(Math.atan2(s.dy, s.dx) + (off > 0 ? -1.57 : 1.57), 0.9); break; } }
-  const friend = T.men.find((o, k) => k !== i && o.down && !o.out && Math.hypot(o.h.x - h.x, o.h.y - h.y) < 14);
+  // Whoever is near helps a fallen friend. If nobody is near a person, the nearest elf comes running from further away.
+  const nearest = (o, d) => !T.men.some((q, k) => k !== i && q.bot && !q.down && !q.out && d_(q.h, o.h) < d), friend = T.men.find((o, k) => { if (k === i || !o.down || o.out) return false; const d = d_(o.h, h); return d < 14 || (!o.bot && d < 30 && nearest(o, d)); });
   if (foe) {
     const a = Math.atan2(foe.y - h.y, foe.x - h.x), off = look(a), d = Math.hypot(foe.x - h.x, foe.y - h.y); if (m.since > V.late && off < V.sharp + foe.r / d * 0.5 && dice() < V.trigger) out.fire = true;
     const thick = KINDS[foe.kind].hp > 110, many = W.foes.filter((f) => f.act !== 'gone' && f.act !== 'sleep' && d_(f, foe) < 4).length, shut = shielded(foe, h.x, h.y);

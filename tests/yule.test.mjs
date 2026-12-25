@@ -118,3 +118,14 @@ test('buttons, closets and things that happen', () => {
     host.fromPlayer('Tom', { t: 'take', n: host.S.id, k: F.things.find((t) => t.kind === 'K').id }); assert.ok(F.doors.filter((d) => d.on === 'K').every((d) => host.W.open.includes(d.id)) && host.W.foes.length > m, 'the closets open, and they were not empty'); assert.equal(e.events('did').length, 3);
   } finally { e.end(); }
 });
+
+test('two people and two elves: nobody stays wrapped up, and an elf comes running', () => {
+  for (const [far, both] of [[4, false], [4, true], [20, false], [20, true]]) {
+    const { host, on, me, events, end } = night(['a', 'b'], ['normal', 'normal'], { net: true, set: { mood: 'lively' } }); try {
+      for (const id of ['a', 'b']) host.fromPlayer(id, { t: 'here', n: host.S ? host.S.id : 0 }); host.start(); for (const id of ['a', 'b']) host.fromPlayer(id, { t: 'here', n: host.S.id }); on(9000, () => { me('a'); me('b'); }); assert.equal(host.phase, 'play'); for (const f of host.W.foes) if (!KINDS[f.kind].boss) f.act = 'gone';
+      const [a, b, one, two] = host.men, spot = { ...a.h }; Object.assign(b.h, { x: spot.x + (both ? 1 : 2), y: spot.y - (both ? 0 : far) }); Object.assign(one.h, { x: spot.x - 1, y: spot.y - far, z: floorAt(host.L, spot.x, spot.y - far) }); Object.assign(two.h, { x: spot.x + 1, y: spot.y - far, z: floorAt(host.L, spot.x, spot.y - far) }); host.fell(0); if (both) host.fell(1);
+      let t = 0, up = 0; on(12000, () => { t += 50; if (t % 1000 === 0) { me('a'); me('b'); } if (!up && !a.down && !b.down) up = t; }); // a phone under all that paper only says that it is still there
+      assert.ok(up && up < 9500, `${far} m, ${both ? 'both' : 'one'}: up after ${up} ms`); assert.ok(events('up').some((e) => e.by >= 2), 'thanks to an elf');
+    } finally { end(); }
+  }
+});
