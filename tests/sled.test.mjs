@@ -73,6 +73,12 @@ test('a round on several phones looks the same on all of them, and your own sled
   const home = all([host, L(25), L(25)], { elves: 1 }); assert.ok(pct(home.own, 0.99) < 0.06, `own ${pct(home.own, 0.99)}`); assert.ok(pct(home.others, 0.9) < 0.08 && pct(home.others, 0.99) < 0.3, `others ${pct(home.others, 0.9)}, ${pct(home.others, 0.99)}`); assert.equal(home.ghosts, 0, 'nobody falls and then did not');
   const far = all([host, L(80), L(80, 60, 0.08), L(60)]); assert.ok(pct(far.others, 0.5) < 0.08 && pct(far.others, 0.9) < 0.4, `far away ${pct(far.others, 0.5)}, ${pct(far.others, 0.9)}`); assert.ok(far.ghosts / far.falls < 0.12, `${far.ghosts} of ${far.falls}`);
 });
+test('a phone that stood still listens to your thumb again at once, although an elf was steering', () => {
+  const L = quiet(), spots = places(L, 2), men = plain(2), R = new Tape(L, spots, men, SLIP), F = new Phone(new Tape(L, spots, men, SLIP), [0], { clock: 0, at: 0 }), none = () => {}, news = (at, a) => { const t = Math.floor((at * TPS) / 1000); R.to(t); R.settle(t - 18); F.hear({ ...R.say(), a }, at); };
+  let at = 0; for (; at < 1500; at += 16) { F.run(at, none); if (at % 96 === 0) news(at, 0); } for (; at < 3500; at += 100) news(at, at > 2500 ? 1 : 0); // two seconds without a picture
+  let pressed = 0; const dash = (i, t) => { if (!pressed) { pressed = t; F.press(i, t, DASH); } }; F.run(at, dash); assert.ok(pressed > (at * TPS) / 1000 - 4, 'it counts from now on, not from back then'); assert.ok(F.T.now.s[0].wind > 0, 'and is seen at once');
+  news(at + 5, 1); F.run(at + 16, none); assert.ok(F.T.now.s[0].wind > 0, 'old news about the elf does not take it back'); for (let k = 32; k <= 896; k += 16) F.run(at + k, none); news(at + 900, 1); F.run(at + 912, none); assert.equal(F.T.ins[0].length, 0, 'but when he goes on saying so, it is the elf who steers');
+});
 test('a dash shows in the very next picture, and the others hear of it in time', () => {
   const L = quiet(), spots = places(L, 2), F = new Phone(new Tape(L, spots, plain(2), SLIP), [0], { clock: 0, at: 0 }); let w = 0, at = 0; for (at = 0; at < 1000; at += 16) F.run(at, () => {}); assert.ok(F.T.now.t > 55); F.run((at += 16), (i, k) => { if (!w) { w = 1; F.press(0, k, E + DASH); } }); assert.ok(F.ev.some((e) => e[0] === 'duck' && e[2] === 0), 'it ducks at once'); assert.ok(F.word(0, F.ran).some((q) => q[1] === E + DASH), 'and it is told');
 });

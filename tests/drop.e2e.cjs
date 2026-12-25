@@ -34,7 +34,9 @@ test(async (b) => {
     // A short tap lets one go; it falls, and the sack has one less.
     await tap(p, W * 0.3, H * 0.6); await until('a present falls', async () => (await drops()) === 1, 5000); assert.ok((await st(p)).sack[0] <= 5); await until('the finger is gone', async () => (await st(p)).hand === '', 5000);
     // So does a slow finger, also when the phone hangs while it is down.
-    await high(p); { const n = await drops(); await T(p, 'touchStart', [[W * 0.3, H * 0.6]]); await p.waitForTimeout(330); await letGo(p); await until('a slow finger drops one too', async () => (await drops()) === n + 1, 5000); }
+    await high(p); { // on a slow computer a third of a second may take so long that it is no tap any more: then once more
+      const slow = async () => { await high(p); const n = await drops(); await T(p, 'touchStart', [[W * 0.3, H * 0.6]]); await p.waitForTimeout(330); await letGo(p); return until('one more', async () => (await drops()) > n, 3000).then(async () => { assert.equal(await drops(), n + 1, 'and only one'); return true; }, () => false); };
+      await until('a slow finger drops one too', slow, 20000); }
     // Flying with one thumb, and the other finger taps: it drops at once, and the first one keeps flying.
     await high(p); await p.waitForTimeout(300); const n = await drops(); await drag(p, W * 0.3, H * 0.5, 0, 25); const b1 = [W * 0.6, H * 0.6]; await T(p, 'touchStart', [[W * 0.3, H * 0.5 + 25], b1]); await until('the second finger drops', async () => (await drops()) === n + 1, 5000); await lift(p, 1, ...b1); a = await me(p); await T(p, 'touchMove', [[W * 0.3, H * 0.5 + 45]]); await T(p, 'touchMove', [[W * 0.3, H * 0.5 + 60]]); await until('still flying', async () => (await me(p)).ty < a.ty - 0.4, 5000); await letGo(p); assert.equal(await drops(), n + 1, 'and lifting that one drops nothing'); console.log('ok fingers');
     // How long it takes before you see it: one picture.

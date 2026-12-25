@@ -15,7 +15,7 @@ test(async (b) => {
   if (part === 'check') {
     const p = await open(); await p.goto(HOME); await p.waitForSelector('#home:not([hidden])'); await p.click('#b-check'); let seen = '', at = Date.now(); // it may take as long as it likes, as long as it gets on
     for (;;) { const [done, now] = await p.evaluate(() => [!!(window.__check && window.__check.done), document.body.innerText]).catch(() => [false, '']); if (done) break; if (now !== seen) { seen = now; at = Date.now(); } assert.ok(Date.now() - at < 90000, 'the Check page stands still at: ' + seen); await p.waitForTimeout(250); }
-    const r = await p.evaluate(() => window.__check.results); console.log(JSON.stringify(r, null, 1));
+    const r = await p.evaluate(() => window.__check.results); console.log(JSON.stringify(r, null, 1), await p.evaluate(() => JSON.stringify(window.__check.out.log)));
     for (const k of ['rules', 'games', 'store', 'server', 'link']) assert.equal(r[k].state, 'ok', k + ': ' + r[k].text);
     assert.notEqual(r.draw.state, 'bad'); assert.equal(await p.locator('#list li').count(), 7); await p.click('#sound'); if (process.argv[3]) { await p.setViewportSize({ width: 390, height: 900 }); await p.screenshot({ path: process.argv[3] + '/check.png' }); }
 

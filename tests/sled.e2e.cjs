@@ -37,11 +37,13 @@ test(async (b) => {
     await ready(p, me); await home(p, me); const from = await still(p, me); // Down and up are sent together: on a slow computer they would come so far apart that it is no tap any more.
     const dashed = async () => { await Promise.all([T(p, 'touchStart', [[W * 0.5, H * 0.24]]), letGo(p)]); return until('a dash', async () => { const m = await man(p, me); return m.cool > 40 && m.z > from.z + 1; }, 5000).catch(async () => { await home(p, me); await ready(p, me); return false; }); };
     await until('a tap dashes', dashed, 40000); await home(p, me); await ready(p, me); await T(p, 'touchStart', [[W * 0.4, H * 0.5]]); await p.waitForTimeout(500); await letGo(p); await p.waitForTimeout(400); assert.ok((await man(p, me)).cool <= 0, 'holding on is no dash'); console.log('ok fingers');
-    // How long it takes before you see it: one picture. The same for the dash.
+    // How long it takes before you see it: one picture. The same for the dash. And also when this phone has just stood still for so long that an elf was steering.
+    for (const stall of [0, 1500]) {
+    await home(p, me); await ready(p, me); if (stall) await p.evaluate((ms) => new Promise((ok) => { const raf = window.requestAnimationFrame, held = []; window.requestAnimationFrame = (f) => held.push(f); setTimeout(() => { window.requestAnimationFrame = raf; held.forEach((f) => raf(f)); ok(); }, ms); }), stall);
     const quick = await p.evaluate(async ([x, y]) => {
       const g = window.__game.game, cv = g.view.canvas, me = g.own[0], f = g.frame, ev = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { pointerId: 77, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y })), count = (seen) => { let n = 0; return new Promise((ok) => { g.frame = function (dt) { f.call(g, dt); n++; if (seen(g.men[me]) || n > 90) { g.frame = f; ok(n); } }; }); };
       let out = count((m) => Math.hypot(m.lx, m.lz) > 0.3); ev(cv, 'pointerdown', x, y); ev(cv, 'pointermove', x, y + 50); const lean = await out; ev(cv, 'pointercancel', x, y + 50); out = count((m) => m.wind > 0 || m.hot > 0); ev(g.dashEl, 'pointerdown', 0, 0); const duck = await out; ev(g.dashEl, 'pointerup', 0, 0); return [lean, duck];
-    }, [W * 0.3, H * 0.6]); assert.ok(quick[0] <= 2 && quick[1] <= 3, `after ${quick} pictures`);
+    }, [W * 0.3, H * 0.6]); assert.ok(quick[0] <= 2 && quick[1] <= 3, `after ${quick} pictures, having stood still for ${stall} ms`); }
     // The keys do the same.
     await home(p, me); let s = await still(p, me); await ready(p, me); await p.keyboard.down('ArrowUp'); await until('keys steer', async () => (await man(p, me)).z > s.z + 0.6, 10000); await p.keyboard.up('ArrowUp'); await home(p, me); await p.keyboard.press('Space'); await until('the space bar dashes', async () => (await man(p, me)).cool > 40, 8000); console.log('ok keys');
     // Straight on, over the edge. The elf that is left gets the round, unless more of them are.

@@ -4,12 +4,13 @@ import { trial } from './trial.js';
 import { unlock, sfx, sound } from './audio.js';
 
 const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const within = (p, ms, why) => Promise.race([p, sleep(ms).then(() => { throw new Error(why); })]);
+/** Waits for p, but no longer than this. Seconds in which this phone itself stood still do not count: nobody could have answered then. */
+const within = (p, ms, why) => { let left = ms, was = performance.now(), eye; return Promise.race([p, new Promise((_, no) => { eye = setInterval(() => { const t = performance.now(); left -= Math.min(500, t - was); was = t; if (left <= 0) no(new Error(why)); }, 200); })]).finally(() => clearInterval(eye)); };
 /** For work that may take as long as it likes, as long as it gets on: run(tick) calls tick() with every step. Only a single step that takes too long is a problem. */
 const moving = (run, ms, why) => { let last = performance.now(), eye; const late = () => { if (performance.now() - last > ms) throw new Error(why); }; return Promise.race([run(() => { late(); last = performance.now(); }), new Promise((_, no) => { eye = setInterval(() => { try { late(); } catch (e) { no(e); } }, 500); })]).finally(() => clearInterval(eye)); };
 /** What matches 1 to 12 must come to on every phone. tests/sim.test.mjs keeps this up to date. */
 export const FINGERPRINT = 1601478200;
-const out = {}, peers = [];
+const out = { log: [] }, peers = [];
 
 const CHECKS = [
   { id: 'rules', name: 'Same battle as everyone else', run: async () => {
@@ -41,7 +42,7 @@ const CHECKS = [
     try { localStorage.setItem('mat-check', 'x'.repeat(200000)); localStorage.removeItem('mat-check'); } catch { return { meh: 'This looks like a private window. You can play, but after a reload the game will not know you. Use a normal window, above all to host.' }; }
     return 'After a reload you can carry on.';
   } },
-  { id: 'server', name: 'Introductions server', run: async () => { const t = performance.now(); out.a = await within(open(), 15000, NO_SERVER); return `Answered in ${((performance.now() - t) / 1000).toFixed(1)} s.`; } },
+  { id: 'server', name: 'Introductions server', run: async () => { const t = performance.now(); for (let k = 0; !out.a; k++) try { out.a = await within(open(), 12000, NO_SERVER); } catch (e) { out.log.push(`${e.message.slice(0, 20)} after ${((performance.now() - t) / 1000).toFixed(1)} s`); if (k || e.message !== NO_SERVER) throw e; await sleep(1000); /* one hiccup is no reason to send everybody home */ } return `Answered in ${((performance.now() - t) / 1000).toFixed(1)} s.`; } },
   { id: 'link', name: 'Phone-to-phone connection', run: async () => { const t = performance.now(); await talk(false); return `Sent a whole match across in ${((performance.now() - t) / 1000).toFixed(1)} s.`; } },
   { id: 'far', name: 'Playing from another network', run: async () => {
     const seen = await gather(), types = new Set(seen.map((c) => c.type)); out.kinds = [...types];
@@ -59,7 +60,7 @@ const NO_SERVER = 'No answer. Check the internet connection. If other phones hav
 function open(relay) {
   return new Promise((ok, no) => {
     const o = peerOptions(); if (relay) o.config = { iceServers: ICE_SERVERS, iceTransportPolicy: 'relay' };
-    const p = new window.Peer(o); peers.push(p); p.on('open', () => ok(p)); p.on('error', (e) => no(new Error(e.type === 'browser-incompatible' ? 'This browser cannot connect to other phones.' : NO_SERVER)));
+    const p = new window.Peer(o); peers.push(p); p.on('open', () => ok(p)); p.on('error', (e) => { out.log.push(e.type + ': ' + e.message); no(new Error(e.type === 'browser-incompatible' ? 'This browser cannot connect to other phones.' : NO_SERVER)); });
   });
 }
 /** Two connections on this phone find each other the way two phones would, and send a match there and back. */
