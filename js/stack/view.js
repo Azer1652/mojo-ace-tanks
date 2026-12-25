@@ -25,7 +25,7 @@ export class View extends Scene3D {
   /** A new match, or somebody more in this one. */
   setMatch(M) {
     if (this.id !== M.id) {
-      this.id = M.id; const look = SKY[['dusk', 'night', 'day'][Math.abs(M.id) % 3]]; if (this.look !== look) { this.look = look; this.mood({ ...look, sunI: look.sunI * 1.05 }); this.sun.position.set(look.dir[0] > 0 ? 17 : -17, 34, 26); this.strip(this.stage); this.stage.clear(); this.stage.add(makeVillage(look, 11)); this.clouds = makeClouds(look.cloud); this.stage.add(this.clouds); }
+      this.id = M.id; this.unseen = true; const look = SKY[['dusk', 'night', 'day'][Math.abs(M.id) % 3]]; if (this.look !== look) { this.look = look; this.mood({ ...look, sunI: look.sunI * 1.05 }); this.sun.position.set(look.dir[0] > 0 ? 17 : -17, 34, 26); this.strip(this.stage); this.stage.clear(); this.stage.add(makeVillage(look, 11)); this.clouds = makeClouds(look.cloud); this.stage.add(this.clouds); }
       for (const p of this.people.values()) { this.strip(p.root); this.scene.remove(p.root); p.tag.remove(); } this.people.clear(); this.fresh(); this.focus = 7; this.far = 1.25; this.turned = 0;
       for (const r of this.records) if (r) { this.scene.remove(r.o); this.strip(r.o); } this.records = [];
     }
@@ -73,6 +73,7 @@ export class View extends Scene3D {
     const top = this.presents(dt, g); this.bearer(dt, g, top); this.crowd(dt, g, top); this.watch(dt, g, top);
     for (const r of this.records) if (r) { r.y = lerp(r.y, r.to, near(6, dt)); r.o.position.y = r.y; r.o.rotation.z = Math.sin(this.time * 3 + r.to) * 0.05; }
     if (this.clouds) this.clouds.userData.drift(this.time); this.flakes.material.uniforms.t.value = this.time;
+    if (this.unseen) { this.unseen = false; this.r.compile(this.scene, this.camera); } // also what cannot be seen yet: the avalanche should not begin with a hiccup
     this.stepParticles(dt); if (this.dome) { const c = this.camera.position; this.dome.position.set(c.x, c.y - Math.max(0, c.y - 5) * 1.3, c.z); } this.draw(); this.labels(g); this.placeFloaters(dt); this.adapt(dt);
   }
   presents(dt, g) {
@@ -125,10 +126,10 @@ export class View extends Scene3D {
         else {
           if (!b.vx) { b.vx = -this.tip * (2.5 + chance(8, b.i) * 3.5); b.vy = 2.5; b.vz = (chance(9, b.i) - 0.3) * 3; b.w = -this.tip * (chance(10, b.i) - 0.1) * -5; }
           b.vy -= 26 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.turn += b.w * dt; high = Math.max(high, b.y);
-          if (b.y < GROUND + b.K.low) { b.y = GROUND + b.K.low; if (b.vy < -3) { this.burst(b.x, GROUND + 0.1, b.z, 7, 3, [0xffffff], { life: 0.5, size: 0.3, g: 8, up: 1 }); this.onThud && this.onThud(-b.vy); } b.vy *= -0.25; b.vx *= 0.6; b.vz *= 0.6; b.w *= 0.5; }
+          if (b.y < GROUND + b.K.low) { b.y = GROUND + b.K.low; if (b.vy < -3) { this.burst(b.x, GROUND + 0.1, b.z, 7, 3, [0xffffff], { life: 0.5, size: 0.3, g: 8, up: 1 }); this.onThud && this.onThud(-b.vy); } if (b.swept) b.vy = 3 + Math.random() * 4; /* the avalanche takes it along */ else { b.vy *= -0.25; b.vx *= 0.6; b.vz *= 0.6; b.w *= 0.5; } }
         }
       }
-      if (!full && front > b.x + 0.5) { if (!b.swept) { b.swept = true; b.down = false; b.wait = 0; b.vx = 13 + Math.random() * 5; b.vy = 4 + Math.random() * 6; b.vz = (Math.random() - 0.5) * 5; b.w = -4 - Math.random() * 6; } if (b.x > 17) b.gone = true; }
+      if (!full && front > b.x + 0.5) { if (!b.swept) { b.swept = true; b.down = false; b.wait = 0; b.vx = 15 + Math.random() * 4; b.vy = 4 + Math.random() * 6; b.vz = (Math.random() - 0.5) * 5; b.w = -4 - Math.random() * 6; } if (b.x > 17) b.gone = true; }
       this.shelf.put({ k: b.k, color: b.color, x: b.x, y: b.y, z: b.z, turn: b.turn, yaw: b.yaw, press: b.press || 0, shine: full ? clamp((t - b.wait + 0.5) * 1.5, 0, 0.7) : 0 }); if (!full && b.y < GROUND + 6) blob(b.x, GROUND + 0.04, b.z, b.K.w * 1.2, 1.7);
     }
     // The avalanche rolls through from the left, with a penguin on it who has the time of its life.
@@ -178,8 +179,8 @@ export class View extends Scene3D {
     }
   }
   watch(dt, g, top) {
-    const { L } = g, asp = this.camera.aspect, tan = Math.tan((this.camera.fov * PI) / 360), busy = g.after && g.after.t > 0, fell = L.fell > 0, need = asp < 0.62 ? 9.3 : 9.8, tall = Math.max(need / asp, g.whole ? Math.max(14, top + 9) : 13.2);
-    const goal = g.whole ? (GROUND + top + 6) / 2 : fell ? Math.max(0.4, (busy ? 0 : L.top * 0.45)) : top + 1.75 + (asp < 0.62 ? -0.2 : 0), zoom = fell ? (busy ? 1.12 : 1.04) : 1 + Math.min(20, top) * 0.006;
+    const { L } = g, asp = this.camera.aspect, tan = Math.tan((this.camera.fov * PI) / 360), busy = g.after && g.after.t > 0, fell = L.fell > 0, need = asp < 0.62 ? 9.3 : 9.8, tall = Math.max(need / asp, g.whole ? Math.max(14, top + 9) : asp > 1 ? 14.4 : 13.2);
+    const goal = g.whole ? (GROUND + top + 6) / 2 : fell ? Math.max(0.4, (busy ? 0 : L.top * 0.45)) : top + (asp > 1 ? 1.4 : asp < 0.62 ? 1.55 : 1.75), zoom = fell ? (busy ? 1.12 : 1.04) : 1 + Math.min(20, top) * 0.006;
     this.focus = g.still ? goal : lerp(this.focus, goal, near(fell ? 2.2 : this.time < 0 ? 1 : 1.9, dt)); this.far = g.still ? zoom : lerp(this.far, zoom, near(1.8, dt)); const d = (tall * this.far) / (2 * tan); this.tall = tall * this.far; this.wide = Math.min(7.6, this.tall * asp * 0.5);
     this.shake = Math.max(0, this.shake - this.shake * 5 * dt - 0.02 * dt); const s = this.shake * 0.35, yaw = this.turned + 0.13 + Math.sin(this.time * 0.23) * 0.035, pitch = 0.1 + Math.sin(this.time * 0.31) * 0.008, y = Math.max(this.focus, GROUND + this.tall * 0.36);
     this.camera.position.set(Math.sin(yaw) * Math.cos(pitch) * d + (Math.random() - 0.5) * s, y + Math.sin(pitch) * d + (Math.random() - 0.5) * s, Math.cos(yaw) * Math.cos(pitch) * d); this.camera.lookAt((Math.random() - 0.5) * s * 0.5, y, 0); this.camera.rotateZ(this.tilting * -0.12);

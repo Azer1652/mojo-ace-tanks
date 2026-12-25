@@ -21,6 +21,8 @@
 @media (max-height: 620px) and (max-aspect-ratio: 1/1) { .st-next, .st-tall { top: calc(128px + var(--st)); } .st-next > div:nth-of-type(3) { display: none; } }
 @media (min-aspect-ratio: 1/1) { .st-next, .st-tall { top: calc(96px + var(--st)); } [data-game=stack] #toasts, [data-game=stack] .st-tight ~ #toasts { top: calc(96px + var(--st)); } }
 @media (min-aspect-ratio: 1/1) { [data-game=stack] #status { left: 80%; max-width: 34vw; } #status.st-up { left: 76%; } .st-hint { left: 92%; } .st-blow span { margin-left: auto; } }
+@media (min-height: 481px) and (min-aspect-ratio: 1/1) { [data-game=stack] #chips { margin: -44px 90px 0 190px; } } /* next to the round, so that they do not hide who is in the balloon */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { [data-game=stack] #chips { --cl: 214px; --cr: 76px; } .st-next { top: calc(62px + var(--st)); } .st-tall { top: calc(62px + var(--st)); } .st-puff { width: 62px; height: 62px; } .st-blow { bottom: calc(10px + var(--sb)); } #status.st-up { bottom: calc(84px + var(--sb)); } .st-hint { bottom: calc(84px + var(--sb)); } }
 @media (min-width: 1000px) and (min-height: 700px) { .st-tall b { font-size: 38px; } .st-tall small, .st-next small { font-size: 16px; } .st-next { width: 88px; padding: 8px 10px; } .st-next > div { width: 72px; height: 56px; } .st-mark { font-size: 20px; } #status.st-mine { font-size: 26px; } }
+@media (min-width: 1500px) and (min-height: 700px) { [data-game=stack] #chips { gap: 10px; } [data-game=stack] #chips .chip { font-size: 19px; max-width: 170px; padding: 8px 12px 12px; } .st-cane { width: 16px; height: 24px; margin: -4px 0 -4px 2px; } }
 @media (prefers-reduced-motion: reduce) { #status.st-mine, .st-puff { animation: none; } }
