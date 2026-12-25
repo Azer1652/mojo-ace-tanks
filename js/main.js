@@ -207,7 +207,7 @@ function rosterRow(r, set, host) {
   const d = el('li', r.on ? '' : 'away'); d.style.setProperty('--c', css(COLORS[r.color % 8].hex));
   d.append(el('span', 'dot', HAT_ICONS[r.hat % 8]), el('b', '', r.name));
   if (r.bot) { if (host) { const b = el('button', 'mini', BOT_LEVELS[r.bot]); b.onclick = () => { const k = Object.keys(BOT_LEVELS); host.setBot(r.id, k[(k.indexOf(r.bot) + 1) % k.length]); }; b.title = 'Change difficulty'; d.append(b); } else d.append(el('small', '', BOT_LEVELS[r.bot] + ' elf')); } else if (r.local && !ses.local) d.append(el('small', '', 'host'));
-  if (set.teams && GAMES[set.game].teams) { const b = el('button', 'mini ' + (r.team ? 'elves' : 'santas'), r.team ? 'Elves' : 'Santas'); b.disabled = !host; b.onclick = () => host.setTeam(r.id); d.append(b); }
+  const sides = GAMES[set.game].teams; if (typeof sides === 'function' ? sides(set) : sides && set.teams) { const b = el('button', 'mini ' + (r.team ? 'elves' : 'santas'), r.team ? 'Elves' : 'Santas'); b.disabled = !host; b.onclick = () => host.setTeam(r.id); d.append(b); }
   if (!r.bot && (host || r.boost)) {
     const b = el('button', 'mini boost' + (r.boost ? ' on' : ''), r.boost ? `💪 +${r.boost}%` : '💪'); b.disabled = !host;
     b.setAttribute('aria-label', `Boost for ${r.name}: ${r.boost ? r.boost + ' percent' : 'none'}`); b.onclick = () => { ui.tap(); host.setBoost(r.id); }; d.append(b);

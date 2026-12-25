@@ -13,7 +13,8 @@ const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 test('the files are the ones the list was made for, and small', () => {
   let all = 0; assert.deepEqual(readdirSync(new URL('../sounds', import.meta.url)).filter((f) => f.endsWith('.mp3')).sort(), Object.keys(SHEETS).map((f) => f + '.mp3').sort());
   for (const f of Object.keys(SHEETS)) { const u = new URL(`../sounds/${f}.mp3`, import.meta.url); all += statSync(u).size; assert.equal(createHash('sha1').update(readFileSync(u)).digest('hex').slice(0, 8), MADE[f], f + ': run art/sound/build.py again'); }
-  assert.ok(all < 2.5e6, `everything together: ${all}`);
+  // A phone fetches what every game uses, the carols, and only the game at hand.
+  const size = (f) => statSync(new URL(`../sounds/${f}.mp3`, import.meta.url)).size, base = size('common') + size('orchestra'); for (const f of Object.keys(SHEETS)) if (f !== 'common' && f !== 'orchestra') assert.ok(base + size(f) < 1.4e6, `${f} with what goes along: ${base + size(f)}`); assert.ok(all < 4e6, `everything together: ${all}`);
 });
 test('every name is in one file only, and sounds do not overlap', () => {
   const seen = new Set();

@@ -7,6 +7,7 @@
 // - Its first message of a match is { t: 'start', game: kind, ... }, and for people
 //   coming in halfway the same with t: 'snap'.
 // - Its settings live next to everyone else's in room.set, so give them names of their own.
+// - `teams`: does the roster show who is a Santa and who is an Elf? true: when the setting `teams` is on; or a function of the settings.
 import { Host } from './host.js';
 import { Game } from './game.js';
 import { View } from './view.js';
