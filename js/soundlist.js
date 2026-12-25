@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -299,5 +299,29 @@ export const SHEETS = {
     "groan": [0.478, 16.5142, 2.0711, 18.6553, 2.047],
     "icecount": [0.365, 20.7723, 0.5389],
     "icego": [0.619, 21.3812, 0.9117]
+  },
+  "stack": {
+    "burner": [0.165, 0.25, 0.85],
+    "letgo": [0.398, 1.17, 0.32],
+    "parcel": [1.031, 1.56, 0.2745, 1.9045, 0.2743, 2.2488, 0.2742],
+    "longparcel": [0.734, 2.593, 0.2809, 2.9439, 0.281],
+    "bigparcel": [1.133, 3.2948, 0.3858, 3.7506, 0.3508],
+    "toydrum": [0.704, 4.1714, 0.4349, 4.6762, 0.4339],
+    "baubleland": [0.516, 5.1802, 0.772, 6.0221, 0.7688],
+    "puddingland": [0.736, 6.861, 0.375, 7.3059, 0.3749],
+    "biscuitland": [0.745, 7.7509, 0.2691, 8.09, 0.2585],
+    "perfectdrop": [0.35, 8.4185, 1.3242],
+    "towercreak": [0.277, 9.8127, 0.6, 10.4827, 0.75, 11.3027, 0.5],
+    "slipoff": [0.129, 11.8727, 1.0123],
+    "snowthud": [0.968, 12.955, 0.3149, 13.3398, 0.3611, 13.7709, 0.3672],
+    "avalanche": [0.658, 14.2081, 2.3616],
+    "deepbreath": [0.163, 16.6397, 0.62],
+    "cloudpuff": [0.49, 17.3297, 0.9423],
+    "towerdone": [0.468, 18.342, 2.2268],
+    "backagain": [0.362, 20.6388, 1.2752],
+    "canelost": [0.211, 21.984, 1.4024],
+    "crowdgasp": [0.198, 23.4564, 1.1042],
+    "crowdcheer": [0.256, 24.6306, 1.3923],
+    "penguinwhee": [0.143, 26.0929, 1.2778]
   }
 };

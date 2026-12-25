@@ -16,6 +16,8 @@ import { launch, step } from './curl/sim.js';
 import { newMatch } from './curl/score.js';
 import { LAKES, lake, places, newRunner, WHOLE } from './ice/sim.js';
 import { GIFTS } from './ice/host.js';
+import { KINDS, wake } from './stack/sim.js';
+import { newMatch as newTower, serve } from './stack/score.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -37,6 +39,11 @@ function worlds() {
   { const v = view('ice'); Object.keys(LAKES).forEach((key, id) => out.push([GAMES.ice.name, LAKES[key].name, () => { // every lake: whole, breaking, with presents, somebody in the water, from close by and from above
     const L = lake(key, 4), S = { id, r: 0, n: 't' + id, lake: key, on: [0, 1, 2, 3], players: who }, at = places(L, 4), men = at.map((t) => ({ ...newRunner(L, t), off: 0 })), gone = L.tiles.map((_, i) => (i % 3 ? WHOLE : 40 + (i % 60))), g = { S, tick: 0, gone, men, watch: 0, gifts: GIFTS.map((kind, k) => ({ id: k, kind, tile: L.near[at[k]][0], till: 1e6 })), balls: [], lead: 1, crowd: false };
     v.setLake(S, [0]); v.rise = 9; v.frame(0.02, g); men[2].wet = 30; men[1].on = false; men[1].y += 1; v.splash(2, true); v.thrown(2, at[3], 30); v.got('frost', 0, 6, 0); v.frame(0.05, { ...g, tick: 50, balls: [{ i: 2, tile: at[3], at: 30 }] }); v.frame(0.05, { ...g, tick: 70, watch: -1, crowd: true }); v.cheer(0); v.frame(0.05, { ...g, tick: 130, watch: -1 }); }])); }
+
+  { const v = view('stack'); [['at dusk', 3], ['by night', 4], ['by day', 5]].forEach(([name, id]) => out.push([GAMES.stack.name, name, () => { // one present of each kind, balloon, clouds, and the avalanche
+    const M = { id, ...newTower(who, { canes: 2, secs: 0, sway: 'normal', puffs: true }, id) }; let y = 0; KINDS.forEach((K, k) => { M.T.b.push([k, k % who.length, 0, y + K.low, 1, 0]); y += K.h; }); M.players[(M.turn + 1) % who.length].out = 1; serve(M, 0);
+    const L = wake(M.T, M.q, []), see = (after) => v.frame(0.02, { L, a: 1, M, tick: 60, late: [0, 0], guide: !after, after, whole: false }); v.setMatch(M); v.setRecords([[9, 5], [14, 0]]); see(null); see({ fell: true, t: 1.4 });
+  }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */

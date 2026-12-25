@@ -7,6 +7,7 @@ import { SHEETS, MADE } from '../js/soundlist.js';
 import { SONGS, SETS, compose } from '../js/music.js';
 import { names } from '../js/samples.js';
 import { names as yuleNames } from '../js/yule/sounds.js';
+import { LAND } from '../js/stack/sounds.js';
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -22,7 +23,7 @@ test('every name is in one file only, and sounds do not overlap', () => {
 });
 test('every sound the games ask for by name is there', () => {
   const have = names(), ask = (src, re) => [...src.matchAll(re)].map((m) => m[1]); let n = 0;
-  for (const f of ['js/audio.js', 'js/race/sounds.js', 'js/golf/sounds.js', 'js/box/sounds.js', 'js/yule/sounds.js', 'js/curl/sounds.js', 'js/ice/sounds.js', 'js/game.js']) for (const name of ask(read(f), /\b(?:S|drone)\('(\w+)'/g)) { assert.ok(have[name] || name === 'boom', `${f} asks for ${name}`); n++; } assert.ok(n > 60); for (const name of Object.values(yuleNames)) assert.ok(have[name], 'yule asks for ' + name);
+  for (const f of ['js/audio.js', 'js/race/sounds.js', 'js/golf/sounds.js', 'js/box/sounds.js', 'js/yule/sounds.js', 'js/curl/sounds.js', 'js/ice/sounds.js', 'js/stack/sounds.js', 'js/game.js']) for (const name of ask(read(f), /\b(?:S|drone)\('(\w+)'/g)) { assert.ok(have[name] || name === 'boom', `${f} asks for ${name}`); n++; } assert.ok(n > 60); for (const name of Object.values(yuleNames)) assert.ok(have[name], 'yule asks for ' + name); for (const name of LAND) assert.ok(have[name], 'a present lands with ' + name);
   const audio = read('js/audio.js'); for (const name of [...ask(audio, /^ {2}(\w+): '[a-z ]+'/gm), 'boom1', 'boom2', 'boom3', 'fire', 'firebig', 'gold', 'spark', 'slip', 'trample', 'bonk', 'hit', 'putt', 'chip', 'motor1', 'motor2', 'motor3']) assert.ok(have[name], name);
 });
 test('all bars of all carols add up, and so do the chords', () => {

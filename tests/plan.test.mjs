@@ -25,7 +25,8 @@ test('everything is done once, in fair shares', () => {
     const share = divide(tests); assert.deepEqual(share.flatMap((s) => s.tests.split(';')).sort(), tests.map((t) => t.name).sort()); assert.ok(share.length <= 20, 'more computers than GitHub lends');
     for (const s of share) for (const n of s.tests.split(';')) assert.equal(TESTS.find((t) => t.name === n).kind, s.kind);
   }
-  assert.ok(Math.max(...divide(TESTS).map((s) => s.secs)) < 330, 'the longest share takes too long: more tests than twenty computers can do in time');
+  // Twenty computers is all we get, so every new game makes the shares a little longer. What a game may cost: about fifty seconds of everybody's time.
+  const longest = Math.max(...divide(TESTS).map((s) => s.secs)); assert.ok(longest < 50 * GAMES.length, `the longest share takes ${longest} s: a game has more tests than twenty computers can do in time`);
 });
 
 test('a change gets the tests it needs', () => {
