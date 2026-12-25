@@ -7,7 +7,7 @@ import { street, along, fly, newSleigh, newSack, inSack, take, fill, wrapped, ta
 import { REACH } from './host.js';
 import { drop as sound } from './sounds.js';
 
-const TICK = 1000 / TPS, TAP = 240, SLOP = 12, GAIN = 1.3; // a touch that is short and still lets a present go; how much further the sleigh goes than the finger
+const TICK = 1000 / TPS, TAP = 700, SLOP = 12, GAIN = 1.3; // a finger that stays where it is and is lifted within this time lets a present go, and small and old fingers take their time; how much further the sleigh goes than the finger
 const BEAT = 9; // ticks between two presents
 const many = (n, one, more) => `${n} ${n === 1 ? one : more || one + 's'}`, names = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 const lerp = (a, b, t) => a + (b - a) * t, coarse = () => !matchMedia('(pointer: fine)').matches;
@@ -107,11 +107,11 @@ export class Sleighs extends Play {
   live() { return this.active && !this.demo && this.S && !this.closed; }
   steer(i, dx, dy) { const k = this.men[i]; if (!k) return; const m = this.view.metres(); k.p.tx += dx * m.x * GAIN; k.p.ty -= dy * m.y * GAIN; this.flew += Math.abs(dy * m.y); }
   bind() {
-    const cv = this.view.canvas, up = (e, off) => { const q = this.fingers.get(e.pointerId); if (!q) return; this.fingers.delete(e.pointerId); const k = this.men[q.i]; if (k) k.arm = 0; if (!off && !q.done && q.far < SLOP && performance.now() - q.t < TAP && this.live()) this.letGo(q.i, q.at); };
+    const cv = this.view.canvas, up = (e, off) => { const q = this.fingers.get(e.pointerId); if (!q) return; this.fingers.delete(e.pointerId); const k = this.men[q.i]; if (k) k.arm = 0; if (!off && !q.done && q.far < SLOP && e.timeStamp - q.t < TAP && this.live()) this.letGo(q.i, q.at); };
     cv.addEventListener('pointerdown', (e) => {
       if (!this.live()) return; $('emotes').hidden = true; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } const i = this.zone(e.clientX); if (i === undefined) return; const k = this.men[i], other = [...this.fingers.values()].some((q) => q.i === i), now = this.now(), mouse = e.pointerType === 'mouse';
       // The first finger may be about to fly: it drops when it is lifted, but as from the moment it came down. A second finger, or a mouse, drops at once.
-      this.fingers.set(e.pointerId, { i, x: e.clientX, y: e.clientY, t: performance.now(), far: 0, done: other || mouse, at: { tick: Math.floor(now), x: k.p.x, y: k.p.y } }); if (other || mouse) this.letGo(i); else k.arm = 1;
+      this.fingers.set(e.pointerId, { i, x: e.clientX, y: e.clientY, t: e.timeStamp /* when it was touched, not when a slow phone got round to it */, far: 0, done: other || mouse, at: { tick: Math.floor(now), x: k.p.x, y: k.p.y } }); if (other || mouse) this.letGo(i); else k.arm = 1;
     });
     cv.addEventListener('pointermove', (e) => { const q = this.fingers.get(e.pointerId); if (!q) { if (e.pointerType === 'mouse' && this.live() && this.own.length === 1) this.steer(this.own[0], e.movementX * 0.8, e.movementY * 0.8); return; } const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; q.sx = (q.sx || 0) + dx; q.sy = (q.sy || 0) + dy; q.far = Math.max(q.far, Math.hypot(q.sx, q.sy)); if (!this.live()) return; if (q.far > 5) { const k = this.men[q.i]; if (k && q.far >= SLOP) k.arm = 0; this.steer(q.i, dx, dy); } });
     cv.addEventListener('pointerup', (e) => up(e)); for (const n of ['pointercancel', 'lostpointercapture']) cv.addEventListener(n, (e) => up(e, true));
