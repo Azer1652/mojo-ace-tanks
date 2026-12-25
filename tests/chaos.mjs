@@ -8,8 +8,9 @@ import { cupOf, speedOf } from '../js/golf/sim.js';
 import { think as punch, newMind } from '../js/box/bot.js';
 import { think as march, newMind as elf } from '../js/yule/bot.js';
 import { think as eye } from '../js/stack/bot.js';
-import { point, foes } from '../js/snow/bot.js';
+import { point, foes, aimAt } from '../js/snow/bot.js';
 import { UP, SNOW, upAt } from '../js/snow/sim.js';
+import { isOpen, inhales, noseAt, foeUp, foeAt, POST, RING, DOWN, GIANT } from '../js/snow/fort.js';
 import { level } from '../js/yule/levels.js';
 import { through } from '../js/yule/way.js';
 import { KINDS } from '../js/yule/foes.js';
@@ -103,11 +104,14 @@ const stack = {
 };
 const snow = {
   name: 'Snowball Fight', id: (S) => S.id, step: (h) => `${h.S.id}:${h.S.r}:${h.phase}:${Math.floor(h.k / 300)}:${[...h.busy]}`,
-  set: (set, pick) => { set('Play', pick(['Santas v Elves', 'Santas v Elves', 'Everyone for themselves'])); set('Time for each round', '1 min'); set('Rounds', pick(['1', 'Best of 3'])); set('Surprises from the sleigh', pick(['On', 'On', 'Off'])); },
+  /** Somewhere to throw at when a fort has to be stormed: his nose, an elf, the wall. */
+  mark: (g, i, R) => { const Z = g.storm.Z, up = Z.foes.find((f) => f.act !== DOWN && foeUp(f, g.k) > 0.3), p = isOpen(Z.g, g.k + 40) || inhales(Z.g, g.k + 40) ? noseAt(Z.g, g.k + 40) : up ? { ...foeAt(up, Z.stage) } : null; if (p && up && p.x === foeAt(up, Z.stage).x) p.y += 1.4; if (p) return p; const c = Math.floor(R() * 12); return Z.wall[c] ? { x: POST[c].s * RING, y: 0.5, z: POST[c].c * RING } : { x: 0, y: GIANT.mid, z: 0 }; },
+  set: (set, pick) => { set('Play', process.env.FORT ? 'Storm the fort' : pick(['Santas v Elves', 'Santas v Elves', 'Everyone for themselves', 'Storm the fort', 'Storm the fort'])); set('The giant', pick(['Easy', 'Normal', 'Hard'])); set('Surprises from the elves', pick(['On', 'On', 'Off'])); set('Time for each round', '1 min'); set('Rounds', pick(['1', 'Best of 3'])); set('Surprises from the sleigh', pick(['On', 'On', 'Off'])); },
   /** A finger on the snow: comes up, aims about as well as a sleepy elf, lets go. Runs now and then, and taps when there is snow on it. */
   play: (g, R) => {
     const S = g.S; if (!S || !g.pair) return; for (const s of g.pair) {
       if (s.askEl && !s.askEl.hidden) { const b = s.askEl.querySelectorAll('button')[0]; if (b && R() < 0.06) b.click(); continue; } const m = g.men[s.i]; if (s.i < 0 || !m || !g.live()) continue; if (m.act === SNOW) { if (R() < 0.5) { s.press({}); s.release({}); } continue; }
+      if (g.storm) { const T = g.storm, q = T.g, soon = q.hit - g.k, low = q.kind && q.kind !== 'boulder' && !q.choke && soon < 45 && soon > -45; if (T.flees(s.i) && R() < 0.2) { g.run(s.i, m.p ? -1 : 1); continue; } if (low && R() < 0.6) { if (s.held) s.release({}); continue; } if (!s.held) { const pal = T.pals(s.i).find((j) => j >= 0); if (pal !== undefined && R() < 0.04) T.help(s.i, pal); else if (R() < 0.03) g.run(s.i, R() < 0.5 ? -1 : 1); else if (R() < 0.15) { s.press({}); s.at_ = snow.mark(g, s.i, R); } continue; } const p = s.at_ || (s.at_ = snow.mark(g, s.i, R)), a = aimAt(g.forts[s.i], 0, p.x, p.y, p.z, m.load || 'snow'); s.slide((m.yaw - a.yaw + (R() - 0.5) * 0.06) * 250, (m.pitch - a.pitch) * 300); if (m.act === UP && R() < 0.15) s.release({}); continue; }
       if (!s.held) { if (R() < 0.05) g.run(s.i, R() < 0.5 ? -1 : 1); else if (R() < 0.15) s.press({}); continue; } const who = foes(g.F, s.i); if (!who.length) continue; const i = who.reduce((a, b) => (upAt(g.men[b], g.k) > upAt(g.men[a], g.k) ? b : a)), a = point(g.F, s.i, { i }, g.k, m.load || 'snow'); if (!a) continue;
       s.slide((m.yaw - a.yaw + (R() - 0.5) * 0.06) * 250, (m.pitch - a.pitch) * 300); if (m.act === UP && R() < 0.15) s.release({});
     }

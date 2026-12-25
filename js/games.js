@@ -257,12 +257,11 @@ export const GAMES = {
     Referee: SnowHost, Play: SnowFight, View: SnowView,
     need: 'Need a player', boost: 'snowballs that hit more easily, and less time under the snow',
     help: ['Help me aim (for beginners)', 'Help them aim'],
-    teams: (set) => set.sides,
-    options: () => [
-      ['sides', 'Play', [[true, 'Santas v Elves'], [false, 'Everyone for themselves']]],
-      ['snowSecs', 'Time for each round', [[60, '1 min'], [90, '1½ min'], [120, '2 min']]],
-      ['bouts', 'Rounds', [[1, '1'], [3, 'Best of 3'], [5, 'Best of 5']]],
-      ['treats', 'Surprises from the sleigh', [[true, 'On'], [false, 'Off']]],
+    teams: (set) => set.sides === true,
+    options: (set) => [
+      ['sides', 'Play', [[true, 'Santas v Elves'], [false, 'Everyone for themselves'], ['fort', 'Storm the fort']]],
+      ...(set && set.sides === 'fort' ? [['fortHard', 'The giant', [['easy', 'Easy'], [undefined, 'Normal'], ['hard', 'Hard']]], ['treats', 'Surprises from the elves', [[true, 'On'], [false, 'Off']]]]
+        : [['snowSecs', 'Time for each round', [[60, '1 min'], [90, '1½ min'], [120, '2 min']]], ['bouts', 'Rounds', [[1, '1'], [3, 'Best of 3'], [5, 'Best of 5']]], ['treats', 'Surprises from the sleigh', [[true, 'On'], [false, 'Off']]]]),
     ],
     tips: ['Everybody has a wall of snow. Hold a finger anywhere: you come up and aim. Let go: you throw, and duck again. Every hit is a point, and whoever is hit is a snowman for a moment.',
       ['Behind your wall you are safe.', 'Up you are not. So do not stand there for too long.'],

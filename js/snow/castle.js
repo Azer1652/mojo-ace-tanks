@@ -30,7 +30,7 @@ class Giant {
   mimic(face) { if (face === this.face) return; this.face = face; const b = this.b, on = (k, y) => b[k].scale.setScalar(y ? 1 : 0.001); on(FROWN, face === 'cross'); on(SMILE, face === 'glad'); on(OHH, face === 'ohh'); on(WOOZY, face === 'dizzy'); on(SPIRALS, face === 'dizzy'); on(PUPILS, face !== 'dizzy'); on(LIDS, face === 'cross'); }
   /** s: { t, dt, k, g (his plan), stage, rage, end ('', 'won', 'lost'), since (seconds), back } */
   pose(s) {
-    const b = this.b, { g, k, t } = s, fast = (r) => 1 - Math.exp(-s.dt * r), busy = !!g.kind, warm = busy ? clamp((k - g.k) / g.warn, 0, 1) : 0, open = isOpen(g, k), bow = bows(g, k), sway = sways(g, k); let yaw = Math.sin(t * 0.31) * 0.35 + Math.sin(t * 0.83) * 0.14, lift = 0, squash = Math.sin(t * 1.7) * 0.012, wide = 0, face = 'cross', ax = 0.1 + Math.sin(t * 1.7) * 0.04, az = 0.5, fx = 0.35, tilt = 0, frown = 0, lean = 0, shake = s.rage ? 0.012 : 0;
+    const b = this.b, { g, k, t } = s, fast = (r) => 1 - Math.exp(-s.dt * r), busy = !!g.kind, warm = busy ? clamp((k - g.k) / g.warn, 0, 1) : 0, open = isOpen(g, k), bow = bows(g, k), sway = sways(g, k); let yaw = (s.eye || 0) + Math.sin(t * 0.31) * 0.2 + Math.sin(t * 0.83) * 0.08, /* he keeps an eye on you */ lift = 0, squash = Math.sin(t * 1.7) * 0.012, wide = 0, face = 'cross', ax = 0.1 + Math.sin(t * 1.7) * 0.04, az = 0.5, fx = 0.35, tilt = 0, frown = 0, lean = 0, shake = s.rage ? 0.012 : 0;
     if (busy && k < g.till + 10) yaw = Math.atan2(g.s, g.c); if (s.stage > 0 && s.back > 0) { yaw = 0; face = 'glad'; lift = Math.abs(Math.sin(t * 9)) * 0.22; ax = 0.6; az = 0.9; fx = 1.6 + Math.sin(t * 18) * 0.2; tilt = -0.25; }
     if (busy && !open && k < g.from) {
       frown = 0.12;
@@ -98,14 +98,14 @@ export function makePosts(forts, players) {
 export class Castle {
   /** v: the view this belongs to. */
   constructor(v) {
-    this.v = v; this.root = new T.Group(); this.giant = new Giant(); this.root.add(this.giant.root); this.foes = []; this.key = ''; this.glow = 0; this.shivers = new Float32Array(COLUMNS); this.falls = []; this.old = null; this.gifts = []; this.spins = []; this.wave = 0;
+    this.v = v; this.root = new T.Group(); this.giant = new Giant(); this.root.add(this.giant.root); this.foes = []; this.key = ''; this.glow = 0; this.shivers = new Float32Array(COLUMNS); this.falls = []; this.old = null; this.gifts = []; this.end = ''; this.since = 0; this.turn = 0; this.near = 0;
     this.kit = { block: new Many(toy('ft-block'), 60), cap: new Many(toy('ft-cap'), 16, { cast: false }), star: new Many(toy('ft-star'), 12, { cast: false }), parcel: new Many(toy('ft-parcel'), 60, { inks: true }), heap: new Many(toy('sn-heap'), 48, { cast: false }), mark: marks(10), big: new Many(toy('sn-giant'), 10) };
     this.dawn = dawn(); this.shine = new T.Sprite(new T.SpriteMaterial({ map: halo(), color: 0xffb347, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, toneMapped: false })); this.shine.renderOrder = 5; this.shine.visible = false; this.root.add(...Object.values(this.kit).map((m) => m.o), this.dawn, this.shine);
   }
   /** Another match, or another leg of this one. */
   setUp(S, look, seed) {
     const id = S.id + look; if (this.key !== id) { this.key = id; if (this.place) this.v.strip(this.place.root); this.place = scenery(SKY[look], seed); this.v.scene.add(this.place.root); this.old = null; this.leg = -1; this.seenEnd = 0; this.night = [this.v.sun.color.clone(), this.v.hemi.color.clone(), this.v.sun.intensity, this.v.hemi.intensity]; }
-    if (this.leg !== S.r) { this.why = this.leg < 0 ? 'start' : S.fort.why; this.leg = S.r; this.stage = S.fort.stage; this.falls = []; this.spins = []; this.crashed = false; this.puffed = false; this.poofs = 0; }
+    if (this.leg !== S.r) { this.why = this.leg < 0 ? 'start' : S.fort.why; this.leg = S.r; this.stage = S.fort.stage; this.falls = []; this.crashed = false; this.puffed = false; this.poofs = 0; }
   }
   fresh() { this.gifts = []; this.end = ''; this.since = 0; }
   hide(on) { this.root.visible = on; if (this.place) this.place.root.visible = on; }
@@ -135,9 +135,26 @@ export class Castle {
   running(k) { if (this.why !== 'on' || k >= 0) return 0; const w = this.way(k); return w > 0.001 && w < 0.985 ? 1 : 0; }
   blown(k) { if (this.why !== 'back' || k >= 0) return 0; return clamp(-k / ((BACK / 1000) * TPS), 0, 1); }
   /** Our walls come up out of the snow when everybody is there. */
-  rise(k) { return this.why === 'on' ? ease(clamp((this.way(k) - 0.78) / 0.2, 0, 1)) : this.why === 'back' ? ease(clamp((0.75 - this.blown(k)) / 0.35, 0, 1)) : 1; }
-  /** Everybody goes through the gap in the middle. */
-  step(s, k) { const w = this.way(k); if (w < 1) { const q = Math.sin(w * PI); s.x *= 1 - q * 0.66; s.z += Math.abs(s.x) * 0.12 * q; } return s; }
+  rise(k) { if (this.end === 'won') return 1 - ease(clamp((this.since - 0.7) / 0.7, 0, 1)); return this.why === 'on' ? ease(clamp((this.way(k) - 0.78) / 0.2, 0, 1)) : this.why === 'back' ? ease(clamp((0.75 - this.blown(k)) / 0.35, 0, 1)) : 1; }
+  /** What somebody of ours does who is not just behind their wall: runs on, flies through the air, or thanks the giant. Null: nothing of the kind. */
+  going(i, k, v) {
+    void v; const g = this.how || (this.how = { up: 0, y: 0, x: 0, a: null, dash: 0 }); Object.assign(g, { up: 1, y: 0, x: 0, a: null, dash: 0 }); if (this.end === 'won') { const q = clamp((this.since - 0.9) / 1.7, 0, 1), a = this.seat(i); if (q > 0) g.a = this.since > 3.9 ? a + PI * ease(clamp((this.since - 3.9) / 0.5, 0, 1)) : a; g.dash = q > 0 && q < 1 ? 1 : 0; return g; }
+    if (this.why === 'on' && k < 0) { g.dash = this.running(k); return g; } const b = this.blown(k); if (b > 0) { const t = clamp((1 - b - 0.06 - hash(i + 3) * 0.08) / 0.4, 0, 1); g.y = 4 * t * (1 - t) * (2 + hash(i) * 0.9); g.x = -t * 2 * PI; g.up = t < 1 ? 1 : 0; return g; } return null;
+  }
+  /** Around the giant, when it is all over: who stands where. */
+  seat(i) { const on = this.v.forts.map((o, j) => (o ? j : -1)).filter((j) => j >= 0), n = on.length, at = on.indexOf(i); return n < 2 ? 0.55 : ((at - (n - 1) / 2) / Math.max(1, (n - 1) / 2)) * Math.min(1.25, 0.3 + n * 0.17); }
+  /** Everybody goes through the gap in the middle, and to the giant in the end. */
+  step(s, k, i) {
+    if (this.end === 'won') { const q = ease(clamp((this.since - 0.9) / 1.7, 0, 1)), a = this.seat(i); s.x = mix(s.x, Math.sin(a) * 4.5, q); s.z = mix(s.z, Math.cos(a) * 4.5, q); return s; }
+    const w = this.way(k); if (w < 1) { const q = Math.sin(w * PI); s.x *= 1 - q * 0.62; s.z += Math.abs(s.x) * 0.12 * q; } return s;
+  }
+  /** For whoever only watches: all of it, from behind those who storm. In the end everybody looks at the giant. */
+  wide(dt, c) {
+    const v = this.v, tall = v.w < v.h, n = v.forts.filter(Boolean).length; this.turn += dt; this.near += ((this.end ? 1 : 0) - this.near) * (1 - Math.exp(-dt * 1.6)); const q = this.near, won = this.end === 'won', a = Math.sin(this.turn * 0.13) * 0.24, r = mix(tall ? 24 + n * 0.8 : 19.5 + n * 0.45, won ? (tall ? 14.5 : 11.2) : tall ? 19 : 17, q), y = mix(tall ? 10 : 6.6 + n * 0.25, won ? 3.4 : 5.2, q); c.aspect = v.w / v.h; c.fov = tall ? 62 : 47; v.shake = Math.max(0, v.shake - dt * 2.5);
+    c.position.set(Math.sin(a) * r + Math.sin(v.time * 61) * v.shake * 0.12, y + Math.sin(v.time * 47) * v.shake * 0.12, Math.cos(a) * r); c.lookAt(0, mix(tall ? 1.6 : 2.3, won ? 2.9 : 3, q), mix(3.4, 0, q)); v.beside(c, tall);
+  }
+  /** Over the shoulder: the giant has to fit in, hat and all. */
+  eye(C, c, asp, k) { void k; if (asp < 0.8) C.fov = 60 - c.pack * 4; }
 
   // ---------- every picture ----------
   frame(dt, k, S, F, hud) {
@@ -166,7 +183,7 @@ export class Castle {
     });
   }
   boss(dt, k, Z, F, stage, S) {
-    const v = this.v, g = Z.g, G = this.giant, T0 = v.time, rage = stage === 3 && S.fort.left < 0.35 && !this.end, home = this.why === 'on' ? (1 - this.way(k)) : 0; G.pose({ t: T0, dt, k, g: this.end ? IDLE : g, stage, rage, end: this.end, since: this.since, back: this.blown(k) }); G.root.position.z += this.why === 'on' ? (home > 0 ? -home * STRIDE * 0.0 : 0) : 0; if (home > 0.0) G.root.position.y += Math.abs(Math.sin(T0 * 7)) * 0.4 * Math.sin(home * PI);
+    const v = this.v, g = Z.g, G = this.giant, T0 = v.time, rage = stage === 3 && S.fort.left < 0.35 && !this.end, home = this.why === 'on' ? (1 - this.way(k)) : 0; G.pose({ t: T0, dt, k, g: this.end ? IDLE : g, stage, rage, end: this.end, since: this.since, back: this.blown(k), eye: v.mine.length === 1 && v.forts[v.mine[0]] ? v.forts[v.mine[0]].a * 0.9 : 0 }); G.root.position.z += this.why === 'on' ? (home > 0 ? -home * STRIDE * 0.0 : 0) : 0; if (home > 0.0) G.root.position.y += Math.abs(Math.sin(T0 * 7)) * 0.4 * Math.sin(home * PI);
     v.blobs.put(G.root.position.x, 0.03, G.root.position.z, 0, 0, 0, 6.6, 1, 6.2); const open = !this.end && isOpen(g, k), sip = !this.end && inhales(g, k); this.shine.visible = open || sip; if (open || sip) { noseAt(g, k, N); const s = (sip ? 2.4 : 2.9) * (1 + Math.sin(T0 * 11) * 0.13); this.shine.position.set(N.x, N.y - (sip ? 0.4 : 0), N.z); this.shine.scale.set(s, s, 1); this.shine.material.color.set(sip ? 0x7fd0ff : 0xffb347); }
     if (open) { headAt(g, k, P); for (let j = 0; j < 5; j++) { const a = T0 * 3.4 + (j / 5) * 2 * PI; this.kit.star.put(P.x + Math.sin(a) * 1.75, P.y + 1.75 + Math.sin(a * 2 + T0) * 0.16, P.z + Math.cos(a) * 1.75, 0, a + T0 * 2, 0, 0.3); } }
     if (rage && Math.random() < dt * 22) { headAt(g, k, P); const s = Math.random() < 0.5 ? -1 : 1; v.puff(P.x + s * 1.3 * g.c, P.y + 0.3 + G.root.position.y, P.z - s * 1.3 * g.s, s * 1.8 * g.c, 1.4, -s * 1.8 * g.s, 0.7, 0.35, 0xf4f8ff, { grow: 0.9, a: 0.65 }); }

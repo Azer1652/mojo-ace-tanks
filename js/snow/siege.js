@@ -2,7 +2,7 @@
 // It hangs on the referee of the snowball fight (host.js), who looks after our own people, their walls and all the balls. A match is cut in legs: one for each stage we
 // get to, for each time we are pushed back, and for each turn on a shared phone. A leg is what a round is in the other ways to play: a fresh start, that every phone hears of.
 import { TPS, SNOW, SAFE, KINDS, GIFTS, strike, crumble, goesOn, spared, sizeAt, launch } from './sim.js';
-import { STAGES, LEVELS, NIGHT, DOWN, TRICKS, layFort, foesFor, need, wallFor, resting, attack, choked, swallows, inhales, isOpen, newFoe, worth, crumbled, caught, blown, meets } from './fort.js';
+import { STAGES, LEVELS, NIGHT, DOWN, TRICKS, layFort, foesFor, graceFor, need, wallFor, resting, attack, choked, swallows, inhales, isOpen, newFoe, worth, crumbled, caught, blown, meets } from './fort.js';
 import { foe, post, SENSE } from './mates.js';
 import { newMind } from './bot.js';
 
@@ -22,7 +22,7 @@ export class Siege {
   deeds(i) { const s = this.S.stats[this.S.players[i].id]; return s.deeds || (s.deeds = DEEDS()); }
   get n() { return this.h.men.reduce((n, m) => n + (m.out ? 0 : 1), 0); }
   /** What the rules need to know, see fort.js. */
-  get Z() { const Z = this.z_ || (this.z_ = {}); Z.stage = this.T.stage; Z.level = this.T.level; Z.wall = this.wall; Z.foes = this.foes; Z.g = this.g; const n = this.n; Z.ease = Math.max(0.75, this.foes.length / Math.max(1, n * 1.15)); return Z; }
+  get Z() { const Z = this.z_ || (this.z_ = {}); Z.stage = this.T.stage; Z.level = this.T.level; Z.wall = this.wall; Z.foes = this.foes; Z.g = this.g; const n = this.n; Z.ease = Math.max(0.75, this.foes.length / Math.max(1, n * 0.95)); return Z; }
   /** For strike(). */
   more(F) { const Z = this.Z; F.z = Z; F.at = null; F.sides = this.S.players.map(() => 0); F.more = (b, k, p, q, hit) => meets(Z, F, b, k, p, q, hit); return F; }
   lay(n) { return layFort(n); }
@@ -45,7 +45,7 @@ export class Siege {
     if (g.kind) this.act(F, g, k); else if (k >= g.k + this.wait && k < this.end - 90) this.plan(k);
     if (this.S.treats && k >= this.gift && k < this.end - 400) { const j = this.foes.findIndex((f) => f.act === 0 && f.mind && f.mind.at - k > 5); if (j >= 0 && !this.foes.some((f) => f.gift)) { this.foes[j].gift = 1 + Math.floor(Math.random() * GIFTS.length); this.foes[j].mind.at = k + 20; this.gift = k + Math.floor((16 + Math.random() * 12) * TPS); } }
     // Everybody under the snow? Then the giant gets his way, unless somebody is out in time.
-    const on = h.men.filter((m) => !m.out); if (on.length && on.every((m) => m.act === SNOW)) { this.all = this.all || k; if (k - this.all > LEVELS[T.level].grace) this.push(); } else this.all = 0;
+    const on = h.men.filter((m) => !m.out); if (on.length && on.every((m) => m.act === SNOW)) { this.all = this.all || k; if (k - this.all > graceFor(T.level, on.length)) this.push(); } else this.all = 0;
   }
   tell(j) { const f = this.foes[j]; this.h.ev.push({ e: 'foe', j, l: slimFoe(f) }); }
   /** What shall the giant do now? Something else than just before, and in the first stages only what they have learnt so far. */

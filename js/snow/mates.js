@@ -6,7 +6,7 @@ import { LEVELS, WALLS, STAND, COLUMNS, GIANT, DOWN, POST, RING, isOpen, inhales
 
 const bell = (rnd) => rnd() + rnd() + rnd() - 1.5, span = (rnd, [a, b]) => a + Math.floor(rnd() * (b - a)), N = {};
 /** Those who heed what the giant is up to, how many ticks later they notice, how often they think of a friend, and how fast they shake off the snow. */
-export const SENSE = { easy: { heeds: 0.5, late: 55, pal: 0.25, dig: 160 }, normal: { heeds: 0.8, late: 36, pal: 0.5, dig: 128 }, hard: { heeds: 0.95, late: 22, pal: 0.75, dig: 100 } };
+export const SENSE = { easy: { heeds: 0.5, late: 55, pal: 0.25, dig: 150 }, normal: { heeds: 0.8, late: 36, pal: 0.5, dig: 128 }, hard: { heeds: 0.95, late: 22, pal: 0.75, dig: 100 } };
 
 /** What the elf of the giant does at tick k. Z: { stage, foes, wall, g, level }. mind: its own, made here. Gives a ball it throws, or null. */
 export function foe(Z, F, j, k, n, rnd = Math.random) {

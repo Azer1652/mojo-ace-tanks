@@ -11,15 +11,17 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), round = (v) => Math.roun
     rest, hold, err: how long an elf sits, stands there with a ball, and how far off he throws. away: how long an elf who fell stays away. back: how much of the fort is built up again when
     everybody is under the snow for more than `grace` ticks. need: how much it takes, for one person, to get through each of the stages. */
 export const LEVELS = {
-  easy: { name: 'Easy', warn: 138, open: 260, gap: [230, 340], rest: [170, 290], hold: 80, err: 0.085, away: 560, back: 0.12, grace: 190, need: [50, 60, 62] },
-  normal: { name: 'Normal', warn: 108, open: 200, gap: [180, 280], rest: [110, 210], hold: 58, err: 0.055, away: 450, back: 0.2, grace: 150, need: [70, 84, 88] },
-  hard: { name: 'Hard', warn: 84, open: 150, gap: [130, 210], rest: [70, 145], hold: 44, err: 0.034, away: 350, back: 0.3, grace: 125, need: [90, 108, 112] },
+  easy: { name: 'Easy', warn: 138, open: 260, gap: [230, 340], rest: [170, 290], hold: 80, err: 0.085, away: 560, back: 0.12, grace: 190, need: [50, 62, 54] },
+  normal: { name: 'Normal', warn: 108, open: 200, gap: [180, 280], rest: [110, 210], hold: 58, err: 0.055, away: 450, back: 0.2, grace: 160, need: [70, 86, 78] },
+  hard: { name: 'Hard', warn: 84, open: 150, gap: [130, 210], rest: [70, 145], hold: 44, err: 0.034, away: 350, back: 0.3, grace: 130, need: [92, 112, 102] },
 };
 export const levelOf = (set) => (LEVELS[set.fortHard] ? set.fortHard : 'normal');
 export const NIGHT = 330; // seconds until the children wake up: then the giant has won
 /** So many times as much is needed for n people as for one. */
 export const MANY = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 export const need = (level, stage, n) => LEVELS[level].need[stage - 1] * MANY[clamp(n, 1, 8)];
+/** How long everybody may be under the snow before the giant blows them away. Alone that is every time you are hit, so then it takes longer: whoever taps is out in time. */
+export const graceFor = (level, n) => LEVELS[level].grace * (n < 2 ? 1.25 : 1);
 /** How many elves help the giant. In the end most of them have gone into hiding. */
 export const foesFor = (stage, n) => (stage === 1 ? 1 + Math.ceil(n * 0.75) : stage === 2 ? 2 + Math.ceil(n * 0.75) : Math.ceil(n * 0.5));
 
