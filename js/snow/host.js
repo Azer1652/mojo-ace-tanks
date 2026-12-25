@@ -99,6 +99,7 @@ export class SnowHost extends Room {
   // ---------- what happens ----------
   /** Somebody disappears under the snow. */
   bury(i, by, b, k = this.k) {
+    if (this.over_) return; // the golden snowball: only the very first one counts
     const S = this.S, q = this.men[i], o = this.men[by], a = S.stats[S.players[by].id], s = S.stats[S.players[i].id], len = Math.round(BURIED / (1 + (q.b || 0) / 130)); Object.assign(q, { act: SNOW, k, until: k + len }); s.got++; if (o) { o.now++; a.hits++; if (b) { const w = this.forts[i], d = Math.round(Math.sqrt((w.x - b.x / 1000) ** 2 + (w.z - b.z / 1000) ** 2) * 10) / 10; a.far = Math.max(a.far, d); } else a.trees++; }
     this.ev.push({ e: 'hit', i, by, k, until: q.until, b: b ? b.id : 0, kind: b ? b.kind : 'tree', now: o ? o.now : 0, load: q.load }); if (this.gold) this.over_ = true;
   }

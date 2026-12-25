@@ -131,4 +131,4 @@ export function crumble(wall, b, c) {
 /** Does this ball go on after it has hit a wall? */
 export const goesOn = (b) => !!(KINDS[b.kind].through || KINDS[b.kind].rolls);
 /** Everything a ball would do if nothing changed, for the dotted line: where it ends, and what it hits there. */
-export function trace(F, b) { const q = { ...b, past: null, way: null }; for (let k = b.k + 1; k <= b.k + LONGEST; k++) { const h = strike(F, q, k); if (!h) continue; if (h.what === 'block' && goesOn(b)) { q.past = [...(q.past || []), h.i]; if (!q.first) q.first = h; continue; } return { ...h, k: k - 1 + h.t, first: q.first }; } return { what: 'gone', k: b.k + LONGEST, ...at(b, b.k + LONGEST) }; }
+export function trace(F, b) { const q = { ...b, past: null, way: null }; for (let k = b.k + 1; k <= b.k + LONGEST; k++) { let h = strike(F, q, k); if (!h) continue; if (h.what === 'block' && goesOn(b)) { q.past = [...(q.past || []), h.i]; if (!q.first) q.first = h; h = strike(F, q, k); if (!h || h.what === 'block') continue; } return { ...h, k: k - 1 + h.t, first: q.first }; } return { what: 'gone', k: b.k + LONGEST, ...at(b, b.k + LONGEST) }; }
