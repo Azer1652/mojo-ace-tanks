@@ -132,6 +132,9 @@ test('late arrivals play from the next round, and a reload starts the round agai
   } finally { t.end(); }
   const u = table([], { net: true, saved: JSON.parse(JSON.stringify(s)) }); try { assert.equal(u.host.phase, 'grid'); assert.equal(u.host.M.r, 1); assert.notEqual(u.host.M.n, s.snap.M.n); assert.deepEqual(u.host.M.scores, s.snap.M.scores); assert.equal(u.host.M.top, s.snap.M.top); u.on(200000); assert.equal(u.host.phase, 'over'); } finally { u.end(); }
 });
+test('together on one phone everybody starts on the side where they sit', () => {
+  const side = { 2: [[1, -1], [-1, 1]], 4: [[1, -1], [-1, -1], [1, 1], [-1, 1]] }; for (const top of ['dome', 'tilt', 'snowmen']) for (const n of [2, 4]) { const t = table(['a', 'b', 'c', 'd'].slice(0, n), { set: { top } }), h = t.host; try { h.start(); const M = h.M; assert.equal(new Set(M.spots.map((p) => `${p.x},${p.z}`)).size, n, 'nobody shares a place'); M.spots.forEach((p, i) => { const [x, z] = side[n][i]; assert.ok(p.x * x + p.z * z > 0, `${top}: ${i} of ${n} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`); }); } finally { t.end(); } }
+});
 test('on one phone the score card waits until somebody taps, and six people play in two groups', () => {
   const t = table(['a', 'b', 'c', 'd', 'e', 'f'], { set: { rounds: 1 } }), h = t.host; try { h.start(); t.on(120000); assert.equal(h.phase, 'card'); assert.equal(h.M.on.length, 3); const first = h.M.on.slice(); h.hear('a', { t: 'ready', n: h.M.n }); t.on(1000); assert.equal(h.M.h, 1); assert.ok(!h.M.on.some((i) => first.includes(i))); t.on(120000); assert.equal(h.phase, 'over'); } finally { t.end(); }
 });

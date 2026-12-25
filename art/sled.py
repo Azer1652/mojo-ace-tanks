@@ -106,7 +106,7 @@ def weight():
     return out + [ball(.05, 'choc2', 6, 4).put((.86 * math.sin(a) * d(a) * .99, .16 + .05 * math.sin(a * 5), .86 * math.cos(a) * d(a) * .99)) for a in np.linspace(0, 2 * PI, 13, endpoint=False)] + [p.put((.5, .58, -.32), (0, .7, -.2), .5) for p in flat(holly(1))]
 def cleats():
     """Spikes under the ring."""
-    return [lathe([(.6, -.02), (.74, -.02), (.74, .06), (.6, .06)], 'steel', 26, 30), *[lathe([(.06, 0), (.045, .08), (0, .24)], 'silver', 7, 40).put((0, 0, 0), (H, 0, 0)).put((0, .02, .72)).put(rot=(0, a, 0)) for a in np.linspace(0, 2 * PI, 14, endpoint=False)]]
+    return [lathe([(.56, -.04), (.74, -.04), (.74, .08), (.56, .08)], 'red', 26, 30), *[lathe([(.09, 0), (.07, .09), (0, .27)], 'silver', 7, 40).put((0, 0, 0), (H, 0, 0)).put((0, .02, .72)).put(rot=(0, a, 0)) for a in np.linspace(0, 2 * PI, 14, endpoint=False)]]
 def glove():
     """A boxing glove on a spring, pointing to -z from the origin."""
     g = [blob([(0, 0, -.62, .24, 1, 1.0, 1.1), (0, .02, -.8, .2, 1.05, 1, .9), (.17, .06, -.56, .11, .9, .9, 1.3)], 'red', 420, .045), lathe([(.17, 0), (.185, .06), (.17, .14), (.13, .15)], 'white', 14, 60).put((0, 0, -.46), (H, 0, 0))]
