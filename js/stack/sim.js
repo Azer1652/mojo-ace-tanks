@@ -78,7 +78,7 @@ export function keep(L) {
 /** Where the tray wants to lean: to where the weight is, and the higher the tower the more. */
 function lean(L) {
   let m = 3, x = 0, top = 0; for (const b of L.bodies) if (!b.off) { m += b.K.m; x += b.K.m * b.x; if (b.y > top) top = b.y; }
-  L.top = top; const v = (-0.085 * x * (1 + (top < 16 ? top : 16) * 0.13)) / m; return v < -0.34 ? -0.34 : v > 0.34 ? 0.34 : v;
+  L.top = top; const v = (-0.085 * (0.55 + 0.45 * L.q.sway) * x * (1 + (top < 16 ? top : 16) * 0.13)) / m; return v < -0.34 ? -0.34 : v > 0.34 ? 0.34 : v;
 }
 const sinOf = (a) => a * (1 - (a * a) / 6 + (a * a * a * a) / 120);
 /** Lets go of the present, at this very tick. */
