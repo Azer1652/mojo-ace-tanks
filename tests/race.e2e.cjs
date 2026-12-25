@@ -20,9 +20,9 @@ const driver = (p) => play(p, KIND), nearly = (p) => hurry(p, KIND);
 const inside = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }), sel);
 
 /** A TV that hosts, two people with phones, and an elf. */
-async function evening(b, track) {
+async function evening(b, track, laps = '2') {
   const U = ROOM, [tv, gran, tom] = await room(b, ['Screen', 'Gran', 'Tom'], { size: [w, h], host: { size: [1100, 620], hasTouch: false, isMobile: false } }), ps = [gran, tom], code = tv.code; await tv.click('#tv');
-  await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv, '2', track); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars|race/i); await tv.click('#b-start');
+  await until(tv, () => document.querySelectorAll('#roster li').length === 2); await pick(tv, laps, track); await tv.click('#b-bot'); assert.match(await gran.textContent('#games-tip'), /cars|race/i); await tv.click('#b-start');
   for (const p of ps) { await until(p, () => window.__game.game.S && document.body.dataset.game !== 'tanks'); await driver(p); }
   return { U, code, tv, gran, tom };
 }
@@ -146,7 +146,7 @@ const parts = {
     await nearly(gran); await nearly(tom); for (const p of [tv, gran, tom]) await p.waitForSelector('#results:not([hidden])', { timeout: 60000 }); assert.match(await tv.textContent('#awards'), /Best aim/); await snap(tv, 'results');
   },
   async drop(b) {
-    const { U, code, tv, tom } = await evening(b); await clock(tv, 4000);
+    const { U, code, tv, tom } = await evening(b, undefined, '5'); await clock(tv, 4000); // long enough for somebody to come in halfway, also on a slow computer
     // Tom's phone reloads. Meanwhile the car drives on, and he gets it back.
     const at = await tv.evaluate(() => { const h = window.__game.ses.host; return h.cars[h.S.players.findIndex((p) => p.name === 'Tom')].c.dist; }); await tom.goto('about:blank'); await tv.waitForTimeout(6000);
     const on = await tv.evaluate(() => { const h = window.__game.ses.host, k = h.cars[h.S.players.findIndex((p) => p.name === 'Tom')]; return { d: k.c.dist, here: k.here }; }); assert.ok(on.here && on.d > at + 30, 'the computer drives for Tom');
@@ -155,7 +155,7 @@ const parts = {
     assert.ok(await tv.evaluate((d) => { const h = window.__game.ses.host, k = h.cars[h.S.players.findIndex((p) => p.name === 'Tom')]; return !k.here && k.c.dist > d; }, on.d - 5), 'Tom drives again, from where his car was');
     // Someone who comes in halfway watches this one.
     const late = await phone(b); await late.goto(`${U}&room=${code}`); await late.fill('#join-me input', 'Late'); await late.click('#join-go'); await until(late, () => /next race/.test(document.getElementById('status').textContent)); await snap(late, 'late');
-    await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await listed(tv, 3); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over, null, 20000); // now Late is in
+    await tv.evaluate(() => window.__game.ses.host.toLobby()); await tv.waitForSelector('#lobby:not([hidden])'); await listed(tv, 3); await tv.click('#b-start'); await until(late, () => window.__game.game.S && window.__game.game.S.me >= 0 && !window.__game.game.S.over); // now Late is in
   },
 };
 test(parts[part]);
