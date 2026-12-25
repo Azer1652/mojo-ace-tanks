@@ -65,12 +65,12 @@ PLAYERS.yule = {
 PLAYERS.kart = PLAYERS.race;
 PLAYERS.curl = {
   set: { Play: 'Santas v Elves', Ends: '2', 'Time for each': 'No limit' },
-  /** Throws like a clever elf, rubs the screen for its own team, and goes on when the score has been seen. */
+  /** Throws like a clever elf, sweeps for its own team, and goes on when the score has been seen. */
   play: () => Promise.all(['js/curl/bot.js', 'js/curl/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { window.__hand = setInterval(() => {
-    const g = window.__game.game, S = g.S; if (!S || g.demo) return; const b = [...document.querySelectorAll('.cu-card .big')].find((e) => e.offsetParent); if (b) return b.click(); if (g.may && g.may()) { g.rub += 0.5; return; }
+    const g = window.__game.game, S = g.S; if (!S || g.demo) return; const b = [...document.querySelectorAll('.cu-card .big')].find((e) => e.offsetParent); if (b) return b.click(); if (g.may && g.may()) { g.held = true; return; }
     if (!g.can || !g.can()) return; const p = g.man(g.turn), hit = B.decide(S.stones, p, S.sides, 'hard', S.order.length - S.k - 1); g.bend(hit.w); g.aiming(Math.atan2(hit.vx, hit.vz), R.pullOf(Math.hypot(hit.vx, hit.vz))); g.shoot(); }, 300); }),
   going: () => { const S = window.__game.game.S; return S.e > 0 || S.phase !== 'play' || S.k >= 2; },
-  who: () => { const g = window.__game.game; return g.turn && g.man(g.turn).name; },
+  who: () => { const g = window.__game.game, r = g.S && g.S.run, id = g.turn || (r && g.seats.has(r.id) ? r.id : null); return id && g.man(id).name; }, // aiming takes a hand like this no time at all, so also while the stone slides
   /** Two more stones, and no more ends. */
   hurry: () => { const { game: g, ses } = window.__game; for (const M of [g.S, ses.host && ses.host.M]) if (M) { M.ends = Math.min(M.ends, M.e + 1); M.order.length = Math.min(M.order.length, M.k + 2); } },
 };
@@ -92,7 +92,7 @@ PLAYERS.stack = {
     const g = window.__game.game, S = g.S, L = g.L; if (!S || !L || !g.can || !g.can()) return; const soon = Math.ceil(g.now()) + 20;
     if (n !== S.n || at < soon - 90) { n = S.n; at = soon; if (window.__thumbs) while (Math.abs(R.craneAt(S.q, at)) < 2.7 && at < soon + 200) at++; else at = B.decide(S.T, S.q, S.winds, 'hard', soon); }
     if (g.now() >= at) g.drop(); }, 30); }),
-  going: () => window.__game.game.S.n >= 4,
+  going: () => { const S = window.__game.game.S; return S.n >= 4 || S.phase === 'over'; }, // with one candy cane each it can be over sooner
   who: () => { const g = window.__game.game, S = g.S; return S && S.phase === 'play' && g.up() && g.seats.has(g.up().id) && g.up().name; },
   hurry: () => { window.__thumbs = true; const h = window.__game.ses.host; if (!h || !h.M) return; const M = h.M; for (const p of M.players) p.canes = Math.min(p.canes, 1);
     M.players.forEach((p, i) => { if (p.bot && !p.out && i !== M.turn && M.players.filter((q) => !q.out).length > 2) { p.canes = 0; p.out = ++M.outs; } }); }, // and most of the elves have had enough

@@ -126,12 +126,12 @@ The levels are drawn in letters in `js/yule/levels.js`, and `js/yule/level.js` s
 Slide your stones down the ice, as close to the middle of the rings as you can, and knock the others out of the way. Two teams, or everybody for themselves.
 
 - **Pull the stone back and let go.** How far you pull is how hard it goes; the bar shows which pull ends in the rings. A finger anywhere else looks around, and back to the start is no throw.
-- **The two arrows** choose which way the stone bends. It hardly bends at first and most at the end, so you can go around a stone that is in the way.
-- **Sweep.** Rub the screen with your finger while your team's stone slides: it goes further and straighter. A ring on the ice shows where it is going to stop. When everybody plays for themselves you sweep your own stone.
+- **Straight or not.** A stone goes straight on, unless you tap the button with the arrow: then it bends to the left or to the right, so that you can go around a stone that is in the way. It hardly bends at first and most at the end. The dots on the ice show the way as far as the rings. The next stone goes straight again.
+- **Sweep.** Hold the broom button while your team's stone slides: it goes further, and bends less. A ring on the ice shows where it is going to stop. When everybody plays for themselves you sweep your own stone.
 - **Scoring:** the team with the stone closest to the middle gets a point for every stone that is closer than the best one of the other team. For themselves, a stone is worth 5, 3, 2 or 1 points, by the ring it touches. A stone that does not pass the red line is taken away.
 - **One phone:** pass it around. On several phones you all watch the same stones, and team mates sweep for each other.
 - **For beginners:** *Show where my stone will stop* draws its whole way over the ice while you aim, and 💪 gives someone a stone that finds the middle more easily.
-- **With a keyboard:** the arrows aim, Q and E bend, the space bar throws and sweeps, and V shows the rings.
+- **With a keyboard:** the arrows aim, Q and E make the stone bend, the space bar throws, holding it sweeps, and V shows the rings.
 
 ### Gift Tower
 
@@ -334,7 +334,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/ice.e2e.cjs` | Thin ice: running and hopping with real fingers and with a keyboard, four thumbs on one phone, and three phones that must agree on every hole. |
-| `tests/curl.e2e.cjs` | Curling: throwing, bending and sweeping with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
+| `tests/curl.e2e.cjs` | Curling: throwing straight and bent, and sweeping, with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
