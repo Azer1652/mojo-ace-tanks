@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "drop": "4544401d"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -323,5 +323,29 @@ export const SHEETS = {
     "crowdgasp": [0.198, 23.4564, 1.1042],
     "crowdcheer": [0.256, 24.6306, 1.3923],
     "penguinwhee": [0.143, 26.0929, 1.2778]
+  },
+  "drop": {
+    "parcelgo": [0.183, 0.25, 0.35, 0.67, 0.35],
+    "chimney": [0.456, 1.09, 1.0],
+    "goldpot": [0.293, 2.16, 1.05],
+    "inarow": [0.324, 3.28, 1.1],
+    "roofslide": [0.464, 4.45, 0.5408, 5.0608, 0.5413],
+    "brickclonk": [0.818, 5.6721, 0.2727, 6.0148, 0.2737],
+    "snowplop": [0.518, 6.3585, 0.2754, 6.7039, 0.2939],
+    "headbonk": [0.377, 7.0678, 0.7811, 7.9189, 0.7966],
+    "grump": [0.492, 8.7855, 1.1151, 9.9706, 1.1134],
+    "tumble": [0.556, 11.1539, 0.9116],
+    "thunder": [0.64, 12.1355, 1.2],
+    "goosehonk": [0.217, 13.4055, 0.6, 14.0755, 0.6],
+    "crowcaw": [0.18, 14.7455, 0.9],
+    "propeller": [0.159, 15.7155, 1.2756],
+    "sleighskid": [0.202, 17.0611, 0.4123],
+    "emptysack": [0.708, 17.5434, 0.22],
+    "frozensack": [0.531, 17.8334, 0.3574],
+    "icespell": [0.35, 18.2607, 1.25],
+    "balloonpop": [0.586, 19.5807, 0.9558],
+    "dropcount": [0.35, 20.6065, 0.6],
+    "hohoho": [0.55, 21.2765, 1.39],
+    "sleighbells": [0.156, "loop", 22.7965, 1.2]
   }
 };
