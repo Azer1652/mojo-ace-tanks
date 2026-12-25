@@ -1,7 +1,7 @@
 // "Storm the fort" on this device. It hangs on the game (play.js), which does everything that has to do with throwing, ducking, running and our own walls. In here: what the
 // giant is up to and whether that gets one of ours, balls that hit his fort, his elves or a friend under the snow, and what the screen says about it all.
 import { el, clamp } from '../play.js';
-import { buzz } from '../audio.js';
+import { buzz, setHurry } from '../audio.js';
 import { TPS, DUCK, UP, SNOW, RUN, WIND, strike, goesOn, whereAt, out } from './sim.js';
 import { DOWN, LATE, STAGES, resting, meets, isOpen, inhales, noseAt, caught, blown, foeAt, foeUp } from './fort.js';
 import { thickFoe } from './siege.js';
@@ -99,7 +99,7 @@ export class Storm {
   /** The friends under the snow, one at each side at most: [left, right], as numbers of players or -1. */
   pals(i) { const G = this.game, o = G.forts[i], best = [-1, -1], far = [1e9, 1e9]; if (!o || G.men[i].act === SNOW || !G.live()) return best; G.men.forEach((m, j) => { const w = G.forts[j]; if (j === i || m.out || !w || m.act !== SNOW || m.until - G.k < 45) return; const side = o.c * (w.x - o.x) - o.s * (w.z - o.z) < 0 ? 0 : 1, d = Math.hypot(w.x - o.x, w.z - o.z); if (d < far[side]) { far[side] = d; best[side] = j; } }); return best; }
   frame(now) {
-    const G = this.game; for (const s of G.pair) { if (s.root.hidden) continue; if (!s.board) s.board = new Board(s, this); s.board.frame(this, now); } for (const i of G.me) { const m = G.men[i]; if (m.after !== undefined && m.act === DUCK) { const j = m.after; m.after = undefined; this.help(i, j); } }
+    const G = this.game; if (!this.angry && this.T.stage === STAGES && this.left < 0.35 && this.T.won === null && !G.demo) { this.angry = true; setHurry(1.12); } for (const s of G.pair) { if (s.root.hidden) continue; if (!s.board) s.board = new Board(s, this); s.board.frame(this, now); } for (const i of G.me) { const m = G.men[i]; if (m.after !== undefined && m.act === DUCK) { const j = m.after; m.after = undefined; this.help(i, j); } }
   }
 }
 

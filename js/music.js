@@ -38,6 +38,7 @@ export const SETS = {
   drop: [['jingle', 'polka'], ['wish', 'waltz'], ['bells', 'chase'], ['ding', 'polka']],
   stack: [['tree', 'lounge'], ['jingle', 'lounge'], ['wish', 'waltz'], ['deck', 'lounge']],
   snow: [['jingle', 'polka'], ['deck', 'march'], ['ding', 'polka'], ['king', 'march']],
+  fort: [['king', 'drive'], ['bells', 'chase'], ['rest', 'drive']], // the giant himself
 };
 // Seconds per beat, how much later the second half of a beat comes, and how the tune is handed around: per pass, [instrument, keys higher, loudness].
 const STYLES = {

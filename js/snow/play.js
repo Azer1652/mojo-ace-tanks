@@ -2,7 +2,7 @@
 // the next place. All of that happens right here, in the very next picture; the referee hears about it. Whether a ball hits you is decided here as well.
 import { $, el, clamp, EMOTES, Play } from '../play.js';
 import { COLORS, css } from '../models.js';
-import { sfx, buzz, setHurry } from '../audio.js';
+import { sfx, buzz, setHurry, setMood, packToo } from '../audio.js';
 import { TPS, DUCK, UP, THROW, RUN, SNOW, WIND, PACK, RELOAD, FOLLOW, DROP, BURIED, LEAST, TAP, SAFE, PLACES, KINDS, newMan, whereAt, running, spared, mends, sizeAt, launch, strike, crumble, goesOn, trace, sleighGone } from './sim.js';
 import { thick, COUNT } from './host.js';
 import { SIDES, table, winner, sum } from './score.js';
@@ -39,7 +39,7 @@ export class SnowFight extends Play {
     S.phase = q.phase; S.base = q.base; S.hold = q.wait ? { at: q.clock, who: q.wait } : null; S.until = q.left === null || q.left === undefined ? 0 : performance.now() + q.left; if (m.t !== 'round') this.setClock(q);
     this.forts = q.forts; this.at = q.at; this.gold = q.gold; this.sleigh = q.sleigh; this.falls = q.falls; const was = same ? this.men : [];
     this.men = q.men.map((l, i) => { const o = was[i], n = l ? thick(l, newMan()) : { ...newMan(), out: true, now: 0 }; n.b = S.players[i].boost || 0; n.sure = n.wall.slice(); n.hopes = []; if (o && !o.out) { n.ready = o.ready || 0; n.yaw = this.me.includes(i) ? o.yaw : n.yaw; n.pitch = this.me.includes(i) ? o.pitch : n.pitch; } return n; });
-    if (!S.fort) this.storm = null; else { if (!this.storm || !same) this.storm = new Storm(this); this.storm.begin(q, same); } $('hud').classList.toggle('sn-storm', !!S.fort); this.balls = q.balls.map((b) => ({ ...b, seen: b.k })); this.me = S.players.map((p, i) => i).filter((i) => this.seats.has(S.players[i].id) && !this.men[i].out && !S.players[i].bot); this.k = Math.ceil(this.clock() / BEAT); for (const b of this.balls) { while (b.seen < this.k && !b.done) { const h = strike(this.F, b, ++b.seen); if (h && !(h.what === 'block' && goesOn(b))) b.done = true; } } // where they are by now
+    if (!S.fort) this.storm = null; else { if (!this.storm || !same) this.storm = new Storm(this); if (!this.demo) packToo('fort'); this.storm.begin(q, same); } $('hud').classList.toggle('sn-storm', !!S.fort); this.balls = q.balls.map((b) => ({ ...b, seen: b.k })); this.me = S.players.map((p, i) => i).filter((i) => this.seats.has(S.players[i].id) && !this.men[i].out && !S.players[i].bot); this.k = Math.ceil(this.clock() / BEAT); for (const b of this.balls) { while (b.seen < this.k && !b.done) { const h = strike(this.F, b, ++b.seen); if (h && !(h.what === 'block' && goesOn(b))) b.done = true; } } // where they are by now
     const on = !!S.fort && !!old && old.id === S.id && ['on', 'back'].includes(S.fort.why); /* the same people, a bit further on */ if (!same) { this.beeps = 4; for (const i of this.me) this.look(i); this.view.fresh(on); if (m.t === 'start') this.shown = null; }
     this.view.square(S, this.forts, this.at, this.men, this.me); this.arrange(); for (const s of this.pair) if (s.i >= 0) s.again();
     this.fresh = 3; if (typeof document !== 'undefined' && document.visibilityState === 'hidden') this.here(); $('banner').hidden = true; this.cards(m.t === 'round'); this.scores();
@@ -172,7 +172,7 @@ export class SnowFight extends Play {
   }
   /** Storming the fort: a word at the start, and whenever we get further, or are blown back. */
   storms(rung) {
-    const S = this.S, T = S.fort, at = S.id + ':' + S.r; if (S.phase === 'over') { if (rung) $('hud').classList.add('sn-bell'); return; } if (S.phase !== 'grid' || S.base || this.shown === at) return; this.shown = at; setHurry(T.stage === 3 ? 1.08 : 1);
+    const S = this.S, T = S.fort, at = S.id + ':' + S.r; setMood(T.stage === 3 ? 'fort' : 'snow'); if (S.phase === 'over') { if (rung) $('hud').classList.add('sn-bell'); return; } if (S.phase !== 'grid' || S.base || this.shown === at) return; this.shown = at; setHurry(1);
     if (T.why === 'on') { this.banner(T.stage === 2 ? 'Through the wall!' : 'There he is!', T.stage === 2 ? 'Run into the courtyard' : 'Get the presents back'); this.storm.play('breach'); } else if (T.why === 'back') { this.banner('Blown away!', 'He mends his fort a little. Try again!'); this.storm.play('laugh'); this.storm.play('blow'); } else if (this.me.length < 2) this.banner(T.used ? NAMES[T.stage - 1] : 'Storm the fort!', T.used ? '' : 'The giant took all the presents. Get them back!');
   }
   away() { this.card.hidden = true; $('hud').classList.remove('sn-bell'); }
