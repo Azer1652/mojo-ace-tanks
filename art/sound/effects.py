@@ -782,3 +782,64 @@ def snowcheer(k):
     return fade(mix((inst(TRUMPET, tune(m, s, 0, 0.9, 0.9), 1.95), 0, 0.9), (inst(BRASS, tune([([48, 55, 64], 3), ([55, 62, 67], 3), ([48, 60, 64, 67], 4)], s, 0, 0.8, 0.9), 1.95), 0, 0.7), (inst(GLOCK, tune([(n + 12, b) for n, b in m], s, 0, 0.7), 1.95), 0, 0.45), (inst('drums', [(j * s, SNARE, 0.1, 0.5 + 0.06 * j) for j in range(6)] + [(end, CRASH, 1, 0.7), (end, KICK, 0.3, 0.8)], 1.95), 0, 0.6), (many(1.15, 12, [(0, 230), (0.3, 390), (1.15, 290)], [(0, 'e'), (0.25, 'a'), (1.15, 'e')], 0.16), end - 0.1, 0.55)), 0.6)
 @sound('snow', 'snowaww', -23)
 def snowaww(k): return fade(room(mix((inst(TROMBONE, [(0, 60, 0.2, 0.8), (0.24, 57, 0.2, 0.8), (0.48, 53, 0.6, 0.85)], 1.5), 0, 0.8), (inst(MARIMBA, [(0, 72, 0.2, 0.7), (0.24, 69, 0.2, 0.7), (0.48, 65, 0.4, 0.7)], 1.5), 0, 0.5), (many(0.8, 8, [(0, 260), (0.8, 170)], [(0, 'a'), (0.8, 'o')], 0.12), 0.2, 0.35)), 0.12, 0.6), 0.35)
+
+# ============================================================ Chimney drop
+def _caw(d, f): return drive(voice(d, [(0, f * 0.8), (0.05, f * 1.12), (d, f * 0.72)], [(0, 'e'), (0.06, 'a'), (d, 'o')], 0.22, 2.6) * points(d, [(0, 0), (0.02, 1), (d * 0.7, 0.75), (d, 0)]), 2.4)
+def _honk(d, f): return voice(d, [(0, f * 0.8), (0.04, f * 1.12), (d, f * 0.88)], [(0, 'o'), (0.05, 'a'), (d, 'e')], 0.07, 1.4) * points(d, [(0, 0), (0.02, 1), (d * 0.65, 0.85), (d, 0)])
+@sound('drop', 'parcelgo', -27, 2)
+def parcelgo(k): return fade(mix((wood(560 + 70 * k, 0.09, 0.012, 3600), 0, 0.6), (slide(980 + 80 * k, 430, 0.34, 0.02), 0.01, 0.3), (whoosh(0.3, 1700, 900, 380, 1.2, 0.25), 0.01, 0.6)), 0.08)
+@sound('drop', 'chimney', -20)
+def chimney(k):
+    """Down it goes: a hollow pipe, a puff of soot and a little bell. The game plays it higher with every one in a row."""
+    return fade(room(mix((ring(white(0.2) * decay(0.2, 0.03), 240, 9), 0, 0.8), (lp(white(0.16), 1100) * decay(0.16, 0.04), 0.01, 0.4), (inst(CELESTA, [(0.05, 72, 0.5, 0.95), (0.12, 79, 0.6, 1)], 0.9), 0, 1), (inst(MARIMBA, [(0.05, 60, 0.3, 0.9)], 0.5), 0, 0.6)), 0.2, 0.7), 0.25)[:secs(1.0)]
+@sound('drop', 'goldpot', -21)
+def goldpot(k): return fade(room(mix((inst(GLOCK, [(j * 0.055, n, 0.6, 0.8 + 0.02 * j) for j, n in enumerate([79, 84, 88, 91, 96, 100])], 1.2), 0, 1), (shards(0.7, 40, 4000, 9000, 1.2), 0.08, 0.3), (sleigh([0.05, 0.15, 0.25, 0.35], 0.7), 0, 0.35)), 0.25, 0.9), 0.3)[:secs(1.05)]
+@sound('drop', 'inarow', -20)
+def inarow(k): return fade(room(mix((inst(BRASS, [(0, 67, 0.1, 0.9), (0.11, 72, 0.1, 0.95), *chord(0.22, [72, 76, 79], 0.4, 1)], 0.8), 0, 1), (inst(GLOCK, [(0.22, 91, 0.6, 0.9), (0.28, 96, 0.6, 0.9)], 1.0), 0, 0.5)), 0.2, 0.7), 0.3)[:secs(1.1)]
+@sound('drop', 'roofslide', -25, 2)
+def roofslide(k):
+    """It bumps on the tiles, slides off and takes some snow along."""
+    return fade(mix((parcel([150, 175, 130][k], 0.2), 0, 0.9), (snow(0.24, 0.5), 0.01, 0.4), (moving(white(0.42), [(0, 900), (0.3, 2100), (0.42, 700)], 'band', 1.1) * points(0.42, [(0, 0), (0.1, 0.8), (0.32, 0.6), (0.42, 0)]), 0.09, 0.4)), 0.08)
+@sound('drop', 'brickclonk', -23, 2)
+def brickclonk(k): return fade(mix((wood([460, 520, 410][k], 0.2, 0.03, 4200), 0, 1), (bar([690, 770, 610][k], 0.3, 0.05), 0, 0.35), (parcel(170, 0.16), 0.004, 0.5)), 0.08)
+@sound('drop', 'snowplop', -26, 2)
+def snowplop(k): return fade(mix((snow(0.26, 0.7 + 0.12 * k), 0, 1), (parcel([140, 120][k], 0.18), 0, 0.5)), 0.08)
+@sound('drop', 'headbonk', -22, 2)
+def headbonk(k):
+    """On somebody's head: a coconut, and what they have to say about it."""
+    f = [300, 210, 430][k]; return fade(room(mix((wood(620 + 60 * k, 0.2, 0.035, 2600), 0, 1), (slide(500, 900 + 80 * k, 0.16), 0.03, 0.25), (voice(0.42, [(0, f), (0.09, f * 1.6), (0.42, f * 0.8)], [(0, 'o'), (0.12, 'o'), (0.42, 'u')], 0.05, 0.2) * points(0.42, [(0, 0), (0.03, 1), (0.25, 0.7), (0.42, 0)]), 0.13, 0.7)), 0.15, 0.6), 0.12)[:secs(0.8)]
+@sound('drop', 'grump', -20, 2)
+def grump(k):
+    """The house that wants nothing: a growl from the chimney, and out comes the present."""
+    f = 92 - 12 * k; d = 0.5; return fade(room(mix((voice(d, [(0, f), (0.12, f * 1.35), (d, f * 0.75)], [(0, 'u'), (0.15, 'a'), (d, 'o')], 0.14, 1.9) * points(d, [(0, 0), (0.05, 1), (0.36, 0.9), (d, 0)]), 0, 1), (blast(0.7), 0.24, 0.6), (slide(300, 1150, 0.3), 0.26, 0.2)), 0.2, 0.7), 0.2)[:secs(1.2)]
+@sound('drop', 'tumble', -19)
+def tumble(k): return fade(room(mix((parcel(96 + 14 * k, 0.3), 0, 1), (snow(0.3, 0.9), 0, 0.5), (sleigh([0, 0.05, 0.11, 0.19, 0.3, 0.43], 0.9), 0, 0.6), (slide(980 + 100 * k, 260, 0.6, 0.1), 0.06, 0.3), (wood(280, 0.2, 0.03), 0.13, 0.4)), 0.15, 0.6), 0.2)[:secs(1.1)]
+@sound('drop', 'thunder', -19)
+def thunder(k): d = 1.3; return fade(room(mix((hp(white(0.07), 1800) * decay(0.07, 0.014), 0, 0.7), (moving(coloured(d, -1), [(0, 2400), (0.1, 700), (d, 110)]) * points(d, [(0, 0), (0.02, 1), (0.25, 0.55), (0.4, 0.8), (d, 0)]), 0.02, 1), (sweep([(0, 90), (d, 36)], d) * decay(d, 0.35, 0.01), 0.02, 0.6)), 0.3, 1.1, 2200), 0.4)[:secs(1.2)]
+@sound('drop', 'goosehonk', -26, 2)
+def goosehonk(k): f = [380, 430, 340][k]; return fade(room(mix((_honk(0.13, f), 0, 1), (_honk(0.19, f * 1.13), 0.17, 0.9)), 0.2, 0.9, 3800), 0.12)[:secs(0.6)]
+@sound('drop', 'crowcaw', -25)
+def crowcaw(k): f = [410, 470][k]; return fade(room(mix((_caw(0.24, f), 0, 1), (_caw(0.3, f * 0.95), 0.31, 0.9)), 0.2, 0.9, 4200), 0.15)[:secs(0.9)]
+@sound('drop', 'propeller', -27)
+def propeller(k):
+    """An old aeroplane passes."""
+    d = 1.3; t = T(d); f = [(0, 118), (0.5, 112), (0.75, 92), (d, 88)]; return fade(mix((drive(sweep(f, d, 'saw') * (0.6 + 0.4 * np.sin(2 * np.pi * 23 * t)), 1.6), 0, 0.8), (lp(white(d), 900) * (0.5 + 0.5 * np.sin(2 * np.pi * 23 * t)), 0, 0.4)) * points(d, [(0, 0), (0.55, 1), (0.75, 0.85), (d, 0)]), 0.3, 0.1)
+@sound('drop', 'sleighskid', -27)
+def sleighskid(k): return fade(mix((moving(white(0.34), [(0, 1200), (0.12, 3000), (0.34, 1500)], 'band', 1.3) * points(0.34, [(0, 0), (0.05, 1), (0.22, 0.7), (0.34, 0)]), 0, 0.8), (snow(0.24, 0.5), 0, 0.5), (sleigh([0, 0.08], 0.4), 0, 0.35)), 0.08)
+@sound('drop', 'emptysack', -25)
+def emptysack(k): return fade(mix((leather(0.14, 150, 1500), 0, 0.8), (wood(290, 0.12, 0.02, 1700), 0, 0.7), (wood(240, 0.12, 0.02, 1700), 0.1, 0.7)), 0.06)
+@sound('drop', 'frozensack', -24)
+def frozensack(k): return fade(mix((glass(2100, 0.3, 0.06), 0, 1), (_split(1700, 0.16), 0, 0.6), (glass(1750, 0.3, 0.06), 0.07, 0.7)), 0.1)
+@sound('drop', 'icespell', -20)
+def icespell(k): return fade(room(mix((shards(0.7, 60, 2800, 8000, 0.5)[::-1].copy(), 0, 0.7), (whoosh(0.7, 900, 4800, 2400, 1.4, 0.7), 0, 0.35), (inst(VIBES, [(0, 76, 0.5, 0.8), (0.09, 83, 0.5, 0.85), (0.18, 88, 0.5, 0.9), (0.27, 95, 1.0, 0.95)], 1.4), 0.2, 0.9)), 0.28, 0.9), 0.4)[:secs(1.25)]
+@sound('drop', 'balloonpop', -22)
+def balloonpop(k): return fade(room(mix((hp(white(0.05), 700) * decay(0.05, 0.007, 0.0005), 0, 1), (sweep([(0, 420), (0.04, 140)], 0.1) * decay(0.1, 0.02), 0, 0.7), (inst(CELESTA, [(0.05, 79, 0.4, 0.9), (0.11, 84, 0.4, 0.9), (0.17, 88, 0.6, 0.95)], 0.9), 0, 0.6)), 0.2, 0.7), 0.3)[:secs(1.0)]
+@sound('drop', 'dropcount', -22)
+def dropcount(k): return fade(room(mix((inst(TUBULAR, [(0, 72, 0.3, 0.7)], 0.5), 0, 0.5), (inst(MARIMBA, [(0, 72, 0.4, 1)], 0.5), 0, 1), (sleigh([0, 0.12], 0.5), 0, 0.4)), 0.15, 0.6), 0.15)[:secs(0.6)]
+@sound('drop', 'hohoho', -18)
+def hohoho(k):
+    """Off they go."""
+    d = 0.26; ho = lambda f, l=d: voice(l, [(0, f * 1.12), (0.08, f), (l, f * 0.8)], [(0, 'o'), (l, 'o')], 0.12, 0.35) * points(l, [(0, 0), (0.03, 1), (l * 0.6, 0.8), (l, 0)])
+    return fade(room(mix((ho(150), 0, 1), (ho(140), 0.27, 1), (ho(126, 0.42), 0.54, 1), (inst(BRASS, chord(0, [67, 72, 76], 0.5, 0.8), 0.8), 0, 0.35), (sleigh([0, 0.14, 0.27, 0.41, 0.54, 0.68, 0.82], 1.0), 0, 0.5)), 0.22, 0.8), 0.3)[:secs(1.4)]
+@sound('drop', 'sleighbells', -30, 1, loop=1.2)
+def sleighbells(P): return drum([(j * P / 6, SLEIGH, 0.12, 0.95 if j % 2 == 0 else 0.55) for j in range(18)], 3 * P + 0.4)[secs(P):2 * secs(P)]

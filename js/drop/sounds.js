@@ -1,0 +1,20 @@
+// The sounds of the chimney drop. The real ones come from sounds/drop.mp3; until that is there, the simple ones in here do.
+import { ready, tone, hiss, sample as S, drone, duck } from '../audio.js';
+
+const once = {}, spaced = (k, ms) => { const now = performance.now(); if (now - (once[k] || -1e9) < ms) return false; once[k] = now; return true; };
+const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319]; // every one down a chimney in a row sounds a little higher
+const simple = {
+  letgo: () => ready() && tone(700, 300, 0.12, 0.13, 'triangle'), hit: (v, n = 1) => ready() && (tone(NOTES[Math.min(7, n - 1)], NOTES[Math.min(7, n - 1)], 0.28, 0.2 * v, 'triangle'), hiss(0.16, 0.14 * v, 900, 300)), gold: (v) => ready() && [0, 1, 2, 3].forEach((k) => tone(1047 * 1.26 ** k, 1047 * 1.26 ** k, 0.3, 0.12 * v, 'sine', 0.08 + k * 0.07)), series: (v, n) => ready() && [0, 1, 2].forEach((k) => tone(660 * 1.25 ** (k + n - 2), 660 * 1.25 ** (k + n - 2), 0.2, 0.14, 'triangle', 0.1 + k * 0.08)),
+  roof: (v) => ready() && spaced('roof', 60) && (hiss(0.22, 0.2 * v, 1600, 400), tone(190, 90, 0.12, 0.16 * v, 'sine')), clonk: (v) => ready() && tone(330, 240, 0.14, 0.22 * v, 'triangle'), plop: (v) => ready() && spaced('plop', 60) && (tone(240, 90, 0.14, 0.18 * v, 'sine'), hiss(0.12, 0.12 * v, 1200, 400)), bonk: (v) => ready() && (tone(520, 150, 0.16, 0.26 * v, 'triangle'), tone(900, 640, 0.25, 0.1 * v, 'sine', 0.1)), coal: (v) => ready() && (hiss(0.4, 0.3 * v, 700, 120), tone(150, 60, 0.4, 0.22 * v, 'sawtooth')),
+  bump: (v) => ready() && (tone(180, 60, 0.26, 0.34 * v, 'sine'), hiss(0.2, 0.24 * v, 2400, 500)), thunder: (v) => ready() && hiss(0.7, 0.4 * v, 900, 90), honk: (v) => ready() && spaced('honk', 160) && (tone(420, 360, 0.16, 0.13 * v, 'sawtooth'), tone(470, 390, 0.2, 0.12 * v, 'sawtooth', 0.18)), caw: (v) => ready() && spaced('caw', 160) && (tone(700, 420, 0.2, 0.12 * v, 'sawtooth'), tone(680, 400, 0.24, 0.11 * v, 'sawtooth', 0.24)), plane: (v) => ready() && tone(130, 100, 0.9, 0.16 * v, 'sawtooth'),
+  skid: () => ready() && spaced('skid', 140) && hiss(0.2, 0.16, 3000, 1400), empty: () => ready() && tone(240, 200, 0.09, 0.16, 'triangle'), ice: () => ready() && tone(1900, 1500, 0.08, 0.14, 'triangle'), freeze: () => ready() && (tone(1400, 2600, 0.45, 0.13, 'sine'), hiss(0.4, 0.14, 3000, 8000)), pop: (v) => ready() && (hiss(0.06, 0.34 * v, 5000, 900), tone(500, 1100, 0.14, 0.14 * v, 'triangle')), count: () => ready() && tone(660, 660, 0.12, 0.2, 'triangle'), go: () => ready() && tone(990, 990, 0.4, 0.26, 'triangle'),
+};
+const FEW = { most: 4, gap: 0.04, crowd: 0.55, wiggle: 0.05 };
+const real = {
+  letgo: () => S('parcelgo', { ...FEW, vol: 0.8 }), hit: (v, n = 1) => S('chimney', { ...FEW, vol: v, rate: Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, Math.max(0, n - 1))] / 12) }), gold: (v) => S('goldpot', { most: 2, vol: v }), series: (v, n) => S('inarow', { most: 1, rate: n > 2 ? 1.19 : 1 }), roof: (v) => S('roofslide', { ...FEW, vol: v }), clonk: (v) => S('brickclonk', { ...FEW, vol: v }), plop: (v) => S('snowplop', { ...FEW, vol: v }), bonk: (v) => S('headbonk', { most: 2, vol: v }), coal: (v) => S('grump', { most: 2, vol: v }),
+  bump: (v) => S('tumble', { most: 2, vol: v }), thunder: (v) => S('thunder', { most: 1, vol: v }), honk: (v) => (spaced('honk', 200) ? S('goosehonk', { most: 2, vol: v, wiggle: 0.08 }) : true), caw: (v) => (spaced('caw', 200) ? S('crowcaw', { most: 2, vol: v, wiggle: 0.08 }) : true), plane: (v) => S('propeller', { most: 1, vol: v }), skid: () => S('sleighskid', { most: 2, gap: 0.12, wiggle: 0.08 }), empty: () => S('emptysack', { most: 2 }), ice: () => S('frozensack', { most: 2 }), freeze: () => S('icespell', { most: 1 }), pop: (v) => S('balloonpop', { most: 2, vol: v }), count: () => S('dropcount') && (duck(0.6, 0.3), true), go: () => S('hohoho') && (duck(1.4, 0.3), true),
+};
+export const drop = {};
+for (const n of Object.keys(simple)) drop[n] = (v = 1, x) => { if (ready() && v > 0.02 && !real[n](v, x)) simple[n](v, x); };
+/** The bells of the reindeer: all the time, louder when they climb. */
+drop.bells = (v) => { drone('sleighbells', v * 0.42, 0.94 + v * 0.12); };

@@ -35,6 +35,7 @@ export const SETS = {
   kart: [['bells', 'chase'], ['jingle', 'polka'], ['deck', 'polka']], golf: [['wish', 'lounge'], ['tree', 'lounge'], ['ding', 'lounge'], ['king', 'lounge']],
   box: [['bells', 'chase'], ['king', 'march'], ['jingle', 'polka'], ['rest', 'march']], yule: [['rest', 'drive'], ['bells', 'chase'], ['king', 'drive'], ['deck', 'drive']],
   curl: [['deck', 'lounge'], ['wish', 'lounge'], ['rest', 'march'], ['jingle', 'lounge']], ice: [['ding', 'polka'], ['bells', 'chase'], ['deck', 'polka'], ['wish', 'waltz']],
+  drop: [['jingle', 'polka'], ['wish', 'waltz'], ['bells', 'chase'], ['ding', 'polka']],
   stack: [['tree', 'lounge'], ['jingle', 'lounge'], ['wish', 'waltz'], ['deck', 'lounge']],
   snow: [['jingle', 'polka'], ['deck', 'march'], ['ding', 'polka'], ['king', 'march']],
 };

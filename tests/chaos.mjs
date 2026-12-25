@@ -17,6 +17,8 @@ import { paths, cellAt } from '../js/yule/world.js';
 import { think as slide } from '../js/curl/bot.js';
 import { pullOf } from '../js/curl/sim.js';
 import { wish, memory, SKILL } from '../js/ice/bot.js';
+import { mind, steer, SKILL as FLYING } from '../js/drop/bot.js';
+import { inSack } from '../js/drop/sim.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
@@ -80,6 +82,15 @@ const ice = {
     if (g.own.length === 1 && g.men[g.own[0]].p.wet && R() < 0.02) g.lob(R() * 300, R() * 500);
   },
 };
+const drop = {
+  name: 'Chimney drop', id: (M) => M.id, step: (h) => `${h.M.n}:${h.phase}:${h.logs ? h.logs.reduce((n, l) => n + (l ? l.length : 0), 0) >> 2 : ''}:${[...h.ready]}`, state: (h) => h.M,
+  set: (set, pick) => { set('Flights', pick(['2', '2', '3'])); set('The sky is', pick(['calm', 'lively', 'wild'])); },
+  /** Everybody on this phone flies about as well as a sleepy elf. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; } if (g.closed || g.hold) return; if (!g.tame) g.tame = new Map(); const at = Math.floor(g.now()); if (at < -100) return;
+    for (const i of g.own) { const k = g.men[i], key = S.n + ':' + i; if (!k) continue; if (!g.tame.has(key)) g.tame.set(key, mind(R)); const w = steer(k.p, g.tame.get(key), g.st, at, FLYING.easy, { sack: inSack(k.sack, at), shut: at < 1, boost: S.players[i].boost, treats: g.st.treats.filter((t) => !g.asked.has(t.i)) }, R); k.p.tx = w.x; k.p.ty = w.y; if (w.drop) g.letGo(i); }
+  },
+};
 const stack = {
   name: 'Gift Tower', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.n}:${h.phase}:${!!h.M.drop}`, state: (h) => h.M,
   set: (set, pick) => { set('Candy canes', pick(['1', '1', 'Best fit'])); set('Time for each', pick(['6 s', '10 s', '20 s'])); set('The tower', pick(['Steady', 'Wobbly', 'Very wobbly'])); },
@@ -102,7 +113,7 @@ const snow = {
     }
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, stack, snow };
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, drop, stack, snow };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

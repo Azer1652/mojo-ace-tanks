@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -350,5 +350,29 @@ export const SHEETS = {
     "goldball": [0.477, 21.0985, 2.013],
     "snowcheer": [0.473, 23.1815, 2.2645],
     "snowaww": [0.22, 25.516, 1.5433]
+  },
+  "drop": {
+    "parcelgo": [0.209, 0.25, 0.35, 0.67, 0.35],
+    "chimney": [0.446, 1.09, 1.0],
+    "goldpot": [0.298, 2.16, 1.05],
+    "inarow": [0.324, 3.28, 1.1],
+    "roofslide": [0.443, 4.45, 0.54, 5.06, 0.5399],
+    "brickclonk": [0.72, 5.6699, 0.2744, 6.0143, 0.2724],
+    "snowplop": [0.715, 6.3567, 0.2881, 6.7148, 0.289],
+    "headbonk": [0.374, 7.0738, 0.7813, 7.9251, 0.7938],
+    "grump": [0.487, 8.7888, 1.1156, 9.9745, 1.1147],
+    "tumble": [0.543, 11.1592, 0.9117],
+    "thunder": [0.618, 12.1409, 1.2],
+    "goosehonk": [0.207, 13.4109, 0.6, 14.0809, 0.6],
+    "crowcaw": [0.183, 14.7509, 0.9],
+    "propeller": [0.149, 15.7209, 1.2753],
+    "sleighskid": [0.182, 17.0662, 0.4128],
+    "emptysack": [0.724, 17.549, 0.22],
+    "frozensack": [0.542, 17.839, 0.3543],
+    "icespell": [0.371, 18.2633, 1.25],
+    "balloonpop": [0.484, 19.5833, 0.9959],
+    "dropcount": [0.342, 20.6492, 0.6],
+    "hohoho": [0.533, 21.3192, 1.3902],
+    "sleighbells": [0.156, "loop", 22.8393, 1.2]
   }
 };
