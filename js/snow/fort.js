@@ -12,9 +12,9 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), round = (v) => Math.roun
     everybody is under the snow for more than `grace` ticks. need: how much it takes, for one person, to get through each of the stages.
     many: so many times as much for one, two, ... eight people: measured, so that a few have as good a chance as many. */
 export const LEVELS = {
-  easy: { name: 'Easy', warn: 138, open: 260, gap: [230, 340], rest: [170, 290], hold: 80, err: 0.085, away: 560, back: 0.12, grace: 190, need: [50, 62, 54], many: [1, 1.95, 2.85, 3.75, 4.6, 5.45, 6.3, 7.1] },
-  normal: { name: 'Normal', warn: 108, open: 200, gap: [180, 280], rest: [110, 210], hold: 58, err: 0.055, away: 450, back: 0.2, grace: 160, need: [70, 86, 78], many: [1, 1.95, 2.85, 3.75, 4.6, 5.45, 6.3, 7.1] },
-  hard: { name: 'Hard', warn: 84, open: 150, gap: [130, 210], rest: [70, 145], hold: 44, err: 0.034, away: 350, back: 0.3, grace: 130, need: [92, 112, 102], many: [1, 1.95, 2.85, 3.75, 4.6, 5.45, 6.3, 7.1] },
+  easy: { name: 'Easy', warn: 138, open: 260, gap: [230, 340], rest: [170, 290], hold: 80, err: 0.085, away: 560, back: 0.12, grace: 190, need: [47, 58, 51], many: [1, 2.05, 2.91, 3.93, 4.68, 5.68, 6.45, 7.33] },
+  normal: { name: 'Normal', warn: 108, open: 200, gap: [180, 280], rest: [110, 210], hold: 58, err: 0.055, away: 450, back: 0.2, grace: 160, need: [75, 92, 84], many: [1, 2.02, 2.87, 3.85, 4.64, 5.54, 6.31, 7.12] },
+  hard: { name: 'Hard', warn: 84, open: 150, gap: [130, 210], rest: [70, 145], hold: 44, err: 0.034, away: 350, back: 0.3, grace: 130, need: [103, 125, 114], many: [1, 1.96, 2.82, 3.76, 4.59, 5.43, 6.17, 6.92] },
 };
 export const levelOf = (set) => (LEVELS[set.fortHard] ? set.fortHard : 'normal');
 export const NIGHT = 330; // seconds until the children wake up: then the giant has won
