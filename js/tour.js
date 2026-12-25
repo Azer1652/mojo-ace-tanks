@@ -16,6 +16,7 @@ import { launch, step } from './curl/sim.js';
 import { newMatch } from './curl/score.js';
 import { LAKES, lake, places, newRunner, WHOLE } from './ice/sim.js';
 import { GIFTS } from './ice/host.js';
+import { street, along, airAt, landing, newSleigh, DROP } from './drop/sim.js';
 import { KINDS, wake } from './stack/sim.js';
 import { newMatch as newTower, serve } from './stack/score.js';
 
@@ -39,6 +40,11 @@ function worlds() {
   { const v = view('ice'); Object.keys(LAKES).forEach((key, id) => out.push([GAMES.ice.name, LAKES[key].name, () => { // every lake: whole, breaking, with presents, somebody in the water, from close by and from above
     const L = lake(key, 4), S = { id, r: 0, n: 't' + id, lake: key, on: [0, 1, 2, 3], players: who }, at = places(L, 4), men = at.map((t) => ({ ...newRunner(L, t), off: 0 })), gone = L.tiles.map((_, i) => (i % 3 ? WHOLE : 40 + (i % 60))), g = { S, tick: 0, gone, men, watch: 0, gifts: GIFTS.map((kind, k) => ({ id: k, kind, tile: L.near[at[k]][0], till: 1e6 })), balls: [], lead: 1, crowd: false };
     v.setLake(S, [0]); v.rise = 9; v.frame(0.02, g); men[2].wet = 30; men[1].on = false; men[1].y += 1; v.splash(2, true); v.thrown(2, at[3], 30); v.got('frost', 0, 6, 0); v.frame(0.05, { ...g, tick: 50, balls: [{ i: 2, tile: at[3], at: 30 }] }); v.frame(0.05, { ...g, tick: 70, watch: -1, crowd: true }); v.cheer(0); v.frame(0.05, { ...g, tick: 130, watch: -1 }); }])); }
+  { const v = view('drop'); [0, 1, 2].forEach((r) => out.push([GAMES.drop.name, `Flight ${r + 1}`, () => { // the whole street in each light, everything that can fly past, a hit, a miss, a bump and a freeze
+    const M = { id: 7, seed: 7 + r, r, h: 0, n: 't' + r, air: 2, on: [0, 1, 2, 3], groups: [[0, 1, 2, 3]], players: who }, st = street(M.seed, r, 2), g = { S: M, st, tick: 0, men: [], own: [0], falls: [], took: [], guides: [0], lead: 1, end: 0, closed: false, hold: false }, see = (tick) => { g.tick = tick; g.men = who.map((_, i) => ({ x: i, y: 7 + i * 2, wx: along(st, tick) + i, vy: 0, dizzy: i === 3, sack: 3, arm: 0, safe: false, own: !i, row: i * 2, cold: i === 2 })); v.frame(0.03, g); };
+    v.made = null; v.setStreet(M, st, [0]); see(1); for (const a of st.air) see(Math.round((a.x / st.V) * 60)); for (const p of st.pots.filter((q, k) => k % 6 === 0 || q.k === 'gold' || q.k === 'coal').slice(0, 9)) { const f = { i: 0, e: [DROP, 5, p.x, p.y + 3], own: true, now: 9 }; f.l = { k: 'in', p: p.i, x: p.x, y: p.y, t: 40, high: 3 }; g.falls = [f]; see(Math.round(((p.x - 4) / st.V) * 60)); v.land(f, { pts: 10, n: 3, x: 2 }, p); g.falls = []; see(g.tick + 2); }
+    for (const l of [{ k: 'roof' }, { k: 'snow' }, { k: 'head', f: 0 }]) v.land({ i: 1, e: [DROP, 5, 0, 9], own: false, l: { x: along(st, g.tick), y: 2, t: 5, ...l } }, { pts: 0 }, null); for (const t of st.treats) v.pop(t, 0); v.bump(0, { k: 'cloud', x: 0, y: 9, a: 0 }); v.freeze(0); v.letGo(0); v.skid(0); v.cheer(0); see(g.tick + 2);
+  }])); void airAt; void landing; void newSleigh; }
 
   { const v = view('stack'); [['at dusk', 3], ['by night', 4], ['by day', 5]].forEach(([name, id]) => out.push([GAMES.stack.name, name, () => { // one present of each kind, balloon, clouds, and the avalanche
     const M = { id, ...newTower(who, { canes: 2, secs: 0, sway: 'normal', puffs: true }, id) }; let y = 0; KINDS.forEach((K, k) => { M.T.b.push([k, k % who.length, 0, y + K.low, 1, 0]); y += K.h; }); M.players[(M.turn + 1) % who.length].out = 1; serve(M, 0);

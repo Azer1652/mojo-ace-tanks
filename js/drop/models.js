@@ -52,8 +52,8 @@ export function makeSky() {
         vec3 st=texture2D(stars,vU*size/420.).rgb;c+=st*smoothstep(.04,.4,h)*(.7+.3*sin(t*2.+vU.x*90.+vU.y*70.));
         if(aurora>0.){float a=band(p,0.,1.),b=band(p*vec2(.8,.9)+vec2(.4,-.09),2.3,-.8);c+=aurora*(a*mix(vec3(.1,.95,.55),vec3(.55,.25,.95),smoothstep(.3,.85,p.y))+b*vec3(.12,.6,.75)*.7)*.62;}
         vec2 m=(vU-vec2(moon.x,edge+(1.-edge)*moon.y*.62))*size/s/(moon.z*4.33)+.5;if(m.x>0.&&m.x<1.&&m.y>0.&&m.y<1.){vec4 d=texture2D(disc,m);c=c*(1.-d.a)+d.rgb*d.a*1.02;}
-        float w=size.y/s;vec4 r=texture2D(ranges,vec2(p.x*.42+px*.00055,.5+p.y*1.7));if(p.y>-.004)c=mix(c,mix(far,low+vec3(.12),r.r*.72),step(.3,r.g)*.94*smoothstep(.29,.27,p.y));
-        vec4 q=texture2D(ranges,vec2(p.x*.62+px*.0016,.02+(p.y+.12)*1.9));if(p.y<.14&&q.g>.3){c=mix(near,low,q.r*.55);c+=q.b*vec3(1.,.72,.3);}
+        float w=size.y/s;vec4 r=texture2D(ranges,vec2(p.x*.42+px*.00055,.5+p.y*1.7));if(p.y>-.004)c=mix(c,mix(far,low+vec3(.12),r.r*.72),step(.3,r.g)*.94*(1.-smoothstep(.27,.288,p.y)));
+        vec4 q=texture2D(ranges,vec2(p.x*.62+px*.0016,.02+(p.y+.12)*1.9));if(p.y<.125&&q.g>.3){c=mix(near,low,q.r*.55);c+=q.b*vec3(1.,.72,.3);}
         c=mix(c,low,.55*exp(-abs(p.y)*9.));gl_FragColor=vec4(c,1.);}` })); o.frustumCulled = false; o.renderOrder = -9; void H;
   return { o, u, set(l) { const raw = (k, v) => k.value.setStyle(v, T.LinearSRGBColorSpace); raw(u.high, l.high); raw(u.mid, l.mid); raw(u.low, l.low); raw(u.far, l.far); raw(u.near, l.near); u.aurora.value = l.aurora; u.moon.value.set(...l.moon); } };
 }
