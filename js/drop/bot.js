@@ -8,7 +8,7 @@ export const SKILL = {
   normal: { off: 1.3, dare: 0.64, blind: 0.16, fooled: 0.1, deep: 3.4, x: 0.4, treat: 0.6 },
   hard: { off: 0.76, dare: 0.86, blind: 0.05, fooled: 0, deep: 4.9, x: 1.8, treat: 0.9 },
 };
-export const mind = (rnd = Math.random) => ({ pot: 0, go: false, err: 0, seen: -1, y: 9, at: 0, dim: new Map(), way: rnd() - 0.5, ran: -1 });
+export const mind = (rnd = Math.random) => ({ pot: 0, go: false, err: 0, seen: -1, y: 9, at: 0, dim: new Map(), way: rnd() - 0.5, up: rnd() * 3.4 - 1.2, ran: -1 });
 const bell = (rnd) => (rnd() + rnd() + rnd() + rnd() - 2) * 1.22; // about one, now and then two
 
 /** What is in the way at height h, from here to a few metres ahead. The nearer, the worse. */
@@ -30,7 +30,7 @@ export function steer(p, m, S, tick, sk, o, rnd = Math.random) {
   if (tick >= m.at) {
     m.at = tick + 9 + Math.floor(rnd() * 5); for (const a of S.air) if (!m.dim.has(a.i) && a.x - x < 30) m.dim.set(a.i, rnd() < sk.blind);
     const t = (o.treats || []).find((q) => q.x > x + 1 && q.x < x + 12); if (t && m.ran !== t.i && rnd() < 0.5) { m.ran = t.i; m.want = rnd() < sk.treat; }
-    const like = t && m.want && m.ran === t.i ? t.y : P && P.x < x + 24 ? P.y + sk.deep + LOW : 9; let best = p.y, cost = 1e9;
+    const like = t && m.want && m.ran === t.i ? t.y : P && P.x < x + 24 ? P.y + sk.deep + m.up + LOW : 9 + m.up; let best = p.y, cost = 1e9;
     for (let h = 2.4; h <= TOP; h += 0.9) { const c = Math.abs(h - like) + Math.abs(h - p.y) * 0.15 + trouble(p, m, S, tick, h); if (c < cost) { cost = c; best = h; } } m.y = best; m.x = sk.x * 0.6 + m.way * 4.4;
   }
   out.y = m.y; out.x = m.x || 0; if (!P || !m.go || o.shut || o.sack < 1 || p.dizzy > tick) return out;

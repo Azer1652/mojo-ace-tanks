@@ -97,7 +97,9 @@ test('phones that say nothing hold nobody up: an elf flies on for them', () => {
 });
 test('a phone that comes back takes over again, and what the elf did stays done', () => {
   const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
-    h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'); t.on(5400 + 9000, () => { a(); b(); }); assert.ok(!h.men[0].here); const mine = h.logs[0].length; t.on(9000, b); const k = h.men[0]; assert.ok(k.here, 'the elf flies'); assert.ok(h.logs[0].length > mine, 'and drops presents'); const n = h.M.n, S = h.S, all = h.logs[0].length;
+    h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'); t.on(5400 + 9000, () => { a(); b(); }); assert.ok(!h.men[0].here); const mine = h.logs[0].length; t.on(9000, b); const k = h.men[0]; assert.ok(k.here, 'the elf flies'); assert.ok(h.logs[0].length > mine, 'and drops presents');
+    for (let q = 0; q < 40 && h.logs[0].some((e) => e[0] === DROP && h.now() - e[1] < 12); q++) t.on(50, b); // two presents at the very same moment are refused, so not right after one of the elf's
+    const n = h.M.n, S = h.S, all = h.logs[0].length;
     // It was asleep and still says what it did meanwhile: that never happened, and it hears so.
     const link = { said: [], send(m) { this.said.push(m); } }, at = h.now() - 200; h.hear('Ann', { t: 'log', n, l: [[DROP, at, along(S, at) + TAIL, 9]] }, link); assert.equal(h.logs[0].length, all); assert.ok(link.said.some((m) => m.all && m.l.length === all));
     h.hear('Ann', { t: 'pos', n, p: [h.now(), 0, 9, 0, 4] }); assert.ok(!h.men[0].here, 'has the reins again'); const now = h.now(); h.hear('Ann', { t: 'log', n, l: [[DROP, now, along(S, now) + TAIL, 9]] }, link); assert.equal(h.logs[0].length, all + 1); h.hear('Ann', { t: 'log', n, l: [[DROP, now, along(S, now) + TAIL, 9]] }, link); assert.equal(h.logs[0].length, all + 1, 'the same thing twice is one thing');

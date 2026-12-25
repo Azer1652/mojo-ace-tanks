@@ -118,7 +118,7 @@ export class Sleighs extends Play {
     for (const { b, k } of this.btns) { b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this.live()) { this.letGo(this.own[k]); b.classList.add('on'); } }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => b.classList.remove('on')); b.addEventListener('click', (e) => { if (!e.detail && this.live()) this.letGo(this.own[k]); b.blur(); }); }
     window.addEventListener('keydown', (e) => { if (!this.live() || /INPUT/.test(e.target.tagName || '') || !/^(Arrow|Space|Enter|Shift|Key[WASD])/.test(e.code)) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); const two = this.own.length > 1; if (e.code === 'Space') this.letGo(this.own[0]); else if (/^(Enter|ShiftRight)$/.test(e.code)) this.letGo(this.own[two ? 1 : 0]); });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => { this.keys.clear(); this.fingers.clear(); });
-    window.addEventListener('resize', () => { if (this.active && this.S) this.layout(); });
+    window.addEventListener('resize', () => { if (this.active && this.S) { this.layout(); this.chipped = ''; this.chips(); } });
   }
   /** What the keys want of number n on this phone: W A S D for the left one, the arrows for the right one. Alone you may use both. */
   arrows(k, n) { const two = this.own.length > 1, on = (a, b) => ((!two || n === 1) && this.keys.has(a)) || ((!two || n === 0) && this.keys.has(b)), x = (on('ArrowRight', 'KeyD') ? 1 : 0) - (on('ArrowLeft', 'KeyA') ? 1 : 0), y = (on('ArrowUp', 'KeyW') ? 1 : 0) - (on('ArrowDown', 'KeyS') ? 1 : 0); k.kx = lerp(k.kx || 0, x, 0.2); k.ky = lerp(k.ky || 0, y, 0.25); if (Math.abs(k.kx) > 0.02) k.p.tx += k.kx * 0.11; if (Math.abs(k.ky) > 0.02) { k.p.ty += k.ky * 0.22; this.flew += Math.abs(k.ky) * 0.22; } }
@@ -181,8 +181,10 @@ export class Sleighs extends Play {
     const solo = this.own.length === 1 && !this.closed && !this.hold, want = !solo ? '' : this.flew < 1.6 && now > -230 ? 'fly' : this.dropped < 1 && now > 60 && this.flew >= 1.6 ? 'tap' : ''; if (want !== this.shows) { this.shows = want; this.hand.hidden = !want || !coarse(); this.hand.className = 'dr-hand ' + want; this.status(); }
   }
   secs(now) { const e = $('clock'), left = Math.ceil((LONG - Math.max(0, now)) / TPS), on = !this.closed && !this.demo; e.hidden = !on; if (on) { e.textContent = Math.max(0, left); e.classList.toggle('hurry', left <= 5); } }
+  /** On a phone there is room for four scores: the best ones, and always your own. */
+  few(i, l) { if (l.length < 5 || Math.min(window.innerWidth, window.innerHeight) > 480) return true; const mine = l.filter((q) => this.own.includes(q)).slice(0, 4), rest = l.filter((q) => !mine.includes(q)).slice(0, 4 - mine.length); return mine.includes(i) || rest.includes(i); }
   chips() {
-    const S = this.S; if (this.demo) return; const all = (i) => S.scores[i] + (S.phase === 'over' || (S.phase === 'card' && S.last && S.last.all) ? 0 : this.T[i] ? this.T[i].sum : 0), l = S.players.map((_, i) => i).filter((i) => S.on.includes(i) || S.groups.length > 1).sort((a, b) => all(b) - all(a) || a - b), key = l.map((i) => i + ':' + all(i)).join() + S.n + this.own; if (key === this.chipped) return; this.chipped = key;
+    const S = this.S; if (this.demo) return; const all = (i) => S.scores[i] + (S.phase === 'over' || (S.phase === 'card' && S.last && S.last.all) ? 0 : this.T[i] ? this.T[i].sum : 0), l = S.players.map((_, i) => i).filter((i) => S.on.includes(i) || S.groups.length > 1).sort((a, b) => all(b) - all(a) || a - b).filter((i, _, l) => this.few(i, l)), key = l.map((i) => i + ':' + all(i)).join() + S.n + this.own; if (key === this.chipped) return; this.chipped = key;
     $('chips').replaceChildren(...l.map((i) => { const p = S.players[i], c = el('div', 'chip' + (this.own.includes(i) ? ' me' : '')); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', '100%'); c.append(el('span', '', all(i)), el('b', '', p.name)); return c; }));
   }
   status() {
@@ -201,7 +203,7 @@ export class Sleighs extends Play {
   }
   showCard() {
     if (this.demo) return; $('banner').hidden = true; const S = this.S, l = S.last, sheet = el('div', 'sheet'), t = el('table', ''), sum = (i) => S.scores[i] + (l.all ? 0 : S.got[i]), order = S.players.map((_, i) => i).sort((a, b) => sum(b) - sum(a) || a - b); this.status(); $('clock').hidden = true;
-    for (const i of order) { const p = S.players[i], r = el('tr', this.seats.has(p.id) ? 'mine' : ''), th = el('th', '', p.name), was = l.flown.includes(i); r.style.setProperty('--c', css(COLORS[p.color % 8].hex)); const why = el('td', 'why', was ? `${l.hits[i]}` : ''); if (was) why.append(el('i', '', ' 🎁')); r.append(th, why, el('td', 'why row', was && l.best[i] > 1 ? `${l.best[i]} in a row` : ''), el('td', 'got', was ? `+${S.got[i]}` : ''), el('td', 'sum', String(sum(i)))); t.append(r); }
+    for (const i of order) { const p = S.players[i], r = el('tr', this.seats.has(p.id) ? 'mine' : ''), th = el('th', '', p.name), was = l.flown.includes(i); r.style.setProperty('--c', css(COLORS[p.color % 8].hex)); const why = el('td', 'why', was ? `${l.hits[i]}` : ''); if (was) why.append(el('i', '', ' 🎁')); r.append(th, why, el('td', 'why ser', was && l.best[i] > 1 ? `${l.best[i]} in a row` : ''), el('td', 'got', was ? `+${S.got[i]}` : ''), el('td', 'sum', String(sum(i)))); t.append(r); }
     sheet.append(el('h2', '', l.all ? `After flight ${S.r + 1} of ${S.flights}` : `${names(l.flown.filter((i) => !S.players[i].bot).slice(-2).map((i) => S.players[i].name))} are back`), t); this.footEl = el('div', 'dr-foot'); sheet.append(this.footEl); this.cardEl.replaceChildren(sheet); this.cardEl.hidden = false; this.footed = ''; this.foot();
   }
   foot(tick) {
