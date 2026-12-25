@@ -4,7 +4,8 @@
 // STUN finds a direct route between networks. TURN relays traffic when there is
 // no direct route, which happens on some mobile networks. PeerJS's own free relay
 // no longer exists (checked in December 2026), so without one of your own in
-// RELAYS those phones need the same Wi-Fi as the host.
+// RELAYS those phones need the same Wi-Fi as the host, or another player who is in
+// already and can pass everything on (see js/net.js).
 // A relay looks like: { urls: ['turn:host:3478', 'turn:host:443?transport=tcp'], username: '', credential: '' }
 export const RELAYS = [];
 export const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...RELAYS];
@@ -22,4 +23,4 @@ export function peerOptions(token) {
 }
 
 /** Bump when messages or rules change, or with a new game, so old tabs are told to refresh. */
-export const PROTOCOL = 18;
+export const PROTOCOL = 19;

@@ -48,7 +48,7 @@ add('browser', EVERY, ['sound games']);
 add('browser', EVERY + ' check', ['safety check', 'scroll 360,640', 'scroll 740,360']);
 add('browser', 'check', ['safety old']);
 // What surrounds the games: joining, dropping out, sound. Only when something changed that they all use.
-add('browser', '', ['sound files', 'sound iphone', 'sound missing', 'patience freeze', 'patience away', 'patience wrong', 'patience cut', 'line half', 'line hang', 'line deaf', 'mishap spoilt']);
+add('browser', '', ['sound files', 'sound iphone', 'sound missing', 'patience freeze', 'patience away', 'patience wrong', 'patience cut', 'line half', 'line hang', 'line deaf', 'detour', 'mishap spoilt']);
 
 // Safari's engine on Linux: every game by itself, and against Chrome with either of them as the host.
 // And three real browsers that find each other through the real public server.

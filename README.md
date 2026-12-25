@@ -172,7 +172,7 @@ What the special snowballs do is in `KINDS` in `js/snow/sim.js`, how clever the 
 - If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
 - If the host's browser closes, open the game again on that device and tap **Go back to hosting**. The others wait and reconnect by themselves. The same works for a match on one shared phone.
 - Carols are off until you switch them on, under **Menu** or in the lobby. Do that on one device only, such as the laptop or the TV.
-- The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
+- The same Wi-Fi is the most reliable. If a phone finds the host but cannot connect, it comes in by way of another player who is already in, after a few seconds and by itself. With nobody else in the room, let somebody else host: some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone. See `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
 
 ## Publish
 
@@ -405,6 +405,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |
+| `tests/detour.e2e.cjs` | A phone that cannot reach the host comes in by way of another player, races along, and finds its way back when that player's page goes. |
 | `tests/live.e2e.cjs` | All games over the real introductions server, between Chrome and Firefox. Started by hand on GitHub (Actions, Check everything, Run workflow), also Safari on a Mac and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
 | `tests/line.e2e.cjs` | The host's line to the introductions server dies, noticed or not. The next guest must still get in. |
