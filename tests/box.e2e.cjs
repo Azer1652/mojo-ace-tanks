@@ -19,15 +19,15 @@ const live = (p) => until('the bell', () => p.evaluate(() => { const g = window.
 const firm = (p, w) => { let from = 0; return until('the guard stays up', async () => { if ((await man(p, w)).act !== 'block') { from = 0; return false; } from = from || Date.now(); return Date.now() - from > 1000; }, 6000); };
 const ready = (p, ...ws) => until('hands free', async () => { for (const w of ws) if ((await man(p, w)).act !== 'idle') return false; return true; }, 20000);
 /** The elves in the ring only stand there. */
-const calm = (p) => p.evaluate(() => { const h = window.__game.ses.host, was = h.nextBout; const still = () => { for (const m of h.minds) { m.at = 1e9; Object.defineProperty(m, 'seen', { get: () => m.met, set() {} }); /* nothing is ever new to them */ } }; h.nextBout = function () { was.call(h); still(); }; still(); h.jeerAt = Infinity; });
+const calm = (p) => p.evaluate(() => { const h = window.__game.ses.host, was = h.nextBout; const still = () => { for (const m of h.minds) { m.at = 1e9; Object.defineProperty(m, 'seen', { get: () => m.met, set() {} }); /* nothing is ever new to them */ } h.jeerAt = Infinity; }; h.nextBout = function () { was.call(h); still(); }; still(); });
 
 const parts = {
   async fingers(b) {
-    const p = await open(b, 'Ann', { size: [360, 640] }); await p.click('#b-solo'); await choose(p, 'box', until); await p.click('#b-start'); await until('choosing', () => inside(p, 'box'));
+    const p = await open(b, 'Ann', { size: [360, 640] }); await p.click('#b-solo'); await choose(p, 'box', until); await p.click('#b-start'); await until('choosing', () => inside(p, 'box')); await calm(p); // before the first bout, or on a slow computer somebody is on the floor already
     // Eight to choose from. A tap shows who it is, and only the button decides.
     assert.equal(await p.locator('.bx-grid button').count(), 8); const free = await p.evaluate(() => [...document.querySelectorAll('.bx-grid button')].filter((e) => !e.disabled).map((e) => e.dataset.man)); assert.equal(free.length, 8, 'the elves take what is left');
     const who = free[free.length - 1]; await tap(p, `.bx-grid [data-man=${who}]`); await until('that one is shown', () => p.evaluate((k) => document.querySelector('.bx-grid .on').dataset.man === k, who)); assert.deepEqual(await outside(p, HUD), []); await p.waitForTimeout(600); await snap(p, 'choose'); await tap(p, '.bx-pick .big');
-    await until('two in the ring', () => p.evaluate(() => !!window.__game.game.S.two)); assert.ok(await p.evaluate((k) => window.__game.game.S.players.find((q) => !q.bot).man === k, who)); await calm(p); await p.waitForTimeout(800); assert.deepEqual(await outside(p, HUD), []); await snap(p, 'versus');
+    await until('two in the ring', () => p.evaluate(() => !!window.__game.game.S.two)); assert.ok(await p.evaluate((k) => window.__game.game.S.players.find((q) => !q.bot).man === k, who)); await p.waitForTimeout(800); assert.deepEqual(await outside(p, HUD), []); await snap(p, 'versus');
     await live(p); await diary(p); const [w] = await hands(p);
     for (const [button, act] of [['.bx-b.jab', 'jab'], ['.bx-b.wallop', 'wallop']]) { await ready(p, w); await tap(p, button); await did(p, w, act); }
     // Holding the shield is blocking, letting go is not, also when the finger has slid off it.

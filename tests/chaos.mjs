@@ -61,7 +61,7 @@ const yule = {
   play: (g, R) => {
     if (!g.pads || g.pads.tame) return; g.pads.tame = true; let mind, of; g.pads.read = (dt) => {
       const S = g.S, h = g.h; if (!S || !h || h.down || !g.live()) return { ahead: 0, side: 0, turn: 0, fire: false, looks: false }; if (of !== S.id) { of = S.id; mind = elf('normal'); } const MAP = level(S.level), open = [...g.open], may = through(MAP, open, S.keys), a = h.a; let way; const reach = (t) => (way ||= paths(MAP, [h], may))[cellAt(MAP, t.x, t.y)] < 40; /* not what is behind a secret wall */
-      const d = march({ L: MAP, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away, bot: true })), keys: S.keys, done: S.done, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt, R), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
+      const d = march({ L: MAP, W: { foes: g.near, shots: [], k: Math.floor(g.clock() / 50), open }, open: g.open, may, men: g.men.map((k, i) => ({ h: i === S.me ? h : k, down: k.down, out: k.out, away: k.away || !!S.players[i].bot /* one of us leads: the elves follow people, and would wait for us while we wait for them */, bot: true })), keys: S.keys, done: S.done, taken: g.men.map((k) => k.taken), reach }, S.me, mind, dt, R), turn = h.a - a; h.a = a; return { ...d, turn, looks: true };
     };
   },
 };
