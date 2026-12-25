@@ -88,7 +88,7 @@ PLAYERS.drop = {
   set: { Flights: '2', 'The sky is': 'lively' },
   /** Flies like a clever elf, for everybody on this device, and goes on when the score has been seen. */
   play: () => Promise.all(['js/drop/bot.js', 'js/drop/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { const minds = new Map(); let card = 0; window.__hand = setInterval(() => {
-    const g = window.__game.game, S = g.S; if (!S || g.demo) return; if (++card % 10 === 0) { const b = [...document.querySelectorAll('.dr-card .big')].find((e) => e.offsetParent); if (b) b.click(); } const at = Math.floor(g.now());
+    const g = window.__game.game, S = g.S; if (!S || g.demo || document.body.dataset.game !== 'drop') return; /* the next game has other hands */ if (++card % 10 === 0) { const b = [...document.querySelectorAll('.dr-card .big')].find((e) => e.offsetParent); if (b) b.click(); } const at = Math.floor(g.now());
     for (const i of g.own) { const k = g.men[i], key = S.n + ':' + i; if (!k || !g.playing(i) || g.hold || at < -100) continue; if (!minds.has(key)) minds.set(key, B.mind()); const w = B.steer(k.p, minds.get(key), g.st, at, B.SKILL.hard, { sack: R.inSack(k.sack, at), shut: at < 1, boost: S.players[i].boost, treats: g.st.treats.filter((t) => !g.asked.has(t.i)) }); k.p.tx = w.x; k.p.ty = w.y; if (w.drop) g.letGo(i); } }, 33); }),
   going: () => { const g = window.__game.game, S = g.S; return !!S && (S.phase === 'over' || S.r > 0 || S.h > 0 || !!g.closed || g.now() > 240); },
   who: () => { const g = window.__game.game, l = g.own.filter((i) => g.playing(i)); return l.length && g.now() > 0 && g.S.players[l[Math.floor(Math.random() * l.length)]].name; },
