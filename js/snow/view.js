@@ -149,13 +149,14 @@ export class View extends Scene3D {
     C.position.set(at0.x + C1 * du - S1 * d + Math.sin(t * 71) * j, y + Math.sin(t * 57) * j, at0.z - S1 * du - C1 * d + Math.sin(t * 63) * j); C.rotation.set(mix(-0.2, -0.13 + c.pitch * 0.3, c.up) - c.snow * 0.1 - narrow * 0.05, a, Math.sin(t * 49) * j * 0.3 + Math.sin(t * 0.7) * 0.003); C.fov = clamp((2 * Math.atan(Math.tan(0.4) / asp) * 180) / PI, 50, 71) - c.pack * 4; C.aspect = asp; C.updateProjectionMatrix();
     if (e.rect.turn) { C.projectionMatrix.elements[0] *= -1; C.projectionMatrix.elements[5] *= -1; C.projectionMatrixInverse.copy(C.projectionMatrix).invert(); }
   }
-  /** Draws it once for everybody who looks. */
-  shoot(rects, eyes, k, dt = 0, F = null) {
-    const r = this.r, two = rects.length > 1, H = this.h, auto = r.shadowMap.autoUpdate; r.setScissorTest(two); this.turned = two;
+  /** One picture, with a part for everybody who looks. It is made in draw(), as in every other game. */
+  shoot(rects, eyes, k, dt = 0, F = null) { this.due = Math.min(0.1, (this.due || 0) + dt); this.shot = [rects, eyes, k, F]; this.draw(); if (rects.length > 1) this.clearFloaters(); else this.placeFloaters(dt || 0.016); }
+  draw() {
+    if (!this.shot) return super.draw(); const [rects, eyes, k, F] = this.shot, dt = this.due, r = this.r, two = rects.length > 1, H = this.h, auto = r.shadowMap.autoUpdate; r.setScissorTest(two); this.turned = two;
     rects.forEach((q, n) => {
       const e = eyes[n], y = H - q.y - q.h; if (e) this.behind(e, dt, k, F); this.camera.updateMatrixWorld(); r.setViewport(q.x, y, q.w, q.h); if (two) r.setScissor(q.x, y, q.w, q.h); if (this.dome) this.dome.position.copy(this.camera.position); this.flakes.material.uniforms.eye.value.copy(this.camera.position); const tall = q.h * r.getPixelRatio(); this.flakes.material.uniforms.tall.value = tall; if (this.halo) this.halo.userData.tall.value = tall;
       if (this.forts) { this.trees(k, e ? e.i : -1); this.signs(e, k); } this.aims.forEach((a, j) => { a.root.visible = !!e && j === n && !!e.arc; }); if (e && e.arc) this.arc(this.aims[n], e, k); this.partMat.uniforms.px.value = r.getPixelRatio() * (q.h / 900 + 0.25) * (e ? 1 : 0.9); if (n) r.shadowMap.autoUpdate = false; r.render(this.scene, this.camera); this.bubbles(q, e, n === 0);
-    }); r.shadowMap.autoUpdate = auto; if (two) { r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); } if (!two) this.placeFloaters(dt || 0.016); else this.clearFloaters();
+    }); r.shadowMap.autoUpdate = auto; if (two) { r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); } this.shot = null; this.due = 0;
   }
   /** Names over the heads. Over your own there is none. */
   signs(e, k) { let n = 0; if (k !== null) this.men.forEach((v, i) => { if (!v || (e && e.i === i)) return; const s = out(this.forts[i], v.u, 0), pal = e && this.S.sides && this.S.players[i].t === this.S.players[e.i].t; this.names.put(n++, i, s.x, 1.98 + v.up * 0.32 + v.cheer * 0.3, s.z, pal ? 0.7 : 1); }); this.names.o.material.uniforms.big.value = e ? (this.split ? 1.25 : 1) : 1.05; this.names.end(n); }
