@@ -26,6 +26,8 @@ h1 span { display: block; font-size: .56em; color: var(--gold); text-shadow: 0 .
 .sheet.wide { max-width: 860px; margin: auto; }
 .sheet h2 { font-size: 30px; text-align: center; text-wrap: balance; }
 .sheet p { margin: 0; text-align: center; }
+#why { display: grid; gap: 8px; min-width: 0; } #why[hidden] { display: none; } #why ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-weight: 800; } #why p { font-size: 14px; color: var(--soft); }
+#why pre { margin: 0; padding: 8px; border-radius: 10px; background: #fffdf8; border: 1px solid var(--line); font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .big { font: 400 22px/1 Lilita, sans-serif; color: #fff; background: var(--red); border-radius: 14px; padding: 17px 10px; box-shadow: 0 5px 0 var(--red-d); }
 .big.green { background: var(--green); box-shadow: 0 5px 0 var(--green-d); } .big.gold { background: var(--gold); box-shadow: 0 5px 0 var(--gold-d); color: var(--ink); }

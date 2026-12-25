@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8080",
-    "test": "node --test tests/sim.test.mjs tests/race.test.mjs tests/kart.test.mjs tests/golf.test.mjs tests/box.test.mjs tests/yule.test.mjs tests/yule.levels.test.mjs tests/curl.test.mjs tests/ice.test.mjs tests/drop.test.mjs tests/sled.test.mjs tests/net.test.mjs tests/stack.test.mjs tests/toys.test.mjs tests/sound.test.mjs tests/plan.test.mjs tests/snow.test.mjs tests/fort.test.mjs",
+    "test": "node --test tests/sim.test.mjs tests/race.test.mjs tests/kart.test.mjs tests/golf.test.mjs tests/box.test.mjs tests/yule.test.mjs tests/yule.levels.test.mjs tests/curl.test.mjs tests/ice.test.mjs tests/drop.test.mjs tests/sled.test.mjs tests/net.test.mjs tests/why.test.mjs tests/stack.test.mjs tests/toys.test.mjs tests/sound.test.mjs tests/plan.test.mjs tests/snow.test.mjs tests/fort.test.mjs",
     "test:fuzz": "node tests/fuzz.mjs 1 400",
     "test:evening": "node --experimental-vm-modules --no-warnings tests/chaos.mjs",
     "test:screens": "node tests/run.mjs",

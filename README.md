@@ -172,6 +172,7 @@ What the special snowballs do is in `KINDS` in `js/snow/sim.js`, how clever the 
 - If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
 - If the host's browser closes, open the game again on that device and tap **Go back to hosting**. The others wait and reconnect by themselves. The same works for a match on one shared phone.
 - Carols are off until you switch them on, under **Menu** or in the lobby. Do that on one device only, such as the laptop or the TV.
+- Somebody cannot get in? After half a minute their screen says how far they got, with the details below it. A picture of that tells what is wrong. Until then, let somebody else host.
 - The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
 
 ## Publish
@@ -233,6 +234,7 @@ What every game shares:
 | `js/games.js` | The list of games. Add one here. |
 | `js/room.js` | Who is in the room: roster, settings, reconnects, the Family Cup. |
 | `js/net.js` | WebRTC connections, introduced by the free PeerJS server, with a fast lane for positions. |
+| `js/why.js` | What somebody sees who cannot get in for half a minute: how far they got, and what both phones know about the line. |
 | `js/play.js` | What each device does in any game: who plays here, short messages, passing the phone. |
 | `js/scene.js` | The 3D basics: light, particles, labels, coping with slow phones. |
 | `js/toys.js`, `js/toys/` | The modelled toys, and the code that unpacks and paints them. |
@@ -407,6 +409,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |
 | `tests/live.e2e.cjs` | All games over the real introductions server, between Chrome and Firefox. Started by hand on GitHub (Actions, Check everything, Run workflow), also Safari on a Mac and an iPhone simulator. |
 | `tests/touch`, `guide`, `cracker`, `ghost`, `film` `.e2e.cjs` | Touch controls, the first-round guide, crackers and boosts, ghosts, the replay and the podium. |
+| `tests/why.e2e.cjs` | A line to the host that never comes about: after half a minute the guest reads what goes wrong. |
 | `tests/line.e2e.cjs` | The host's line to the introductions server dies, noticed or not. The next guest must still get in. |
 | `tests/net.e2e.cjs` | The host's phone stands still and then stutters just as a race begins. The other phone must find its way back. |
 | `tests/engine.e2e.cjs` | Builds every world of every game over and over in one browser. The iPhone's engine broke on that. |

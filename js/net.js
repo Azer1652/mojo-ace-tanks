@@ -1,9 +1,11 @@
 // Phone-to-phone connections: everyone connects to the host in a star.
 import { peerOptions } from './config.js';
+import { Diary } from './why.js';
 
 const PREFIX = 'mojo-ace-tanks-';
 const BEAT = 2500, DEAD = 10000;
 const PATIENCE = 240000; // how long to keep knocking when the host's phone is asleep or in another app
+const TELL = 30; // seconds of waiting before we say what goes wrong
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 export const newRoomCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
 
@@ -60,6 +62,7 @@ export class HostNet {
         const link = new Link(conn, this.on.msg, (l) => { this.links.delete(l); this.on.leave(l); });
         this.links.add(link);
       });
+      this.tell(peer, conn);
     });
     this.watch(peer);
     // Losing the introduction server does not affect phones already connected.
@@ -71,6 +74,14 @@ export class HostNet {
       peer.destroy();
       setTimeout(() => this.start(), this.tries > 8 ? 5000 : 2500);
     });
+  }
+  /** Somebody found us, but the line does not come about. The server still knows both of us, so they hear by way of it what it looks like from here. */
+  tell(peer, conn) {
+    const diary = new Diary(conn); let n = 0; if (!diary.pc) return;
+    const timer = setInterval(async () => {
+      if (conn.open || this.closed || peer.destroyed || ++n > 12) return clearInterval(timer);
+      const why = await diary.report(`${this.links.size} in already, ${document.visibilityState}`); if (n > 1 && !conn.open && !peer.disconnected && !peer.destroyed) peer.socket.send({ type: 'CANDIDATE', src: peer.id, dst: conn.peer, payload: { why } }); // the server passes on only what it knows, so it has to look like one of its own
+    }, 3000);
   }
   /** Nobody can join unless the introduction server can find us, and a line can die without a word: another Wi-Fi, a phone
       that slept. So when it has been quiet for a while, we send ourselves a message by way of the server. If it does not
@@ -92,11 +103,12 @@ export class HostNet {
 }
 
 export class ClientNet {
-  /** on: { open(), msg(m), lost(), fail(text), slow(text) }. Reconnects on its own until close().
+  /** on: { open(), msg(m), lost(), fail(text), slow(text), why(w) }. Reconnects on its own until close(). why: see explain() in why.js.
+     
       sure: the code came with a link, so the room exists even if nobody is home. A host who shares the
       link through another app leaves the game asleep, and that is just when the others tap it. */
   constructor(room, on, sure) {
-    this.room = room.toUpperCase(); this.on = on; this.sure = sure; this.closed = false; this.ever = false; this.fails = this.tried = 0; this.since = Date.now();
+    this.room = room.toUpperCase(); this.on = on; this.sure = sure; this.closed = false; this.ever = false; this.fails = this.tried = 0; this.since = Date.now(); this.spent = this.tries = 0; this.past = null;
     this.wake = () => { if (document.visibilityState === 'visible' && this.link && Date.now() - this.link.seen > BEAT * 2) { this.tried = 0; this.retry(200); } };
     document.addEventListener('visibilitychange', this.wake);
     this.start();
@@ -104,21 +116,22 @@ export class ClientNet {
   start() {
     if (this.closed) return;
     clearTimeout(this.timer);
-    const peer = (this.peer = new window.Peer(peerOptions())); let conn = null;
+    const peer = (this.peer = new window.Peer(peerOptions())), now = (this.now = { step: 0, tries: ++this.tries, mine: null, theirs: null, gone: false }); let conn = null, diary = null;
     // How long to wait for each step: the introduction server, an answer from the host, the line itself, the first word on it.
     // Starting afresh too soon keeps a busy host from ever finishing, so every next attempt gets more time, and more still once there is an answer.
     const first = [12, 12, 20, 30][Math.min(this.tried++, 3)]; let step = 0, secs = 0;
     const judge = () => {
       if (this.closed || this.peer !== peer) return;
       const pc = conn && conn.peerConnection, at = !peer.open ? 0 : !(pc && pc.remoteDescription) ? 1 : !conn.open ? 2 : 3;
+      this.spent += 0.5; now.step = Math.max(now.step, at); if (diary && !this.ever && this.spent % 2 === 0) diary.report().then((r) => { now.mine = r; });
       if (at !== step) { step = at; secs = 0; } else secs += 0.5; // counted in turns, so that time spent asleep does not matter
-      if (secs === 12 && at) this.slow('timeout');
+      if (secs === 12 && at) this.slow('timeout'); if (this.spent >= TELL && this.spent % 2 === 0) this.tell();
       if (secs >= [12, first, 30, 30][at]) return this.failed(at ? 'timeout' : 'server');
       this.timer = setTimeout(judge, 500);
     };
     judge();
     peer.on('open', () => {
-      conn = peer.connect(PREFIX + this.room, { reliable: true });
+      conn = peer.connect(PREFIX + this.room, { reliable: true }); diary = new Diary(conn); if (peer.socket) peer.socket.on('message', (m) => { if (m && m.src === PREFIX + this.room && m.payload && m.payload.why) now.theirs = m.payload.why; });
       conn.on('open', () => {
         if (this.closed || this.peer !== peer) return clearTimeout(this.timer);
         // A connection only counts once the host has answered on it.
@@ -129,14 +142,17 @@ export class ClientNet {
     });
     peer.on('error', (e) => { if (this.peer === peer && !(this.link && !this.link.dead)) this.failed(e.type); });
   }
+  /** The try that got furthest says most. One that has only just begun says nothing yet. */
+  tell() { if (this.ever || !this.on.why) return; const n = this.now, p = this.past, w = !p || p === n || n.step > p.step || (n.step === p.step && n.mine && n.mine.secs >= 8 && (n.theirs || !p.theirs)) ? n : p; this.on.why({ ...w, tries: this.tries, spent: this.spent }); }
   slow(type) {
     if (!this.ever && this.on.slow) this.on.slow(type === 'peer-unavailable'
       ? 'The game is not open on the host\'s screen right now. Stay here, and you join as soon as they are back.'
-      : 'The game is there, but it does not answer yet. Ask the host to have it open on their screen. If that does not help, use the same Wi-Fi as the host.');
+      : this.now.step > 1 ? 'The host\'s phone answers, but the line between the two phones is not there yet. If this takes long, let somebody else host.'
+      : 'The game is there, but it does not answer yet. Ask the host to have it open on their screen. If that does not help, let somebody else host.');
   }
   failed(type) {
     if (this.closed) return;
-    clearTimeout(this.timer);
+    clearTimeout(this.timer); this.now.gone = type === 'peer-unavailable'; if (this.now.gone || !this.past || this.now.step >= this.past.step) this.past = this.now;
     if (!this.ever) {
       const wait = type === 'timeout' || (type === 'peer-unavailable' && this.sure);
       if (++this.fails >= 3 && (!wait || Date.now() - this.since > PATIENCE)) {
@@ -144,7 +160,7 @@ export class ClientNet {
         return this.on.fail(type === 'peer-unavailable'
           ? `No game found with code ${this.room}. Check the code, and that the host still has the game open.`
           : type === 'timeout'
-            ? 'Found the game but could not connect. Try joining the same Wi-Fi as the host.'
+            ? 'Found the game but could not connect. Let somebody else host, or use the same Wi-Fi as the host.'
             : 'Could not reach the matchmaking server. Check your internet connection.');
       }
       if (wait) this.slow(type); else if (type === 'peer-unavailable' && this.on.slow) this.on.slow(`Nobody answers at ${this.room} yet. Is the code right?`);
