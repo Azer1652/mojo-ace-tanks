@@ -15,6 +15,8 @@ const diary = (p) => p.evaluate(() => { const g = window.__game.game; if (g.acts
 const did = (p, w, act) => until(`boxer ${w}: ${act}`, () => p.evaluate(([w, act]) => window.__game.game.acts[w].includes(act), [w, act]), 20000), forget = (p) => p.evaluate(() => { for (const l of window.__game.game.acts) l.length = 0; });
 const live = (p) => until('the bell', () => p.evaluate(() => { const g = window.__game.game; return g.live && g.live(); }), 90000), hands = (p) => p.evaluate(() => window.__game.game.hands);
 /** Hands free: nobody can punch while they are being hit. */
+/** The guard is up and stays up: at least a second. On a computer that stood still, the referee may put a punch from before a little later, and then it comes first. */
+const firm = (p, w) => { let from = 0; return until('the guard stays up', async () => { if ((await man(p, w)).act !== 'block') { from = 0; return false; } from = from || Date.now(); return Date.now() - from > 1000; }, 6000); };
 const ready = (p, ...ws) => until('hands free', async () => { for (const w of ws) if ((await man(p, w)).act !== 'idle') return false; return true; }, 20000);
 /** The elves in the ring only stand there. */
 const calm = (p) => p.evaluate(() => { const h = window.__game.ses.host, was = h.nextBout; const still = () => { for (const m of h.minds) { m.at = 1e9; Object.defineProperty(m, 'seen', { get: () => m.met, set() {} }); /* nothing is ever new to them */ } }; h.nextBout = function () { was.call(h); still(); }; still(); h.jeerAt = Infinity; });
@@ -29,7 +31,7 @@ const parts = {
     await live(p); await diary(p); const [w] = await hands(p);
     for (const [button, act] of [['.bx-b.jab', 'jab'], ['.bx-b.wallop', 'wallop']]) { await ready(p, w); await tap(p, button); await did(p, w, act); }
     // Holding the shield is blocking, letting go is not, also when the finger has slid off it.
-    await ready(p, w); const s = await at(p, '.bx-b.block'); await touch(p, 'touchStart', [s]); await did(p, w, 'block'); await p.waitForTimeout(500); assert.equal((await man(p, w)).act, 'block'); await touch(p, 'touchMove', [[s[0] + 90, s[1] - 60]]); await touch(p, 'touchEnd'); await until('the guard is down', async () => (await man(p, w)).act === 'idle', 5000); assert.deepEqual(await outside(p, HUD), []);
+    await ready(p, w); const s = await at(p, '.bx-b.block'); await touch(p, 'touchStart', [s]); await did(p, w, 'block'); await p.waitForTimeout(500); await firm(p, w); await touch(p, 'touchMove', [[s[0] + 90, s[1] - 60]]); await touch(p, 'touchEnd'); await until('the guard is down', async () => (await man(p, w)).act === 'idle', 5000); assert.deepEqual(await outside(p, HUD), []);
     // An elf stood in and held up the gloves: whoever comes back does not stay behind them.
     await ready(p, w); await forget(p); await p.evaluate((w) => { const h = window.__game.ses.host; h.button([h.reel.F.k + 1, w, 'block', h.number()]); }, w); await did(p, w, 'block'); await until('nobody holds the gloves up', async () => (await man(p, w)).act === 'idle', 5000);
     // Keys: a tap and a hold.

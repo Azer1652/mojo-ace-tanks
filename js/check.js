@@ -5,6 +5,8 @@ import { unlock, sfx, sound } from './audio.js';
 
 const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const within = (p, ms, why) => Promise.race([p, sleep(ms).then(() => { throw new Error(why); })]);
+/** For work that may take as long as it likes, as long as it gets on: run(tick) calls tick() with every step. Only a single step that takes too long is a problem. */
+const moving = (run, ms, why) => { let last = performance.now(), eye; const late = () => { if (performance.now() - last > ms) throw new Error(why); }; return Promise.race([run(() => { late(); last = performance.now(); }), new Promise((_, no) => { eye = setInterval(() => { try { late(); } catch (e) { no(e); } }, 500); })]).finally(() => clearInterval(eye)); };
 /** What matches 1 to 12 must come to on every phone. tests/sim.test.mjs keeps this up to date. */
 export const FINGERPRINT = 1601478200;
 const out = {}, peers = [];
@@ -31,7 +33,7 @@ const CHECKS = [
     try {
       const s = w.document.createElement('script'); s.type = 'module'; s.src = 'js/tour.js'; w.document.head.append(s); const t = performance.now();
       await within((async () => { while (!w.__tour) await sleep(50); })(), 20000, 'Part of the game did not arrive. Check the internet connection and try again.');
-      const n = await within(w.__tour((k, of) => say(`Building ${k} of ${of}`)), 180000, 'Building the games takes this phone too long.');
+      const n = await moving((tick) => w.__tour((k, of) => { tick(); say(`Building ${k} of ${of}`); }), 45000, 'Building the games takes this phone too long.'); // every new game makes this list longer, so no limit for all of it together
       return `Built all ${n} in ${((performance.now() - t) / 1000).toFixed(0)} s.`;
     } finally { f.hidden = true; f.src = 'about:blank'; }
   } },
