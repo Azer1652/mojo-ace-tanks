@@ -76,14 +76,14 @@ export class HostNet {
       that slept. So when it has been quiet for a while, we send ourselves a message by way of the server. If it does not
       arrive, or a new line does not come about, we hang up and dial again. Phones already connected notice nothing. */
   watch(peer) {
-    let quiet = 13, down = 0, echo = false, doubt = 1; // in seconds that we were awake
-    peer.socket.on('message', (m) => { quiet = 0; if (m && m.type === 'LEAVE' && m.src === peer.id) echo = true; });
+    let quiet = 13, down = 0, echo = false, most = 24; // in seconds that we were awake
+    peer.socket.on('message', (m) => { quiet = 0; if (m && m.type === 'LEAVE' && m.src === peer.id) { echo = true; most = 24; } });
     const wake = () => { if (document.visibilityState === 'visible') quiet = Math.max(quiet, 13); }, timer = setInterval(() => {
       if (this.closed || peer.destroyed || this.peer !== peer) { clearInterval(timer); document.removeEventListener('visibilitychange', wake); return; }
       if (peer.disconnected) { down = 0; return; } // dialling again already
       const s = peer.socket._socket, up = s && s.readyState === 1; if (up) { down = 0; quiet++; } else down++;
-      // A server that never sends anything back gets the benefit of the doubt.
-      if (down > 10 || (quiet > 24 && (echo || doubt-- > 0))) { down = quiet = 0; peer.disconnect(); } else if (up && quiet >= 14 && quiet % 3 === 2) peer.socket.send({ type: 'LEAVE', src: peer.id, dst: peer.id });
+      // A server that never sent anything back may just not do that. Then we dial again less and less often, but never give up: the line can also have died twice before the first echo.
+      if (down > 10 || quiet > most) { if (!echo) most = Math.min(most * 2, 190); down = quiet = 0; peer.disconnect(); } else if (up && quiet >= 14 && quiet % 3 === 2) peer.socket.send({ type: 'LEAVE', src: peer.id, dst: peer.id });
     }, 1000);
     document.addEventListener('visibilitychange', wake);
   }
