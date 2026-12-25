@@ -27,7 +27,7 @@ export class View extends Scene3D {
     if (this.id !== M.id) {
       this.id = M.id; const look = SKY[['dusk', 'night', 'day'][Math.abs(M.id) % 3]]; if (this.look !== look) { this.look = look; this.mood({ ...look, sunI: look.sunI * 1.05 }); this.sun.position.set(look.dir[0] > 0 ? 17 : -17, 34, 26); this.strip(this.stage); this.stage.clear(); this.stage.add(makeVillage(look, 11)); this.clouds = makeClouds(look.cloud); this.stage.add(this.clouds); }
       for (const p of this.people.values()) { this.strip(p.root); this.scene.remove(p.root); p.tag.remove(); } this.people.clear(); this.fresh(); this.focus = 7; this.far = 1.25; this.turned = 0;
-      for (const r of this.records) { this.scene.remove(r.o); this.strip(r.o); } this.records = [];
+      for (const r of this.records) if (r) { this.scene.remove(r.o); this.strip(r.o); } this.records = [];
     }
     M.players.forEach((p, i) => {
       if (this.people.has(i)) return; const root = new T.Group(), fan = makeFan(p), ship = makeBalloon(p), cloud = makeCloud(p), tag = document.createElement('div'), name = document.createElement('b'), em = document.createElement('em'); root.add(fan.root, ship.root, cloud); cloud.visible = ship.root.visible = false; this.scene.add(root);
@@ -36,6 +36,9 @@ export class View extends Scene3D {
       const side = i % 2 ? 1 : -1, row = i >> 1; this.people.set(i, { id: p.id, i, root, fan, ship, cloud, tag, em, name, x: side * (2.75 + row * 0.95 + (side < 0 ? 0.35 : 0)), z: 0.5 - row * 1.25, hop: 0, vy: 0, y: 0, here: 0, gone: 1, side, hx: 0, hy: 0, hv: 0, cx: 0, cy: 0, blow: 0, seen: 0 });
     });
   }
+  /** A tower of so many presents that stands already: all but the top one have something on them. */
+  stand(n) { this.loose = []; this.press.clear(); for (let i = 0; i < n - 1; i++) this.press.set(i, 1); }
+  praise(L, e, text) { const [x, y] = this.out(L, e.x, e.y); this.float(x, y + e.b.K.h + 0.9, 0.5, text, 'st-perfect'); }
   /** Forgets what was still moving: a new match, or this phone was away. */
   fresh() { this.loose = []; this.swept = 0; this.squash.clear(); this.press.clear(); this.shine.clear(); this.star.visible = false; this.wave.root.visible = false; this.cheering = this.scare = 0; this.clearFloaters(); for (const p of this.people.values()) { p.here = 0; p.gone = 1; p.blow = 0; } }
   strip(o) { o.traverse((m) => { if (m.geometry && !m.geometry.userData.kept) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); if (m.material && m.material !== shared) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); }
@@ -68,7 +71,7 @@ export class View extends Scene3D {
   frame(dt, g) {
     this.time += dt; const { L } = g; if (!L || !g.M || this.id !== g.M.id) { this.camera.position.set(0, 4, 30); return this.draw(); }
     const top = this.presents(dt, g); this.bearer(dt, g, top); this.crowd(dt, g, top); this.watch(dt, g, top);
-    for (const r of this.records) { r.y = lerp(r.y, r.to, near(6, dt)); r.o.position.y = r.y; r.o.rotation.z = Math.sin(this.time * 3 + r.to) * 0.05; }
+    for (const r of this.records) if (r) { r.y = lerp(r.y, r.to, near(6, dt)); r.o.position.y = r.y; r.o.rotation.z = Math.sin(this.time * 3 + r.to) * 0.05; }
     if (this.clouds) this.clouds.userData.drift(this.time); this.flakes.material.uniforms.t.value = this.time;
     this.stepParticles(dt); if (this.dome) { const c = this.camera.position; this.dome.position.set(c.x, c.y - Math.max(0, c.y - 5) * 1.3, c.z); } this.draw(); this.labels(g); this.placeFloaters(dt); this.adapt(dt);
   }

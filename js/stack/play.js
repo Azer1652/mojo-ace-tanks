@@ -10,7 +10,8 @@ import { stack } from './sounds.js';
 const metres = (h) => (Math.round(h * 10) / 10).toFixed(1) + ' m', many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, hexOf = (p) => css(COLORS[p.color % 8].hex);
 const BEST = 'mat-tower'; // the highest tower ever on this device
 const best = () => { try { return Math.min(99, +localStorage.getItem(BEST) || 0); } catch { return 0; } }, setBest = (h) => { try { localStorage.setItem(BEST, String(Math.round(h * 100) / 100)); } catch { /* only a convenience */ } };
-const SVG = 'http://www.w3.org/2000/svg', svg = (box, inner, cls) => { const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', box); s.setAttribute('class', cls); s.innerHTML = inner; return s; };
+const ORDER = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
+const svg = (box, inner, cls) => { const e = el('i', cls); e.innerHTML = `<svg viewBox="${box}">${inner}</svg>`; return e; };
 const cane = (full) => svg('0 0 16 24', '<path class="b" d="M11.6 21V8.4a4.3 4.3 0 0 0-8.6 0v2.2"/><path class="s" d="M11.6 21V8.4a4.3 4.3 0 0 0-8.6 0v2.2"/>', 'st-cane' + (full ? '' : ' gone'));
 /** What a present looks like from the front, for the list of what comes next. */
 const icon = (k) => {
@@ -63,7 +64,7 @@ export class Stack extends Play {
   }
   /** Sets the tower up as the referee has it, and catches up with the clock. fresh: something new, so nothing has to be smoothed over. */
   build(fresh) {
-    const M = this.S, before = fresh ? null : this.spot(); this.L = wake(M.T, M.q, M.winds.slice()); this.after = null; if (fresh) { this.view.loose = []; this.view.press.clear(); M.T.b.forEach((_, i) => i < M.T.b.length - 1 && this.view.press.set(i, 1)); }
+    const M = this.S, before = fresh ? null : this.spot(); this.L = wake(M.T, M.q, M.winds.slice()); this.after = null; if (fresh) this.view.stand(M.T.b.length);
     this.run(Math.ceil(this.now()), true); const now = before && this.spot(); if (now) { this.late = [clamp(before[0] - now[0], -3, 3), clamp(before[1] - now[1], -3, 3)]; }
   }
   /** Where the present is that hangs or falls. */
@@ -72,14 +73,14 @@ export class Stack extends Play {
   begin(m, was) {
     const M = this.S, p = this.up(), mine = this.seats.has(p.id), some = this.mine(); this.late = [0, 0]; this.crackAt = 0; if (was) this.settled(was, M);
     if (M.phase !== 'play') return; const first = m.t === 'start' || !was;
-    if (!this.demo && first && m.tick < 160) { sfx.turn(); this.banner('Gift Tower', `Drop your present on the tray.\nWhoever topples the tower loses a candy cane${this.note ? '\n' + this.note : ''}`); }
+    if (!this.demo && first && m.tick < 160) { sfx.turn(); this.banner('Gift Tower', `Drop your presents on the tray.\nDon't topple the tower!${this.note ? '\n' + this.note : ''}`); }
     else if (mine && !this.demo) { if (some.length > 1) this.banner(`${p.name}'s turn`, ''); sfx.turn(); buzz(25); }
     if (!this.demo) stack.arrive();
   }
   /** What the last turn changed: lives, records, and who is back. */
   settled(was, M) {
     const a = was.players[was.turn], b = M.players.find((p) => p.id === a.id); if (!b || was.n + 1 !== M.n) return;
-    if (M.back && M.back.n === was.n) { const r = M.players.find((p) => p.id === M.back.id); this.toast(`${r.name} blew the tower over and is back in!`, r.color); if (!this.demo) stack.back(); this.view.cheer(false); if (this.seats.has(r.id)) this.banner('You are back!', this.mine().length > 1 ? r.name : 'With one candy cane'); }
+    if (M.back && M.back.n === was.n) { const r = M.players.find((p) => p.id === M.back.id); if (!this.demo) stack.back(); this.view.cheer(false); if (this.seats.has(r.id)) this.banner('You are back!', this.mine().length > 1 ? r.name : 'With one candy cane'); else this.toast(`${r.name} is back in the game!`, r.color); }
     if (M.record.high > this.record && M.record.high >= 4 && !this.demo) { const old = this.record; this.record = M.record.high; if (this.seats.size) setBest(this.record); if (old && !this.broke) { this.broke = true; this.toast(`A new record: ${metres(this.record)}!`, 5); stack.cheer(); } }
   }
   /** Somebody let go, as the referee worked it out. Our own we know already. */
@@ -113,7 +114,7 @@ export class Stack extends Play {
     const M = this.S, v = this.view, p = M.players[L.q.who], mine = this.seats.has(p.id), loud = !this.demo;
     if (e.e === 'land') {
       v.landed(L, e, mine); if (loud) stack.land(e.b.k, e.v); if (mine) buzz(e.perfect ? [15, 30, 30] : 15);
-      if (e.perfect) { const row = p.row + 1, [x, y] = v.out(L, e.x, e.y); v.float(x, y + e.b.K.h + 0.9, 0.5, row > 1 ? `Perfect ×${row}!` : 'Perfect!', 'st-perfect'); v.cheer(false); if (loud) { stack.perfect(row); if (row > 2) stack.cheer(); } } this.count(L);
+      if (e.perfect) { const row = p.row + 1; v.praise(L, e, row > 1 ? `Perfect ×${row}!` : 'Perfect!'); v.cheer(false); if (loud) { stack.perfect(row); if (row > 2) stack.cheer(); } } this.count(L);
     } else if (e.e === 'off') { if (L.bodies.filter((b) => b.off).length === 1) { v.gasp(); if (loud) { stack.gasp(); stack.off(); } if (mine) buzz([60, 40, 120]); this.chips(); this.status(); } } else if (e.e === 'thud') { v.thud(e); if (loud) stack.thud(e.v); } else if (e.e === 'gust') { v.gust(L, e.dir, M.players.findIndex((q) => q.id === (M.winds.find((g) => g.dir === e.dir && g.tick === L.tick) || {}).id)); if (loud) stack.gust(); }
   }
   /** Somebody toppled it, or finished it. */
@@ -172,13 +173,15 @@ export class Stack extends Play {
   summary() {
     const M = this.S, rows = ranking(M), alone = rows.length < 2, awards = [], most = (key, least = 1) => { const l = M.players.slice().sort((a, b) => b[key] - a[key]); return l[0][key] >= least && (!l[1] || l[0][key] > l[1][key]) ? l[0] : null; };
     const n = most('perfect'), h = most('high', 2), f = most('felled', 2), r = most('best', 3), w = most('puffs', 2); if (n) awards.push(['Neatest hands', n, many(n.perfect, 'star')]); if (r) awards.push(['On a roll', r, `${r.best} perfect in a row`]); if (h) awards.push(['Highest present', h, metres(h.high)]); if (f && !alone) awards.push(['Butterfingers', f, many(f.felled, 'tower') + ' toppled']); if (w) awards.push(['Big lungs', w, many(w.puffs, 'puff')]);
-    const place = (p, k) => (p.out ? (p.back ? 'came back once' : `out as number ${rows.length - k}`) : many(p.canes, 'candy cane') + ' left');
+    const place = (p, k) => (p.out ? (p.back ? 'came back once' : `${ORDER[rows.length - 1 - k] || 'last'} out`) : many(p.canes, 'candy cane') + ' left');
     return { title: alone ? `${metres(M.record.high)} high!` : `${rows[0].name} wins!`, rows: rows.map((p, k) => ({ p, note: alone ? many(p.drops, 'present') : place(p, k), score: `${p.perfect} ⭐` })), awards: awards.slice(0, 4), again: null };
   }
 
   // ---------- letting go ----------
   /** May somebody on this device let go now? */
   can() { const L = this.L, M = this.S; return !!(M && L && M.phase === 'play' && !M.drop && !this.sent && L.phase === 'idle' && this.seats.has(this.up().id) && !this.demo && L.tick >= L.q.from + (this.mine().length > 1 ? 14 : READY) && !(L.q.until && L.tick >= L.q.until)); }
+  /** One phone for several people: whoever keeps on tapping must not let go of the present of the next one. The first tap of a turn has to be a new one. */
+  hasty() { const t = performance.now(), soon = t - (this.tapped || 0) < 450; this.tapped = t; return soon && this.mine().length > 1 && this.L && this.L.phase === 'idle'; }
   drop() {
     if (!this.can()) return false; const L = this.L, M = this.S, id = this.up().id; letGo(L); stack.release(); buzz(12); this.learnt = this.touched = true; this.hint.hidden = true;
     const m = { t: 'drop', n: M.n, tick: L.tick, w: L.winds.length }; this.sent = { id, m, again: 0 }; this.send(id, m); this.status(); return true;
@@ -186,7 +189,7 @@ export class Stack extends Play {
   listen() {
     const cv = $('view'), live = () => this.active && !this.demo && this.S;
     // A finger anywhere lets go, at once. Only when there is nothing to let go of, it turns the view a little.
-    cv.addEventListener('pointerdown', (e) => { if (!live()) return; $('emotes').hidden = true; if (this.drop()) return; this.held = { id: e.pointerId, x: e.clientX }; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } });
+    cv.addEventListener('pointerdown', (e) => { if (!live()) return; $('emotes').hidden = true; if (this.hasty()) return; if (this.drop()) return; this.held = { id: e.pointerId, x: e.clientX }; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } });
     cv.addEventListener('pointermove', (e) => { const h = this.held; if (!h || h.id !== e.pointerId || !live()) return; this.view.turned = clamp(this.view.turned - (e.clientX - h.x) * 0.006, -0.75, 0.75); h.x = e.clientX; });
     const up = (e) => { if (this.held && this.held.id === e.pointerId) this.held = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', (e) => { if (live()) e.preventDefault(); });
     window.addEventListener('keydown', (e) => { if (!live() || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target && e.target.tagName) || '')) return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowDown') { e.preventDefault(); if (!e.repeat) this.drop(); } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); if (!e.repeat) this.puff(e.code === 'ArrowLeft' ? -1 : 1); } });

@@ -6,7 +6,7 @@ import { newMatch, join, serve, settleDrop, result, INTRO, AFTER } from './score
 import { think } from './bot.js';
 
 const AWAY = 6000; // after this an elf lets go for a phone that dropped out
-const MIND = 10; // ms of thinking per tick, for all elves together
+const MIND = 7; // ms of thinking per tick, for all elves together
 const GRACE = 45; // ticks that a drop just before the bell may still be on its way
 const BLOW = 42; // ticks between "here comes the wind" and the wind
 
@@ -79,7 +79,7 @@ export class StackHost extends Room {
   ponder(p, level, t) {
     const M = this.M, q = M.q, from = performance.now(); let m = this.mind;
     if (!m || m.n !== M.n || m.winds !== M.winds.length) { const soon = Math.max(t + 12, q.from + 35 + Math.floor(Math.random() * (M.secs ? 60 : 90))); this.mind = m = { n: M.n, winds: M.winds.length, at: 0, plan: think(M.T, q, M.winds.slice(), level, soon) }; }
-    while (!m.at && performance.now() - from < MIND) { const r = steady(() => m.plan.next(), () => ({ done: true, value: t + 30 })); if (r.done) m.at = r.value; }
+    while (!m.at && performance.now() - from < MIND) { const r = steady(() => m.plan.next(), () => ({ done: true, value: t + 30 })); if (r.done) { m.at = r.value; while (m.at < t - 12 && !(q.until && m.at + q.period > q.until)) m.at += q.period; } } // a slow phone thinks longer than it takes the balloon to come by: then the next time round
     if (m.at && t >= m.at) this.strike(Math.max(q.from + READY, m.at, t - 40), M.winds.length);
   }
   /** Elves that are out like to blow, too. */
