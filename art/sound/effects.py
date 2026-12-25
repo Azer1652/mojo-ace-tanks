@@ -674,3 +674,71 @@ def crowdgasp(k): return fade(many(0.55 + 0.2 * k, 9, [(0, 210), (0.18, 330), (0
 def crowdcheer(k): return fade(mix((many(0.85, 12, [(0, 230), (0.25, 390), (0.85, 300)], [(0, 'e'), (0.2, 'a'), (0.85, 'e')], 0.16), 0, 1), (inst(126, [(0, 60, 1.2, 0.7)], 1.4), 0, 0.5)), 0.4)
 @sound('stack', 'penguinwhee', -25)
 def penguinwhee(k): d = 0.9; return fade(room(voice(d, [(0, 420), (0.2, 720), (0.6, 880), (d, 620)], [(0, 'u'), (0.15, 'i'), (d, 'i')], 0.08, 0.2) * points(d, [(0, 0), (0.08, 1), (0.7, 0.8), (d, 0)]), 0.25, 0.7, 4000), 0.2)
+
+
+# ============================================================ the snowball fight
+def flake(k, big=1.0):
+    """Packed snow that breaks: a soft knock, and crumbs of crust that patter down."""
+    d = 0.3 * big; return mix((lp(coloured(d, -0.5), 1500 - 160 * k) * decay(d, 0.035 * big, 0.002), 0, 1), (sweep([(0, 210 - 14 * k), (0.05, 96), (d, 62)], d) * decay(d, 0.045 * big), 0, 0.8), (grains(d, 150, _crumb, lambda u: (1 - u) ** 1.8), 0.006, 0.55))
+def squeak(d, a, b):
+    """Snow under a boot, or between two mittens: it creaks while it is pressed together."""
+    t = T(d); hz = np.interp(t, [0, d * 0.4, d], [a, b, a * 0.8]) * (1 + 0.5 * lp(white(d), 30)); x = np.diff(np.floor(np.cumsum(hz) / SR), prepend=0) * rng.uniform(0.4, 1, len(t)); return (ring(x, 900, 5) + 0.6 * ring(x, 1700, 7)) * np.sin(np.pi * t / d) ** 0.7
+def bootstep(k): return mix((squeak(0.085, 130 + 16 * k, 210), 0, 0.55), (grains(0.08, 420, _crumb, lambda u: np.sin(np.pi * min(1, u + 0.1))), 0, 0.8), (lp(white(0.07), 420) * decay(0.07, 0.016), 0, 0.9))
+@sound('snow', 'comeup', -30, 2)
+def comeup(k): return lp(fade(mix((whoosh(0.2, 700, 1500 + 160 * k, 2300, 1.1, 0.5), 0, 0.8), (squeak(0.14, 150 + 20 * k, 260), 0.02, 0.4), (sweep([(0, 260 + 30 * k), (0.14, 520 + 40 * k)], 0.16) * np.hanning(secs(0.16)), 0.01, 0.25)), 0.05), 8500)
+@sound('snow', 'snowsteps', -26, 2)
+def snowsteps(k): return fade(mix(*[(bootstep(k + j), 0.005 + j * 0.085, 1 - 0.12 * j) for j in range(3)]), 0.05)
+@sound('snow', 'throwball', -25, 3)
+def throwball(k): return lp(fade(mix((whoosh(0.26, 520 + 50 * k, 1750 + 130 * k, 900, 1.5, 0.35), 0, 1), (lp(white(0.09), 700) * decay(0.09, 0.02), 0.01, 0.4), (grains(0.12, 90, _crumb, lambda u: 1 - u), 0.04, 0.25)), 0.07), 8500)
+@sound('snow', 'icethrow', -23)
+def icethrow(k): return fade(room(mix((whoosh(0.4, 900, 3600, 1700, 1.8, 0.3), 0, 0.8), *[(glass(f, 0.6, 0.12), 0.02 + j * 0.045, 0.45) for j, f in enumerate([1760, 2217, 2637, 3520])], (shards(0.3, 50, 3200, 7000), 0.05, 0.25)), 0.18, 0.45, 7000), 0.25)
+@sound('snow', 'roller', -20)
+def roller(k):
+    d = 1.25; e = points(d, [(0, 0), (0.12, 0.9), (0.6, 1), (d, 0)]); t = T(d); turn = 0.6 + 0.4 * np.abs(np.sin(np.pi * np.cumsum(np.interp(t, [0, d], [3.2, 5.5])) / SR))
+    return lp(fade(room(mix((lp(coloured(d, -1.1), 190) * e * turn, 0, 1.2), (moving(coloured(d, -0.5), [(0, 420), (0.7, 1050), (d, 380)]) * e * turn, 0, 0.8), (grains(d * 0.92, 210, _crumb, lambda u: np.sin(np.pi * min(1, u * 1.1))), 0.03, 0.5), (sweep([(0, 95), (d, 48)], d) * e * turn, 0, 0.7)), 0.12, 0.5, 1800), 0.3), 7500)
+@sound('snow', 'blower', -22)
+def blower(k):
+    d = 0.75; t = T(d); hz = np.interp(t, [0, 0.12, 0.5, d], [38, 88, 96, 52]); ph = np.cumsum(hz) / SR; motor = lp(2 * (ph % 1) - 1, 900) * points(d, [(0, 0), (0.05, 1), (0.52, 0.9), (d, 0)])
+    return lp(fade(mix((drive(motor, 1.6), 0, 0.5), (white(d) * 0 + bp(white(d), 700, 3400) * points(d, [(0, 0), (0.08, 1), (0.5, 0.75), (d, 0)]), 0, 0.5), *[(whoosh(0.2, 700, 2100 + 150 * j, 1100, 1.6, 0.35), 0.06 + j * 0.06, 0.8) for j in range(5)]), 0.12), 7500)
+@sound('snow', 'wallhit', -24, 3)
+def wallhit(k): return lp(fade(room(flake(k), 0.08, 0.3, 1800), 0.07), 8500)
+@sound('snow', 'icesmash', -20)
+def icesmash(k): return lp(fade(room(mix((flake(0, 1.6), 0, 1), (shards(0.5, 95), 0, 0.55), (glass(1480, 0.4, 0.07), 0, 0.4), (glass(2350, 0.3, 0.05), 0.02, 0.3)), 0.18, 0.6, 5000), 0.25), 8500)
+@sound('snow', 'snowsplat', -22, 3)
+def snowsplat(k): return lp(fade(room(mix((snow(0.34, 0.75 + 0.08 * k), 0, 1), (lp(white(0.06), 1900 - 200 * k) * decay(0.06, 0.012, 0.001), 0, 0.9)), 0.1, 0.35, 2600), 0.08), 8500)
+@sound('snow', 'facefull', -18)
+def facefull(k): return lp(fade(mix((snow(0.55, 1.35), 0, 1), (lp(white(0.08), 1500) * decay(0.08, 0.016, 0.001), 0, 1), (grains(0.45, 120, _crumb, lambda u: (1 - u) ** 1.2), 0.08, 0.5), (voice(0.34, [(0, 330 + 50 * k), (0.1, 250), (0.34, 170)], [(0, 'a'), (0.12, 'u'), (0.34, 'u')], 0.2) * points(0.34, [(0, 0), (0.03, 1), (0.34, 0)]), 0.05, 0.3)), 0.15), 8500)
+@sound('snow', 'gotone', -23)
+def gotone(k): return fade(room(mix((inst(GLOCK, [(0.0, 84, 0.12, 0.8), (0.085, 91, 0.4, 0.95)], 0.9), 0, 1), (inst(MARIMBA, [(0.0, 72, 0.12, 0.8), (0.085, 79, 0.3, 0.9)], 0.7), 0, 0.7), (sleigh([0.085], 0.6), 0, 0.3)), 0.12, 0.5), 0.3)
+@sound('snow', 'shakeoff', -28, 3)
+def shakeoff(k): return fade(mix((moving(white(0.13), [(0, 1500 + 250 * k), (0.05, 2600 + 200 * k), (0.13, 1100)], 'band', 1.0) * np.hanning(secs(0.13)), 0, 1), (grains(0.12, 260, _crumb, lambda u: 1 - u), 0.01, 0.6)), 0.04)
+@sound('snow', 'burstout', -21)
+def burstout(k): return lp(fade(room(mix((snow(0.45, 0.8), 0, 0.9), (whoosh(0.4, 600, 2600, 1500, 1.1, 0.3), 0, 0.8), (grains(0.55, 110, _crumb, lambda u: (1 - u) ** 1.2), 0.06, 0.6), (inst(HARP, [(0.03 + j * 0.04, n, 0.4, 0.8) for j, n in enumerate([67, 71, 74, 79])], 0.9), 0, 0.6)), 0.12, 0.45), 0.2), 7500)
+@sound('snow', 'patpat', -29)
+def patpat(k): return fade(mix(*[(mix((lp(white(0.07), 620 + 60 * k) * decay(0.07, 0.014, 0.002), 0, 1), (squeak(0.06, 170, 240), 0.004, 0.35)), 0.004 + j * 0.13, 1 - 0.2 * j) for j in range(2)]), 0.05)
+@sound('snow', 'sleighpass', -29)
+def sleighpass(k): d = 1.25; return lp(fade(room(sleigh([0.02 + j * 0.155 for j in range(7)], d, 0.9) * points(d, [(0, 0.25), (0.5, 1), (d, 0.1)]), 0.15, 0.4), 0.4), 9000)
+@sound('snow', 'giftpop', -21)
+def giftpop(k): return fade(room(mix((lp(white(0.05), 3000) * decay(0.05, 0.008, 0.001), 0, 0.8), (sweep([(0, 700), (0.05, 260)], 0.09) * decay(0.09, 0.025), 0, 0.7), (tear(0.24), 0.02, 0.4), (inst(CELESTA, [(0.05 + j * 0.05, n, 0.4, 0.9) for j, n in enumerate([76, 79, 84, 88])], 1.1), 0, 0.9), (sleigh([0.05, 0.2], 0.8), 0, 0.35)), 0.15, 0.6), 0.3)
+@sound('snow', 'powerup', -22)
+def powerup(k): return fade(room(mix((inst(HARP, [(j * 0.045, n, 0.6, 0.8) for j, n in enumerate([60, 64, 67, 72, 76, 79, 84])], 1.4), 0, 0.8), (inst(TRUMPET, [(0.2, 72, 0.09, 0.7), (0.3, 76, 0.09, 0.75), (0.4, 79, 0.35, 0.85)], 1.4), 0, 0.6), (inst(GLOCK, [(0.4, 91, 0.6, 0.8)], 1.4), 0, 0.5), (whoosh(0.5, 400, 1900, 2600, 1.3, 0.7), 0, 0.3)), 0.14, 0.6), 0.35)
+@sound('snow', 'treeslide', -26)
+def treeslide(k): d = 0.75; return lp(fade(mix((moving(coloured(d, -0.3), [(0, 2400), (0.3, 1500), (d, 700)], 'band', 0.8) * points(d, [(0, 0), (0.3, 0.6), (0.62, 1), (d, 0)]), 0, 1), (grains(d, 90, lambda: bp(white(0.02), 2200, 6000) * np.hanning(secs(0.02)), lambda u: u), 0, 0.4), (wood(420, 0.12, 0.02, 1800), 0, 0.3)), 0.08), 7500)
+@sound('snow', 'treeload', -19)
+def treeload(k): return fade(room(mix((snow(0.75, 1.9 + 0.2 * k), 0, 1), (sweep([(0, 120 - 10 * k), (0.08, 62), (0.5, 40)], 0.55) * decay(0.55, 0.13), 0, 0.9), (lp(coloured(0.7, -0.8), 700) * points(0.7, [(0, 0), (0.03, 1), (0.7, 0)]), 0.02, 0.6)), 0.12, 0.5, 1500), 0.2)
+@sound('snow', 'countdown', -24)
+def countdown(k): return fade(room(mix((wood(980, 0.12, 0.02, 5200), 0, 0.7), (inst(MARIMBA, [(0, 76, 0.2, 0.9)], 0.6), 0, 1), (inst(GLOCK, [(0, 88, 0.2, 0.6)], 0.6), 0, 0.4)), 0.1, 0.4), 0.2)
+@sound('snow', 'gowhistle', -21)
+def gowhistle(k):
+    d = 0.5; t = T(d); pea = 1 + 0.045 * np.sign(np.sin(2 * np.pi * 27 * t)); ph = 2 * np.pi * np.cumsum(2350 * pea * np.interp(t, [0, 0.04, d], [0.9, 1, 0.985])) / SR
+    return fade(room(mix((lp(np.sin(ph) + 0.35 * np.sin(1.32 * ph), 6500) * (0.75 + 0.25 * np.sin(2 * np.pi * 27 * t)) * points(d, [(0, 0), (0.02, 1), (0.4, 0.9), (d, 0)]), 0, 0.7), (bp(white(d), 1800, 5200) * points(d, [(0, 0), (0.02, 1), (d, 0)]), 0, 0.2)), 0.15, 0.4, 5000), 0.2)
+@sound('snow', 'roundbell', -20)
+def roundbell(k): return fade(room(mix(*[(modal(0.95, [(784, 1, 0.34), (1568, 0.6, 0.24), (2110, 0.45, 0.22), (3150, 0.3, 0.12)], 6500), j * 0.2, 1) for j in range(3)]), 0.14, 0.7), 0.6)
+@sound('snow', 'goldball', -19)
+def goldball(k): return fade(room(mix((inst(HARP, [(j * 0.05, n, 0.8, 0.8) for j, n in enumerate([55, 59, 62, 67, 71, 74, 79, 83])], 1.95), 0, 0.7), (inst(TRUMPET, [(0.42, 74, 0.12, 0.8), (0.56, 74, 0.12, 0.8), (0.7, 79, 0.8, 0.95)], 1.95), 0, 0.8), (inst(BRASS, chord(0.7, [55, 62, 67, 71], 0.8, 0.8), 1.95), 0, 0.6), (inst(TIMPANI, [(0.42, 43, 0.2, 0.7), (0.56, 43, 0.2, 0.75), (0.7, 43, 0.8, 0.95)], 1.95), 0, 0.7), (inst(GLOCK, [(0.7, 91, 0.8, 0.8)], 1.95), 0, 0.5), (sleigh([0.7, 0.85, 1.0], 1.95), 0, 0.3)), 0.16, 0.8), 0.6)
+@sound('snow', 'snowcheer', -19)
+def snowcheer(k):
+    s = 0.13; m = [(67, 1), (72, 1), (76, 1), (79, 2), (76, 1), (79, 4)]; end = 6 * s
+    return fade(mix((inst(TRUMPET, tune(m, s, 0, 0.9, 0.9), 1.95), 0, 0.9), (inst(BRASS, tune([([48, 55, 64], 3), ([55, 62, 67], 3), ([48, 60, 64, 67], 4)], s, 0, 0.8, 0.9), 1.95), 0, 0.7), (inst(GLOCK, tune([(n + 12, b) for n, b in m], s, 0, 0.7), 1.95), 0, 0.45), (inst('drums', [(j * s, SNARE, 0.1, 0.5 + 0.06 * j) for j in range(6)] + [(end, CRASH, 1, 0.7), (end, KICK, 0.3, 0.8)], 1.95), 0, 0.6), (many(1.15, 12, [(0, 230), (0.3, 390), (1.15, 290)], [(0, 'e'), (0.25, 'a'), (1.15, 'e')], 0.16), end - 0.1, 0.55)), 0.6)
+@sound('snow', 'snowaww', -23)
+def snowaww(k): return fade(room(mix((inst(TROMBONE, [(0, 60, 0.2, 0.8), (0.24, 57, 0.2, 0.8), (0.48, 53, 0.6, 0.85)], 1.5), 0, 0.8), (inst(MARIMBA, [(0, 72, 0.2, 0.7), (0.24, 69, 0.2, 0.7), (0.48, 65, 0.4, 0.7)], 1.5), 0, 0.5), (many(0.8, 8, [(0, 260), (0.8, 170)], [(0, 'a'), (0.8, 'o')], 0.12), 0.2, 0.35)), 0.12, 0.6), 0.35)

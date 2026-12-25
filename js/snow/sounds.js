@@ -1,4 +1,4 @@
-// The sounds of the snowball fight. The real ones come from sounds/snow.mp3; until that is there, the simple ones in here do.
+// The sounds of the snowball fight. The real ones come from sounds/snow.mp3; as long as that is not there, the simple ones in here do.
 import { ready, tone, hiss, sample as S, duck } from '../audio.js';
 
 let last = 0;
@@ -17,9 +17,9 @@ const simple = {
 };
 const FEW = { most: 3, gap: 0.04, crowd: 0.4, wiggle: 0.08 };
 const real = {
-  pop: () => S('comeup', { most: 2, vol: 0.6, wiggle: 0.08 }), run: () => S('snowsteps', { most: 2, wiggle: 0.06 }), throw: (v = 1) => S('toss', { ...FEW, vol: 0.85 * v }), ice: (v = 1) => S('icethrow', { most: 2, vol: v }), giant: (v = 1) => S('roller', { most: 1, vol: v }), fan: (v = 1) => S('blower', { most: 2, vol: v }),
+  pop: () => S('comeup', { most: 2, vol: 0.6, wiggle: 0.08 }), run: () => S('snowsteps', { most: 2, wiggle: 0.06 }), throw: (v = 1) => S('throwball', { ...FEW, vol: 0.85 * v }), ice: (v = 1) => S('icethrow', { most: 2, vol: v }), giant: (v = 1) => S('roller', { most: 1, vol: v }), fan: (v = 1) => S('blower', { most: 2, vol: v }),
   thud: (v = 1, r = 0.12) => S('wallhit', { ...FEW, vol: Math.min(1, v * (0.5 + r * 2)), rate: 1.12 - r }), smash: (v = 1) => S('icesmash', { most: 2, vol: v }), splat: (v = 1) => S('snowsplat', { ...FEW, vol: v }), hit: () => S('facefull', { most: 1 }) && (duck(0.7, 0.4), true), point: () => S('gotone', { most: 2, vol: 0.8 }),
-  shake: () => S('shakeoff', { most: 3, gap: 0.03, vol: 0.7, wiggle: 0.12 }), free: () => S('burstout', { most: 1 }), pat: () => S('patpat', { most: 2, vol: 0.7, wiggle: 0.08 }), bells: () => S('sleighpass', { most: 1, vol: 0.7 }), gift: () => S('giftpop', { most: 2 }), special: () => S('powerup', { most: 1, delay: 0.12 }), slide: (v = 1) => S('treeslide', { most: 2, vol: v }), flump: (v = 1) => S('flump', { most: 2, vol: v }),
+  shake: () => S('shakeoff', { most: 3, gap: 0.03, vol: 0.7, wiggle: 0.12 }), free: () => S('burstout', { most: 1 }), pat: () => S('patpat', { most: 2, vol: 0.7, wiggle: 0.08 }), bells: () => S('sleighpass', { most: 1, vol: 0.7 }), gift: () => S('giftpop', { most: 2 }), special: () => S('powerup', { most: 1, delay: 0.12 }), slide: (v = 1) => S('treeslide', { most: 2, vol: v }), flump: (v = 1) => S('treeload', { most: 2, vol: v }),
   count: () => S('countdown', { most: 1, vol: 0.7 }), go: () => S('gowhistle', { most: 1, vol: 0.7 }), bell: () => S('roundbell', { most: 1 }), gold: () => S('goldball', { most: 1 }) && (duck(1.6, 0.2), true), cheer: () => S('snowcheer', { most: 1 }) && (duck(2.4, 0.2), true), aww: () => S('snowaww', { most: 1, vol: 0.8 }),
 };
 export const names = Object.keys(simple);
