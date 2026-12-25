@@ -270,6 +270,8 @@ export const GAMES = {
       ['Hit?', 'Tap, tap, tap to shake the snow off sooner.'],
       ['The sleigh', 'brings a present. Hit it for an ice ball that goes through walls, a giant snowball that rolls over everything, or a snow blower.'],
       ['Look up.', 'Hit the snow in the tree behind somebody and it comes down on whoever stands under it.'],
+      ['Storm the fort:', 'all of you against a giant snowman who took the presents. Break down his wall, run on, and beat him before the children wake up. He shows what he is up to: run away from a big snowball, duck when he jumps, and throw into his mouth when he takes a deep breath. When he sees stars, hit his nose!'],
+      ['A friend under the snow?', 'Then there is a button to help: your snowball digs them out.'],
       ['Two on one phone?', 'Lay it flat between you: each of you has a half. With more people you take turns, two at a time.'],
       ['A tie?', 'Then the golden snowball decides: the first hit wins.'],
       ['With a keyboard:', 'hold space to come up, aim with the arrow keys, let go to throw. A and D run.']],

@@ -1,10 +1,9 @@
 // The referee's part of "Storm the fort": the wall, the elves on it, the giant and his plans, how far we are, whose turn it is on a shared phone, and how late it is.
 // It hangs on the referee of the snowball fight (host.js), who looks after our own people, their walls and all the balls. A match is cut in legs: one for each stage we
 // get to, for each time we are pushed back, and for each turn on a shared phone. A leg is what a round is in the other ways to play: a fresh start, that every phone hears of.
-import { TPS, SNOW, SAFE, KINDS, GIFTS, strike, crumble, goesOn, spared, sizeAt, launch } from './sim.js';
-import { STAGES, LEVELS, NIGHT, DOWN, TRICKS, layFort, foesFor, graceFor, need, wallFor, resting, attack, choked, swallows, inhales, isOpen, newFoe, worth, crumbled, caught, blown, meets } from './fort.js';
+import { TPS, SNOW, GIFTS, strike, crumble, goesOn, spared } from './sim.js';
+import { STAGES, LEVELS, NIGHT, DOWN, layFort, foesFor, graceFor, need, wallFor, resting, attack, choked, swallows, inhales, isOpen, newFoe, worth, crumbled, caught, blown, meets } from './fort.js';
 import { foe, post, SENSE } from './mates.js';
-import { newMind } from './bot.js';
 
 const DEAL = 40; // seconds: about how long a turn lasts when more than two share a phone
 export const RUN = 5200, BACK = 4300; // ms: to run on to the next stage, and to be blown back
@@ -17,9 +16,9 @@ export class Siege {
   constructor(host) { this.h = host; this.g = resting(); this.foes = []; this.had = []; this.wall = []; this.count = 0; this.balls = 0; this.all = 0; this.trick = ''; this.tricks = 0; this.asked = {}; this.gift = 0; }
   get S() { return this.h.S; }
   get T() { return this.h.S.fort; }
-  /** How many of us are there? */
   /** What somebody has done so far. */
   deeds(i) { const s = this.S.stats[this.S.players[i].id]; return s.deeds || (s.deeds = DEEDS()); }
+  /** How many of us are playing right now? */
   get n() { return this.h.men.reduce((n, m) => n + (m.out ? 0 : 1), 0); }
   /** What the rules need to know, see fort.js. */
   get Z() { const Z = this.z_ || (this.z_ = {}); Z.stage = this.T.stage; Z.level = this.T.level; Z.wall = this.wall; Z.foes = this.foes; Z.g = this.g; const n = this.n; Z.ease = Math.max(0.75, this.foes.length / Math.max(1, n * 0.95)); return Z; }
@@ -136,4 +135,3 @@ export const thickFoe = (l) => ({ act: l[0], k: l[1], c: l[2], until: l[3], gift
 export const fortTable = (S) => S.players.map((p) => ({ p, pts: (S.stats[p.id] && S.stats[p.id].pts) || 0, place: 1 })).sort((a, b) => b.pts - a.pts);
 /** For the Family Cup: a team against the computer. All of us win, or none; and there is a star for the best thrower. */
 export function fortResult(S) { const rows = fortTable(S), people = rows.filter((r) => !r.p.bot), star = people.length > 1 && people[0].pts > people[1].pts ? { id: people[0].p.id, icon: '❄️' } : null; return { rows: rows.map((r) => ({ id: r.p.id, name: r.p.name, color: r.p.color, hat: r.p.hat, bot: !!r.p.bot, team: 0, key: 'all' })), teams: S.fort.won ? 0 : 1, star }; }
-void SAFE; void KINDS; void sizeAt; void launch; void newMind; void TRICKS;

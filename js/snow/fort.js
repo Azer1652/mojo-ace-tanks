@@ -1,7 +1,7 @@
 // Storm the fort: the rules. Everybody together against a giant snowman who has taken all the Christmas presents. Three stages: his wall with elves on it, the second
 // line in the courtyard, and then the giant himself. The middle of the fort is always at (0, 0), and the people stand around it with their own walls: when they run on,
 // the fort moves on underneath, see castle.js. As in sim.js: every device works out what a ball hits, so only + - * / and square roots, and whole numbers on the line.
-import { KINDS, TPS, SNOW, UP, THROW, LOW, TALL, BODY, FOLLOW, DROP, POP, out, whereAt, placeOf, upAt, spared } from './sim.js';
+import { KINDS, SNOW, LOW, TALL, BODY, out, whereAt, placeOf, upAt, spared } from './sim.js';
 
 export const STAGES = 3, NAMES = ['The wall', 'The courtyard', 'The giant'];
 export const DOWN = 5; // an elf that has fallen over (the others are as in sim.js: DUCK, UP, THROW)
@@ -9,17 +9,16 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), round = (v) => Math.roun
 
 /** How hard it is. warn: ticks between seeing what the giant is up to and feeling it. open: how long he sees stars afterwards. gap: then he thinks for a while.
     rest, hold, err: how long an elf sits, stands there with a ball, and how far off he throws. away: how long an elf who fell stays away. back: how much of the fort is built up again when
-    everybody is under the snow for more than `grace` ticks. need: how much it takes, for one person, to get through each of the stages. */
+    everybody is under the snow for more than `grace` ticks. need: how much it takes, for one person, to get through each of the stages.
+    many: so many times as much for one, two, ... eight people: measured, so that a few have as good a chance as many. */
 export const LEVELS = {
-  easy: { name: 'Easy', warn: 138, open: 260, gap: [230, 340], rest: [170, 290], hold: 80, err: 0.085, away: 560, back: 0.12, grace: 190, need: [50, 62, 54] },
-  normal: { name: 'Normal', warn: 108, open: 200, gap: [180, 280], rest: [110, 210], hold: 58, err: 0.055, away: 450, back: 0.2, grace: 160, need: [70, 86, 78] },
-  hard: { name: 'Hard', warn: 84, open: 150, gap: [130, 210], rest: [70, 145], hold: 44, err: 0.034, away: 350, back: 0.3, grace: 130, need: [92, 112, 102] },
+  easy: { name: 'Easy', warn: 138, open: 260, gap: [230, 340], rest: [170, 290], hold: 80, err: 0.085, away: 560, back: 0.12, grace: 190, need: [50, 62, 54], many: [1, 1.95, 2.85, 3.75, 4.6, 5.45, 6.3, 7.1] },
+  normal: { name: 'Normal', warn: 108, open: 200, gap: [180, 280], rest: [110, 210], hold: 58, err: 0.055, away: 450, back: 0.2, grace: 160, need: [70, 86, 78], many: [1, 1.95, 2.85, 3.75, 4.6, 5.45, 6.3, 7.1] },
+  hard: { name: 'Hard', warn: 84, open: 150, gap: [130, 210], rest: [70, 145], hold: 44, err: 0.034, away: 350, back: 0.3, grace: 130, need: [92, 112, 102], many: [1, 1.95, 2.85, 3.75, 4.6, 5.45, 6.3, 7.1] },
 };
 export const levelOf = (set) => (LEVELS[set.fortHard] ? set.fortHard : 'normal');
 export const NIGHT = 330; // seconds until the children wake up: then the giant has won
-/** So many times as much is needed for n people as for one. */
-export const MANY = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-export const need = (level, stage, n) => LEVELS[level].need[stage - 1] * MANY[clamp(n, 1, 8)];
+export const need = (level, stage, n) => LEVELS[level].need[stage - 1] * LEVELS[level].many[clamp(n, 1, 8) - 1];
 /** How long everybody may be under the snow before the giant blows them away. Alone that is every time you are hit, so then it takes longer: whoever taps is out in time. */
 export const graceFor = (level, n) => LEVELS[level].grace * (n < 2 ? 1.25 : 1);
 /** How many elves help the giant. In the end most of them have gone into hiding. */
@@ -113,4 +112,3 @@ export function lob(f, stage, x, y, z, v, k, n) {
   const s = foeAt(f, stage), h = { x: s.x, y: s.y + 1.62, z: s.z }, dx = x - h.x, dz = z - h.z, d = Math.sqrt(dx * dx + dz * dz) || 1, T = d / v, mm = (q) => Math.round(q * 1000);
   return { id: 90000000 + n, i: -1, k, kind: 'snow', r: 130, x: mm(h.x), y: mm(h.y), z: mm(h.z), vx: mm(dx / T), vy: mm((y - h.y) / T + 4 * T), vz: mm(dz / T), b: 0 }; // 4: half of how hard it falls, see G in sim.js
 }
-export { FOLLOW, DROP, POP, UP, THROW, TPS };

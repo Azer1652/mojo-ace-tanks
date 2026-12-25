@@ -1,8 +1,8 @@
 // Storm the fort: every attack of the giant can be survived by doing the right thing, nobody is ever hopeless or stuck, and it is as much work for one as for eight. On a clock of our own.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { newMan, launch, strike, upAt, whereAt, placeOf, out, DUCK, UP, THROW, RUN, SNOW, TPS, KINDS, LONGEST } from '../js/snow/sim.js';
+import { newMan, launch, strike, whereAt, out, DUCK, UP, THROW, RUN, SNOW, TPS, KINDS, LONGEST } from '../js/snow/sim.js';
 import { aimAt } from '../js/snow/bot.js';
-import { LEVELS, STAGES, WALLS, GIANT, COLUMNS, RING, NIGHT, DOWN, TRICKS, attack, choked, caught, blown, isOpen, inhales, bows, sways, noseAt, headAt, need, foesFor, layFort, wallFor, crumbled, pieceAt, POST, meets, worth, newFoe, foeAt, resting, swallows, lob, graceFor, levelOf } from '../js/snow/fort.js';
+import { LEVELS, STAGES, WALLS, GIANT, COLUMNS, RING, DOWN, TRICKS, attack, choked, caught, blown, isOpen, inhales, bows, sways, noseAt, headAt, need, foesFor, layFort, wallFor, crumbled, pieceAt, POST, meets, worth, newFoe, foeAt, resting, swallows, lob, graceFor, levelOf } from '../js/snow/fort.js';
 import { mate, post } from '../js/snow/mates.js';
 import { newFort, fortResult, fortTable, slimFoe, thickFoe, Siege, RUN as FORTH, BACK } from '../js/snow/siege.js';
 import { SnowHost } from '../js/snow/host.js';
@@ -105,4 +105,3 @@ test('the lobby: a third way to play, with a giant to choose, and without rounds
 test('it takes about as long for a few as for many', { timeout: 120000 }, () => {
   const mean = (n) => { let s = 0; const N = 5; for (let q = 0; q < N; q++) { const T = square([], Array(n).fill('normal'), { seed: 100 + q * 7 + n, demo: true, set: FORT }); try { T.host.start(); T.on(15 * 60000, null, over(T)); const F = T.host.S.fort; assert.equal(typeof F.won, 'boolean'); s += (F.used / F.limit) * (F.won ? 1 : 1 + (3 - F.stage + F.left) * 0.4); } finally { T.end(); } } return s / N; }, a = mean(1), b = mean(7); assert.ok(Math.abs(a - b) < 0.3, `alone ${a.toFixed(2)} of the night, with seven ${b.toFixed(2)}`); assert.ok(a > 0.6 && a < 1.4);
 });
-void upAt; void placeOf; void NIGHT;

@@ -7,7 +7,7 @@ import { toy } from '../toys.js';
 import { snowy } from '../scene.js';
 import { SKY, dice } from '../sky.js';
 import '../toys/fort.js';
-import { TPS, UP, THROW, SNOW, HALF, whereAt, placeOf, out } from './sim.js';
+import { TPS, UP, THROW, HALF, placeOf, out } from './sim.js';
 import { RING, COLUMNS, WALLS, POST, STAND, GIANT, DOWN, FLY, WAVE, angleOf, wallFor, foeUp, bows, sways, isOpen, inhales, headAt, noseAt } from './fort.js';
 import { RUN, BACK } from './siege.js';
 import { Many, Fighter, jointed, solid, halos, makeBlobs, hexOf } from './models.js';
@@ -208,4 +208,3 @@ export class Castle {
 const MORNING = new T.Color(0xffc49a), ROSY = new T.Color(0xf7c6d8), IDLE = { kind: '', k: 0, s: 0, c: 1, from: 0, till: 0, to: [], hit: 0, warn: 1, choke: 0 };
 let soft = null;
 function halo() { if (soft) return soft; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return (soft = new T.CanvasTexture(c)); }
-void whereAt; void SNOW; void GIANT;

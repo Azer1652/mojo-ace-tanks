@@ -2,7 +2,7 @@
 // giant is up to and whether that gets one of ours, balls that hit his fort, his elves or a friend under the snow, and what the screen says about it all.
 import { el, clamp } from '../play.js';
 import { buzz, setHurry } from '../audio.js';
-import { TPS, DUCK, UP, SNOW, RUN, WIND, strike, goesOn, whereAt, out } from './sim.js';
+import { TPS, DUCK, UP, SNOW, RUN, strike, goesOn, whereAt, out } from './sim.js';
 import { DOWN, LATE, STAGES, resting, meets, isOpen, inhales, noseAt, caught, blown, foeAt, foeUp } from './fort.js';
 import { thickFoe } from './siege.js';
 import { aimAt } from './bot.js';
@@ -92,7 +92,7 @@ export class Storm {
   /** The one thing that matters now, for whoever sits at i (-1: somebody who only watches). Gives { cls, icon, text, left }. */
   says(i, now) {
     const G = this.game, g = this.g, S = G.S, m = i >= 0 ? G.men[i] : null; if (S.phase !== 'play') return null; const on = G.men.filter((q) => !q.out); if (on.length > 1 && on.every((q) => q.act === SNOW)) return { cls: 'bad', icon: '⛄', text: 'All of you are stuck!', left: 1 };
-    if (!g.kind || now < g.k) return null; if (isOpen(g, now)) return { cls: 'good', icon: '⭐', text: m && m.act === SNOW ? 'He sees stars!' : 'Now! Hit his nose!', left: clamp((g.till - now) / (g.till - g.from), 0, 1) }; if (g.choke || now > g.hit + 40) return null; const left = clamp((g.hit - now) / (g.hit - g.k), 0, 1);
+    if (!g.kind || now < g.k) return null; if (isOpen(g, now)) return { cls: 'good', icon: '⭐', text: m && m.act === SNOW ? 'He sees stars!' : 'Hit his nose!', left: clamp((g.till - now) / (g.till - g.from), 0, 1) }; if (g.choke || now > g.hit + 40) return null; const left = clamp((g.hit - now) / (g.hit - g.k), 0, 1);
     if (g.kind === 'boulder') { if (now > g.hit + 10) return null; const own = m && g.to.find(([j]) => j === i); if (own) return m.act === SNOW ? null : m.p === own[1] ? { cls: 'bad', icon: '🏃', text: 'Run!', left } : { cls: 'calm', icon: '👍', text: 'Stay there!', left }; const who = g.to.map(([j]) => S.players[j].name); return who.length ? { cls: 'calm', icon: '👀', text: `Look out, ${names(who)}!`, left } : null; }
     if (g.kind === 'breath' && g.hit - now > 42) return { cls: 'aim', icon: '🎯', text: this.of && this.sips ? `Into his mouth! ${this.sips} of ${this.of}` : 'Into his mouth!', left }; if (now > g.hit + (g.kind === 'stomp' ? 8 : 40)) return null; return m && m.act === SNOW ? null : { cls: 'bad', icon: '⬇️', text: m && m.act === DUCK ? 'Stay down!' : 'Duck!', left };
   }
@@ -115,7 +115,6 @@ class Board {
     this.storm = S; const G = S.game, i = this.seat.i, T = S.T; this.parts.forEach((q, k) => { const w = (k + 1 < T.stage || T.won ? 100 : k + 1 > T.stage ? 0 : Math.round((1 - S.left) * 1000) / 10) + '%'; if (w !== q.w) { q.w = w; q.f.style.width = w; q.p.className = w === '100%' ? 'done' : k + 1 === T.stage ? 'now' : ''; } });
     const secs = Math.ceil(S.night(now) * T.limit / TPS), t = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; if (t !== this.t) { this.t = t; this.clock.textContent = t; this.clock.classList.toggle('hurry', secs <= 30 && secs > 0); if (secs <= 5 && secs > 0 && G.S.phase === 'play' && this.seat === G.pair[0]) S.play('count'); }
     const w = G.demo ? null : S.says(i, now), key = w ? w.cls + w.text : ''; if (key !== this.key) { const was = this.key; this.key = key; show(this.warn, !!w); if (w) { this.icon.textContent = w.icon; this.text.textContent = w.text; this.warn.className = 'sn-warn ' + w.cls + (was && was.startsWith(w.cls) ? '' : ' pop'); } this.seat.root.classList.toggle('danger', !!w && w.cls === 'bad'); /* no "Hold to come up" while he stamps */ } if (w) this.fuse.style.transform = `scaleX(${w.left.toFixed(3)})`;
-    const l = i >= 0 && !G.demo ? S.pals(i) : [-1, -1]; this.pals.forEach((p, k) => { const j = l[k]; if (j !== p.who) { p.who = j; show(p, j >= 0); if (j >= 0) p.name_.textContent = G.S.players[j].name; } });
+    const l = i >= 0 && !G.demo ? S.pals(i) : [-1, -1]; this.pals.forEach((p, k) => { const j = l[k]; if (j !== p.who) { p.who = j; show(p, j >= 0); if (j >= 0) p.name_.textContent = `Help ${G.S.players[j].name}`; } });
   }
 }
-void WIND;

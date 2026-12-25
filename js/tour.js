@@ -21,6 +21,8 @@ import { KINDS, wake } from './stack/sim.js';
 import { newMatch as newTower, serve } from './stack/score.js';
 import { UP, SNOW, lay, newMan, launch as toss, trace } from './snow/sim.js';
 import { newMatch as newSnow } from './snow/score.js';
+import { layFort, wallFor, foesFor, newFoe, resting, attack } from './snow/fort.js';
+import { newFort } from './snow/siege.js';
 
 const $ = (id) => document.getElementById(id), breathe = () => new Promise((r) => setTimeout(r, 0));
 const who = [0, 1, 2, 3].map((k) => ({ id: 'p' + k, name: 'Elf ' + (k + 1), color: k, hat: k * 2 + 1, team: 0, bot: 'normal' }));
@@ -56,7 +58,13 @@ function worlds() {
     const S = { ...newSnow(who, { sides, snowSecs: 90, bouts: 1 }, 1, false), id, phase: 'play' }, t = sides ? S.players.map((p) => p.t) : null, forts = lay(t, S.players.length), men = S.players.map((p, i) => ({ ...newMan(), k: -99, n: 0, now: i, act: i % 2 ? UP : 0, load: [null, 'ice', 'giant', 'fan'][i % 4] })), w = innerWidth, h = innerHeight;
     const F = { forts, men, sides: t, at: men.map(() => 0), sleigh: { id: 1, k: 20, dir: 1, kind: 'ice', got: false }, balls: ['snow', 'ice', 'giant', 'fan'].flatMap((kind) => toss(forts[0], 0, 0, 0.35, kind, 0.15, 0, 0, 0)), falls: [] }, eye = (i, x) => ({ i, rect: { x, y: 0, w: w / 2, h }, arc: [{ b: F.balls[0], end: trace(F, F.balls[0]) }], pack: 0.5, yaw: 0, pitch: 0.1 }), see = (k, eyes, rest) => v.frame(0.05, { k, S, F, eyes, live: !rest, rest, card: rest, gold: false });
     v.square(S, forts, F.at, men, [0, 1]); see(30, []); Object.assign(men[1], { act: SNOW, k: 35, until: 500 }); v.buried(1, 0); men[0].wall[3] = 1; v.fall(0, 3, 2, F.balls[0]); see(40, [{ ...eye(0, 0), rect: { x: 0, y: 0, w, h } }]); see(44, [eye(0, 0), eye(1, w / 2)]); v.cheer(sides ? [0] : null, who[0].id); see(50, [], true);
-  }])); }
+  }]));
+    [['the wall', 'z', 1], ['the courtyard', 'x', 2], ['the giant', 'y', 3]].forEach(([name, id, stage]) => out.push([GAMES.snow.name, 'Storm the fort: ' + name, async () => { // the castle, his elves, each of his tricks, and how it ends
+      const S = { ...newSnow(who, { sides: false, bouts: 1 }, 1, false), id: 'fort' + id, phase: 'play' }, n = S.players.length, forts = layFort(n), men = S.players.map((p, i) => ({ ...newMan(), k: -99, n: 0, now: i, act: i % 2 ? UP : 0 })), w = innerWidth, h = innerHeight; S.fort = { ...newFort('normal', null), stage };
+      const Z = { stage, level: 'normal', wall: wallFor(stage), foes: Array.from({ length: foesFor(stage, n) }, (_, j) => ({ ...newFoe(4 + j), act: j % 2, k: -50 })), g: resting() }, F = { forts, men, sides: men.map(() => 0), at: null, sleigh: null, balls: [], falls: [], z: Z }, see = (k, won) => v.frame(0.05, { k, S, F, eyes: won === undefined ? [{ i: 0, rect: { x: 0, y: 0, w, h }, arc: null, pack: 0, yaw: 0, pitch: 0.1 }] : [], live: won === undefined, rest: won !== undefined, card: false, gold: false, left: 0.4 });
+      v.square(S, forts, null, men, [0]); for (let k = 0; v.waits; k++) { if (k > 400) throw new Error('the castle does not come'); see(20); await new Promise((ok) => setTimeout(ok, 50)); }
+      see(30); for (const kind of ['boulder', 'stomp', 'breath']) { Z.g = attack('normal', kind, 40, { to: [[0, 1]] }); for (const k of [Z.g.hit - 40, Z.g.hit + 4, Z.g.from + 30]) see(k); } if (stage === 3) for (const won of [true, false]) { v.castled('finish', won); for (let k = 0; k < 5; k++) see(500, won); } v.castled('fresh');
+    }])); }
   return out;
 }
 /** tell(done, of) reports progress. Throws at the first thing that does not work, and says what. */
@@ -64,7 +72,7 @@ export async function tour(tell = () => {}) {
   const g = window.__game.game; g.frame = () => {}; for (const e of document.querySelectorAll('.screen, #tags')) e.style.display = 'none'; // the elves behind the menu take a break
   const all = worlds(); let k = 0;
   for (const [game, name, make] of all) {
-    try { make(); } catch (e) { console.error(e); throw Object.assign(new Error(`${game} (${name}) does not work in this browser: ${e.message}`), { cause: e }); }
+    try { await make(); } catch (e) { console.error(e); throw Object.assign(new Error(`${game} (${name}) does not work in this browser: ${e.message}`), { cause: e }); }
     tell(++k, all.length); await breathe();
   }
   return all.length;

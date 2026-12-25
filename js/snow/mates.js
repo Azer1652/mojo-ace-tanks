@@ -1,8 +1,8 @@
 // Two kinds of elves, when a fort has to be stormed. Those of the giant: they come up from behind his wall, take aim and throw. And those who are with us: added in the lobby,
 // or standing in for a phone that says nothing. These have the same buttons as you, see what you see, and do more or less what a sensible person would do.
-import { DUCK, UP, THROW, RUN, SNOW, WIND, PACK, FOLLOW, DROP, PLACES, ROWS, KINDS, TPS, out, whereAt, placeOf, cover, upAt } from './sim.js';
+import { DUCK, UP, THROW, RUN, SNOW, WIND, FOLLOW, DROP, PLACES, KINDS, TPS, out, whereAt, cover } from './sim.js';
 import { LEVELS as SHARP, aimAt, danger } from './bot.js';
-import { LEVELS, WALLS, STAND, COLUMNS, GIANT, DOWN, POST, RING, isOpen, inhales, noseAt, headAt, foeUp, foeAt, lob, angleOf } from './fort.js';
+import { LEVELS, WALLS, COLUMNS, GIANT, DOWN, POST, RING, isOpen, inhales, noseAt, foeUp, foeAt, lob } from './fort.js';
 
 const bell = (rnd) => rnd() + rnd() + rnd() - 1.5, span = (rnd, [a, b]) => a + Math.floor(rnd() * (b - a)), N = {};
 /** Those who heed what the giant is up to, how many ticks later they notice, how often they think of a friend, and how fast they shake off the snow. */
@@ -61,4 +61,3 @@ export function mate(F, i, mind, k, rnd = Math.random) {
   const ready = p.wait ? !(g.from > there + 2 && g.from - there < 90) && t >= Math.min(p.hold, 26 + L.wits * 20) : f ? (foeUp(f, k) > 0.3 ? t >= p.hold * 0.5 : t >= p.hold + L.wait) : t >= p.hold;
   if (run || (close && ready) || t > 190) list.push('throw'); return list;
 }
-void DUCK; void PACK; void ROWS; void placeOf; void STAND; void headAt; void angleOf; void upAt;
