@@ -51,7 +51,7 @@ export class IceHost extends Room {
     const ice = []; this.gone.forEach((g, i) => { if (g !== WHOLE) ice.push(i, g); }); const at = this.now();
     return { t: 'snap', game: 'ice', M: this.M, clock: this.clock(), s: this.goAt, ice, men: this.men.map((k, i) => k && [i, ...pack(k.p, at)]).filter(Boolean), here: this.men.map((k) => (k && k.here ? 1 : 0)), wet: this.men.map((k) => (k ? k.wet : 0)), gifts: this.gifts, ready: [...this.ready], left: this.nextAt ? Math.max(0, this.nextAt - Date.now()) : 0, melt: this.ran > MELT };
   }
-  catchUp(link) { const w = this.word(); link.send(this.phase === 'over' ? { ...w, t: 'over' } : w); }
+  catchUp(link) { link.send(this.word()); } // always a snap: a page that has just been opened shows nothing before it had one
 
   // ---------- what the phones say ----------
   hear(id, m, link) {

@@ -84,6 +84,12 @@ test('a phone that comes back takes over again from where the elf brought it', (
     t.host.hear('Ann', { t: 'pos', n: t.host.M.n, p: pack(k.p, t.host.now()) }); assert.ok(!k.here, 'and has the reins again');
   } finally { t.end(); }
 });
+test('whoever opens the page again when it is all over gets to see the results', () => {
+  const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
+    h.start(); t.on(300000); assert.equal(h.phase, 'over'); const got = []; h.catchUp({ send: (m) => got.push(m) }); assert.equal(got[0].t, 'snap', 'a page that has just been opened shows nothing before it had one'); assert.equal(got[0].M.phase, 'over');
+    const u = table([], { net: true, saved: JSON.parse(JSON.stringify({ set: h.set, roster: h.roster, ...h.keeps() })) }); try { assert.equal(u.host.phase, 'over'); const own = []; u.host.catchUp({ send: (m) => own.push(m) }); assert.equal(own[0].t, 'snap', 'the same for the host'); } finally { u.end(); }
+  } finally { t.end(); }
+});
 test('what a phone stepped on and what the referee knows is the same ice', () => {
   const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
     h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'), tile = h.M.spots[0], all = () => { a(); b(); }, n = h.M.n; t.on(3000, () => { h.hear('Ann', { t: 'here', n }); h.hear('Bob', { t: 'here', n }); }); assert.equal(h.phase, 'grid');
