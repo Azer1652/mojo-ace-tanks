@@ -98,9 +98,9 @@ export class Bump extends Play {
     if (x || y) this.slid = true; return this.turn(x, y);
   }
   /** The thumb of one of ours at tick t, as the film wants it. */
-  press(i, t) {
+  press(i, t, late = false) {
     const p = this.F.T.now.s[i]; if (!p || p.fell || this.outs.has(i)) return; if (this.want) return this.F.press(i, t, this.want(i, t)); const a = this.lean(i); let w = thumb(a.x, a.z); const d = this.dashes.get(i);
-    if (d) { if (!d.till) d.till = t + EARLY + 4; if (t > d.till) this.dashes.delete(i); else if (p.cool <= 1 && !p.wind) { if (d.to) { const l = Math.hypot(...d.to); w = thumb(d.to[0] / l, d.to[1] / l); } w += DASH; this.dashes.delete(i); this.now1 = true; } }
+    if (d && !late) { /* or on a slow phone the dash is over before you have seen it */ if (!d.till) d.till = t + EARLY + 4; if (t > d.till) this.dashes.delete(i); else if (p.cool <= 1 && !p.wind) { if (d.to) { const l = Math.hypot(...d.to); w = thumb(d.to[0] / l, d.to[1] / l); } w += DASH; this.dashes.delete(i); this.now1 = true; } }
     this.F.press(i, t, w);
   }
   /** Out, but not out of the game: a big snowball, over the place you tap. */
@@ -110,7 +110,7 @@ export class Bump extends Play {
   frame(dt) {
     const S = this.S; if (!S) return this.view.frame(dt, {}); if (this.fresh && !--this.fresh) { this.view.settle(); this.here(); } const F = this.F, at = performance.now(); if (!this.closed && !this.hold && !this.wait) F.sync(at, F.tick(at) < -30); const now = this.now(), ms = this.clock();
     if (this.beeps && ms < 0 && Math.ceil(-ms / 1000) < this.beeps) { this.beeps = Math.ceil(-ms / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); sled.count(); } } if (this.beeps && ms >= 0 && !this.fresh) { this.beeps = 0; if (ms < 1500) { this.banner('Bump!', ''); sled.go(); } this.status(); }
-    if (now >= 0 && !this.closed) F.run(at, (i, t) => this.press(i, t)); F.ease(dt); if (!this.closed) this.speak(at);
+    if (now >= 0 && !this.closed) F.run(at, (i, t, late) => this.press(i, t, late)); F.ease(dt); if (!this.closed) this.speak(at);
     this.events(now); const g = this.picture(dt, now, at); this.view.frame(dt, g); this.sticks(); this.noise(g, now);
     if (this.ending > 0 && (this.ending -= dt) <= 0) this.finishUp(); if (this.told !== undefined && at - this.told > 200) { this.told = at; this.status(); if (!this.cardEl.hidden) this.foot(true); }
   }

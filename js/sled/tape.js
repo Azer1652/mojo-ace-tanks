@@ -65,11 +65,11 @@ export class Phone {
   /** The round is over: this is how it ended. */
   close(b, at) { const T = this.T, shown = this.where(at); unpack(b, T.base); for (const l of T.ins) l.length = 0; copy(T.base, T.now); copy(T.base, T.was); T.stale = false; this.ran = T.now.t; this.ev.length = 0; this.mend(shown, at); }
   ease(dt) { const k = Math.exp(-dt * 11); for (const o of this.off) { o.x *= k; o.z *= k; if (Math.abs(o.x) + Math.abs(o.z) < 0.002) o.x = o.z = 0; } }
-  /** Winds on to the picture after now. thumb(i, t): what our own people want at that tick. What happens on the way ends up in this.ev, sometimes more than once. */
+  /** Winds on to the picture after now. thumb(i, t, late): what our own people want at that tick, and whether that is one of the ticks we are only catching up with. What happens on the way ends up in this.ev, sometimes more than once. */
   run(at, thumb) {
     const T = this.T; let end = Math.floor(this.tick(at)) + 1; if (this.fresh >= 0) end = Math.min(end, this.fresh + AHEAD);
     // Half a second or more without a picture: what our thumbs do now counts from now on, not from back then, and at once.
     const slept = at - this.drew > 500; this.drew = at; if (slept) { this.woke = end - 2; this.trust = at + 700; for (const i of this.own) if (this.auto & (1 << i)) { const l = this.out[i]; T.put(i, this.woke, l.length ? l[l.length - 1][1] & (DASH - 1) : 0); } }
-    if (end > this.ran + 90) this.ran = end - 90; while (this.ran < end) { this.ran++; if (!slept || this.ran >= this.woke) for (const i of this.own) thumb(i, this.ran); } T.to(Math.max(this.ran, T.base.t), this.ev); return T.now;
+    if (end > this.ran + 90) this.ran = end - 90; while (this.ran < end) { this.ran++; if (!slept || this.ran >= this.woke) for (const i of this.own) thumb(i, this.ran, end - this.ran > 3); } T.to(Math.max(this.ran, T.base.t), this.ev); return T.now;
   }
 }
