@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "stack": "49cdf57f"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -275,5 +275,29 @@ export const SHEETS = {
     "knightup": [0.541, 47.6638, 0.9843],
     "wallbutton": [0.609, 48.718, 0.9736],
     "yulewin": [0.462, 49.7617, 2.3989]
+  },
+  "stack": {
+    "burner": [0.16, 0.25, 0.8497],
+    "letgo": [0.409, 1.1697, 0.32],
+    "parcel": [0.976, 1.5597, 0.2745, 1.9042, 0.274, 2.2482, 0.274],
+    "longparcel": [0.749, 2.5922, 0.2848, 2.947, 0.2808],
+    "bigparcel": [1.084, 3.2978, 0.3853, 3.7531, 0.3546],
+    "toydrum": [0.85, 4.1777, 0.4348, 4.6825, 0.4337],
+    "baubleland": [0.481, 5.1862, 0.7599, 6.0161, 0.7937],
+    "puddingland": [0.729, 6.8798, 0.375, 7.3247, 0.3749],
+    "biscuitland": [0.903, 7.7697, 0.2613, 8.1009, 0.266],
+    "perfectdrop": [0.348, 8.4369, 1.3242],
+    "towercreak": [0.281, 9.8311, 0.6, 10.5011, 0.75, 11.3211, 0.5],
+    "slipoff": [0.128, 11.8911, 1.0123],
+    "snowthud": [0.898, 12.9734, 0.3712, 13.4146, 0.3271, 13.8117, 0.3432],
+    "avalanche": [0.67, 14.225, 2.3159],
+    "deepbreath": [0.18, 16.6108, 0.62],
+    "cloudpuff": [0.435, 17.3008, 0.939],
+    "towerdone": [0.468, 18.3098, 2.2268],
+    "backagain": [0.358, 20.6066, 1.2752],
+    "canelost": [0.212, 21.9518, 1.4023],
+    "crowdgasp": [0.221, 23.4242, 1.0598],
+    "crowdcheer": [0.282, 24.5539, 1.3937],
+    "penguinwhee": [0.136, 26.0176, 1.2762]
   }
 };
