@@ -31,12 +31,12 @@ export const HOUSES = {
 };
 const STACK = 0.95; // half as wide as a stack of the toy factory
 export const BRICK = 0.32; // how thick the wall of a chimney is
-const PLAIN = ['cottage', 'cottage', 'igloo', 'town', 'town', 'long'];
+const PLAIN = ['cottage', 'cottage', 'igloo', 'town', 'town', 'long'], LOWEST = ['cottage', 'igloo', 'long']; // it begins with a low house: nobody bumps before they know where they are
 /** What comes next in the street: a list that never has the same thing twice in a row, with more and more trouble in it. */
 function row(rnd, r, wild) {
   const out = [], rare = ['villa', 'grump', 'church', 'mill', 'works', 'tree'], every = [4, 3, 3, 3, 2][Math.min(4, r)] - (wild > 1 ? 1 : 0); let bag = [], last = '', since = 0;
   const draw = (list) => { let k = list[Math.floor(rnd() * list.length)]; for (let t = 0; t < 9 && k === last; t++) k = list[Math.floor(rnd() * list.length)]; return k; };
-  while (out.length < 90) { since++; let k; if (out.length > 2 && since >= Math.max(2, every + (rnd() < 0.4 ? 1 : 0))) { if (!bag.length) bag = rare.slice().sort((a, b) => (a < b ? -1 : 1)).map((q) => [rnd(), q]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); k = bag.shift(); if (k === last) { bag.push(k); k = bag.shift(); } since = 0; } else k = draw(PLAIN); out.push(k); last = k; }
+  while (out.length < 90) { since++; let k; if (out.length > 2 && since >= Math.max(2, every + (rnd() < 0.4 ? 1 : 0))) { if (!bag.length) bag = rare.slice().sort((a, b) => (a < b ? -1 : 1)).map((q) => [rnd(), q]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); k = bag.shift(); if (k === last) { bag.push(k); k = bag.shift(); } since = 0; } else k = draw(out.length ? PLAIN : LOWEST); out.push(k); last = k; }
   return out;
 }
 
@@ -46,8 +46,7 @@ const made = new Map();
 export function street(seed, r, wild = 1) {
   const id = `${seed}.${r}.${wild}`; if (made.has(id)) return made.get(id); if (made.size > 12) made.delete(made.keys().next().value);
   const rnd = dice(seed * 31 + r * 7919 + 5), V = SPEED[Math.min(SPEED.length - 1, r)], S = { id, seed, r, wild, V, end: V * (LONG / TPS), houses: [], pots: [], folk: [], wash: [], air: [], treats: [], cells: [] };
-  const line = [...row(rnd, r, wild)], low = line.findIndex((k) => /cottage|igloo|long/.test(k)); if (low > 0) [line[0], line[low]] = [line[low], line[0]]; // it begins with a low house: nobody bumps before they know where they are
-  let x = 13; for (const k of line) {
+  let x = 13; for (const k of row(rnd, r, wild)) {
     const H = HOUSES[k], c = x + H.w; if (c + H.w > S.end + 4) break; const flip = k !== 'church' && k !== 'mill' && rnd() < 0.5, h = { i: S.houses.length, k, x: c, w: H.w, flip, tint: Math.floor(rnd() * 8), pots: [], phase: Math.floor(rnd() * 90) }, s = flip ? -1 : 1;
     h.roof = (flip ? H.roof.slice().reverse() : H.roof).map(([a, b]) => [c + a * s, b]); if (H.vane) h.vane = [c + H.vane[0] * s, H.vane[1], H.vane[2]]; if (H.stacks) h.stacks = H.stacks.map(([a, b]) => [c + a * s, b]); if (H.hub) h.turn = rnd() < 0.5 ? 1 : -1;
     for (const [a, b, w] of flip ? H.pots.slice().reverse() : H.pots) { const p = { i: S.pots.length, x: c + a * s, y: b, w, h: h.i, k: H.gold ? 'gold' : H.coal ? 'coal' : w > 0.9 ? 'wide' : 'slim' }; h.pots.push(p.i); S.pots.push(p); }

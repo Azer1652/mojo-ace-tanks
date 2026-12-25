@@ -169,6 +169,8 @@ export class Sleighs extends Play {
   get passed() { const n = this.S && this.S.n; if (!this.pass || this.pass.n !== n) this.pass = { n, l: new Set() }; return this.pass.l; }
 
   // ---------- on the screen ----------
+  /** While you fly, big words go where they cover no sleigh. */
+  banner(...a) { $('banner').classList.toggle('low', this.S && !this.closed && this.now() > 90); super.banner(...a); }
   layout() {
     const S = this.S, two = this.own.length > 1; $('round').textContent = `Flight ${S.r + 1}/${S.flights}`;
     this.btns.forEach(({ b, who, k }) => { const i = this.own[k], on = i !== undefined && !this.closed; b.hidden = !on; if (!on) return; const q = S.players[i]; b.style.setProperty('--c', css(COLORS[q.color % 8].hex)); b.classList.toggle('left', two && k === 0); who.textContent = two ? q.name : ''; }); this.box.classList.toggle('two', two);
