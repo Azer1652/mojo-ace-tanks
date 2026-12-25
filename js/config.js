@@ -21,5 +21,5 @@ export function peerOptions(token) {
   return opt;
 }
 
-/** Bump when messages or rules change, so old tabs are told to refresh. */
-export const PROTOCOL = 12;
+/** Bump when messages or rules change, or with a new game, so old tabs are told to refresh. */
+export const PROTOCOL = 13;

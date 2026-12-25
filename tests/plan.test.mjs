@@ -1,6 +1,7 @@
 // The planner may only leave out what cannot matter.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PROTOCOL } from '../js/config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { TESTS, KINDS, QUICK } from './list.mjs';
 import { GAMES, about, choose, divide } from './plan.mjs';
@@ -14,6 +15,10 @@ test('no test is forgotten', () => {
   for (const g of GAMES) for (const kind of Object.keys(KINDS)) assert.ok(TESTS.some((t) => t.kind === kind && t.about.includes(g)), `${g} has no test of the kind "${kind}"`);
   for (const g of GAMES) if (!['tanks', 'race', 'kart', 'golf'].includes(g)) for (const part of ['alone', 'shared', 'phones']) assert.ok(TESTS.some((t) => t.name === `game ${g} ${part}`), `${g} needs its usual tests: see tests/players.cjs`);
   for (const l of Object.values(QUICK)) for (const n of l) assert.ok(TESTS.some((t) => t.name === n), n);
+});
+
+test('a new game tells old tabs to refresh, because they do not know it', () => {
+  assert.deepEqual({ games: GAMES.length, PROTOCOL }, { games: 8, PROTOCOL: 13 }, 'one more game? Then add one to PROTOCOL in js/config.js, and to both numbers here');
 });
 
 test('every game plays an evening before the site goes live, and all of them are counted', () => {
