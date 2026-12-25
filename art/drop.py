@@ -56,7 +56,7 @@ def along(w, top, eave, ridge, d, tile, seed=0):
         m = cols + 1
         for j in range(len(prof) - 1):
             for i in range(cols): f.append((j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i))
-        for s in (0, cols): q = [j * m + s for j in range(len(prof))]; f.append(q if s else q[::-1])
+        for s in (0, cols): q = [j * m + s for j in range(len(prof))]; f.append(q[::-1] if s else q)
         f.append([i for i in range(m)][::-1]); f.append([(len(prof) - 1) * m + i for i in range(m)]); s = Shape(vs, [q for q in f], colour, 40)
         if amp:
             rnd = random.Random(seed); bump = [rnd.uniform(-1, 1) for _ in range(40)]
@@ -202,12 +202,12 @@ def sack():
 def lantern():
     """Swings on a hook at the origin."""
     return [tube([(0, 0, 0), (0, -.12, 0)], .015, 'iron', 4, 1), lathe([(0, 0), (.13, -.09), (.12, -.13)][::-1], 'gold', 8, 40).put((0, -.1, 0)), lathe([(.09, -.4), (.105, -.24)], 'lamp', 8, 40), lathe([(0, -.45), (.12, -.44), (.12, -.39), (0, -.38)], 'gold', 8, 40)]
-def deer(nose):
+def deer():
     """Without its legs. Stands on y = 0, looks towards -z, one and a quarter high."""
     k = .52; skin = join(ball(.5, 'deer', 14, 10, (.86, .92, 1.5)).put((0, 1.35, .1)), ball(.42, 'deer', 12, 9, (.92, 1, 1)).put((0, 1.46, -.5)), tube([(0, 1.5, -.62), (0, 1.86, -.86), (0, 2.12, -.98)], [.31, .22, .19], 'deer', 9, 2), ball(.33, 'deer', 12, 9, (.94, .95, 1.08)).put((0, 2.22, -1.1)), ball(.21, 'deer', 10, 7, (.98, .82, 1.35)).put((0, 2.1, -1.4))).fuse(.075, 520, 'deer')
     skin = skin.paint(lambda p, n, c: 'deer2' if (p[1] < 1.12 and abs(p[2]) < .8) or (p[2] < -1.42) or (n[1] < -.3 and p[2] < -.7) else c); out = [skin, ball(.17, 'fur', 8, 6, (1, 1, .8)).put((0, 1.64, .86))]
     for s in (-1, 1): out += [p.put((s * .08, 2.4, -1.02), (.15, 0, 0), .82) for p in [join(*antler(s), sharp=60).thin(150)]] + [ball(.12, 'deer', 7, 5, (1.7, .55, .9)).put((s * .35, 2.36, -.96), (0, 0, s * .3)), ball(.085, 'white', 8, 6, (.8, 1.1, .8)).put((s * .2, 2.31, -1.3)), ball(.055, 'eye', 7, 5).put((s * .235, 2.31, -1.35))]
-    out += [ball(.15 if nose else .11, 'nose' if nose else 'eye', 10, 7).put((0, 2.13, -1.7)), tube([(.33 * math.sin(t), 1.74 + .14 * math.cos(t), -.74 - .29 * math.cos(t)) for t in np.linspace(0, 2 * PI, 10, endpoint=False)], .075, 'paint', 6, 0, closed=True, sharp=180), tube([(.46 * math.sin(t), 1.36 + .47 * math.cos(t), -.12) for t in np.linspace(0, 2 * PI, 12, endpoint=False)], .055, 'paint', 5, 0, closed=True, sharp=180)]
+    out += [ball(.11, 'eye', 10, 7).put((0, 2.13, -1.7)), tube([(.33 * math.sin(t), 1.74 + .14 * math.cos(t), -.74 - .29 * math.cos(t)) for t in np.linspace(0, 2 * PI, 10, endpoint=False)], .075, 'paint', 6, 0, closed=True, sharp=180), tube([(.46 * math.sin(t), 1.36 + .47 * math.cos(t), -.12) for t in np.linspace(0, 2 * PI, 12, endpoint=False)], .055, 'paint', 5, 0, closed=True, sharp=180)]
     for t in (-.8, 0, .8): out.append(ball(.085, 'gold', 7, 5).put((.34 * math.sin(t), 1.82, -1.04 + .1 * abs(t))))
     return [p.put(size=k) for p in flat(out)]
 def leg():
@@ -279,11 +279,11 @@ def sock(): return [slab([(-.13, 0), (.13, 0), (.13, -.42), (.34, -.6), (.3, -.7
 
 if __name__ == '__main__':
     only = sys.argv[1:]; W = dict(floor=0, rays=30, deep=.5, reach=.7)
-    for name, make in dict(cottage=cottage, igloo=igloo, town=town, long=long, villa=villa, grump=grump, church=church, mill=mill, works=works).items(): toy('dr-' + name, make(), **W, step=.025, back=False, keep=.7)
+    for name, make in dict(cottage=cottage, igloo=igloo, town=town, long=long, villa=villa, grump=grump, church=church, mill=mill, works=works).items(): toy('dr-' + name, make(), **W, step=.025, back=False, keep=dict(villa=.45, works=.45, long=.5, igloo=.5, church=.55, cottage=.6).get(name, .65))
     toy('dr-sails', sails(), rays=16, deep=.3, step=.025, back=False); toy('dr-sleigh', join(*flat(sleigh()), sharp=50).thin(1900), rays=32, deep=.5, step=.006); toy('dr-head', join(*flat(head()), sharp=60).thin(640), rays=24, deep=.35, step=.005); toy('dr-arm', arm(), rays=16, deep=.3, step=.005); toy('dr-sack', sack(), rays=24, deep=.5, step=.006); toy('dr-lantern', lantern(), rays=8, deep=.2, step=.005)
-    toy('dr-deer', join(*flat(deer(False)), sharp=60).thin(1150), rays=32, deep=.5, step=.006); toy('dr-rudolph', join(*flat(deer(True)), sharp=60).thin(1150), rays=32, deep=.5, step=.006); toy('dr-leg', leg(), rays=16, deep=.3, step=.005)
+    toy('dr-deer', join(*flat(deer()), sharp=60).thin(1150), rays=32, deep=.5, step=.006); toy('dr-leg', leg(), rays=16, deep=.3, step=.005)
     for k in range(3): toy(f'dr-gift{k}', join(*flat(gift(k)), sharp=40).thin(420), rays=24, deep=.4, step=.005)
-    toy('dr-coal', lump(), rays=16, step=.01); toy('dr-cloud', cloud(), rays=32, deep=.45); toy('dr-bolt', bolt(), rays=8, deep=.1); toy('dr-goose', goose(), rays=24, deep=.4, step=.006); toy('dr-goosewing', wing('goose', 'stone'), rays=8, deep=.2, step=.006); toy('dr-crow', join(*flat(crow()), sharp=60).thin(760), rays=24, deep=.4, step=.006); toy('dr-crowwing', wing('hatblack', 'coal', 1.0, .34), rays=8, deep=.2, step=.006)
+    toy('dr-coal', lump(), rays=16, step=.01); toy('dr-cloud', join(*flat(cloud()), sharp=60).thin(900), rays=32, deep=.45); toy('dr-bolt', bolt(), rays=8, deep=.1); toy('dr-goose', goose(), rays=24, deep=.4, step=.006); toy('dr-goosewing', wing('goose', 'stone'), rays=8, deep=.2, step=.006); toy('dr-crow', join(*flat(crow()), sharp=60).thin(760), rays=24, deep=.4, step=.006); toy('dr-crowwing', wing('hatblack', 'coal', 1.0, .34), rays=8, deep=.2, step=.006)
     toy('dr-plane', join(*flat(plane()), sharp=45).thin(1050), rays=32, deep=.5); toy('dr-balloon', balloon(), rays=24, deep=.4); toy('dr-flake', join(*flat(flake()), sharp=40).thin(420), rays=16, deep=.3, step=.008)
     for k, p in enumerate((person('red', 'bobble', 'blue'), person('purple', 'bun', 'cream'), penguin(), person('green', 'santa', 'yellow'), snowkid())): toy(f'dr-folk{k}', join(*flat(p), sharp=60).thin(520), floor=0, rays=24, deep=.45, step=.008)
     toy('dr-no', no(), rays=8, deep=.2); toy('dr-lamp', join(*flat(lamppost()), sharp=45).thin(380), floor=0, rays=16, deep=.4); toy('dr-fence', fence(), floor=0, rays=16, deep=.4)

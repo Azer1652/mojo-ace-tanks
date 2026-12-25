@@ -31,7 +31,7 @@ export function steer(p, m, S, tick, sk, o, rnd = Math.random) {
     m.at = tick + 9 + Math.floor(rnd() * 5); for (const a of S.air) if (!m.dim.has(a.i) && a.x - x < 30) m.dim.set(a.i, rnd() < sk.blind);
     const t = (o.treats || []).find((q) => q.x > x + 1 && q.x < x + 12); if (t && m.ran !== t.i && rnd() < 0.5) { m.ran = t.i; m.want = rnd() < sk.treat; }
     const like = t && m.want && m.ran === t.i ? t.y : P && P.x < x + 24 ? P.y + sk.deep + LOW : 9; let best = p.y, cost = 1e9;
-    for (let h = 2.4; h <= TOP; h += 0.9) { const c = Math.abs(h - like) + Math.abs(h - p.y) * 0.15 + trouble(p, m, S, tick, h); if (c < cost) { cost = c; best = h; } } m.y = best; m.x = sk.x + m.way * 1.6;
+    for (let h = 2.4; h <= TOP; h += 0.9) { const c = Math.abs(h - like) + Math.abs(h - p.y) * 0.15 + trouble(p, m, S, tick, h); if (c < cost) { cost = c; best = h; } } m.y = best; m.x = sk.x * 0.6 + m.way * 4.4;
   }
   out.y = m.y; out.x = m.x || 0; if (!P || !m.go || o.shut || o.sack < 1 || p.dizzy > tick) return out;
   const y = p.y - LOW, deep = y - P.y; if (deep < 0.5) return out; const from = x + TAIL, flown = (S.V * falling(deep)) / TPS;
