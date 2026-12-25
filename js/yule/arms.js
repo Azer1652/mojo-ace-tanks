@@ -34,5 +34,7 @@ export const GOODS = {
   $: { name: 'A present', icon: '🎁', points: 50 },
 };
 /** Is there any use in picking this up? */
+/** Is this thing no longer there for somebody who took these things? A bauble is gone as soon as the team has it, and not before: one that a phone picked up just as its line went dead is still lying there. */
+export const gone = (t, taken, keys) => { const { key } = GOODS[t.kind]; return key ? keys.includes(key) : taken.has(t.id); };
 export const wants = (h, kind) => { const g = GOODS[kind]; return !g.give || (g.arm && !h.have[g.arm]) || Object.keys(g.give).some((k) => h[k] < MOST[k]); };
 export function take(h, kind) { const g = GOODS[kind]; if (g.give) for (const k in g.give) h[k] = Math.min(MOST[k], h[k] + g.give[k]); if (g.arm && !h.have[g.arm]) { h.have[g.arm] = true; h.arm = g.arm; return true; } return false; }

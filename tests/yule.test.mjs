@@ -6,7 +6,7 @@ import { level } from '../js/yule/levels.js';
 import { fits, walk, ray, sees, paths, cellAt, floorAt, shut, RISE } from '../js/yule/world.js';
 import { newToys, add, step, harm, splash, along, grazes, scorch, shielded, KINDS, MOODS, AIM, FUSE, BITE, STOMP, CRACK, NIP, SWING, LOAD, SIREN, LIFT, CROUCH, LEAP, SPIN, BEAT } from '../js/yule/foes.js';
 import { newHero, stepHero, fire, target, other, hurt, WIDE, RUN } from '../js/yule/hero.js';
-import { ARMS, GOODS, take, wants, MOST } from '../js/yule/arms.js';
+import { ARMS, GOODS, take, wants, gone, MOST } from '../js/yule/arms.js';
 import { Yule, slim, thick } from '../js/yule/host.js';
 import { dice, night, LEVELS, every } from './yule.kit.mjs';
 
@@ -73,6 +73,7 @@ test('knocked over: alone back to the checkpoint, with friends they help you up'
   } finally { e.end(); }
 });
 test('everybody finds their own things, but there is one bauble, and it wakes the storeroom', () => {
+  const K = { id: 5, kind: 'K' }, pie = { id: 6, kind: 'm' }, had = new Set([5, 6]); assert.ok(gone(pie, had, []) && !gone(pie, new Set(), ['gold']) && gone(K, new Set(), ['gold'])); assert.ok(!gone(K, had, []), 'a bauble that the team does not have is still there, whatever a phone thinks');
   const e = night(['Tom', 'Lotte'], [], { net: true }), { host } = e; try {
     host.start(); e.on(20000, () => { e.me('Tom'); e.me('Lotte'); }); const id = (k) => L.things.find((t) => t.kind === k).id, say = (who, k) => host.fromPlayer(who, { t: 'take', n: host.S.id, k }); say('Tom', id('$')); say('Lotte', id('$')); say('Tom', id('$')); assert.deepEqual(host.men.map((k) => k.gifts), [1, 1]);
     const n = host.W.foes.length, door = L.doors[gold].cells[0], front = { x: (door[0] + 0.5) * CELL, y: (door[1] + 1.5) * CELL }; e.me('Tom', front); e.on(500, () => { e.me('Tom'); e.me('Lotte'); }); assert.equal(e.events('locked').length, 1); assert.ok(!host.W.open.includes(gold)); say('Lotte', id('K')); say('Tom', id('K')); assert.ok(host.keys.includes('gold') && host.W.foes.length > n); assert.equal(e.events('took').filter((x) => x.k === id('K')).length, 1); e.on(300, () => { e.me('Tom'); e.me('Lotte'); }); assert.ok(host.W.open.includes(gold)); assert.notEqual(host.W.foes.find((f) => f.kind === 'B').act, 'sleep');

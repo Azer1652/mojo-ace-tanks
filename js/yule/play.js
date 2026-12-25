@@ -9,7 +9,7 @@ import { level, LEVELS, after, ORDER as LIST } from './levels.js';
 import { cellAt, floorAt, ray, sees, paths, onward } from './world.js';
 import { next, through } from './way.js';
 import { KINDS, MOODS, along, grazes, scorch, BEAT, DT } from './foes.js';
-import { ARMS, ORDER, GOODS, wants, take } from './arms.js';
+import { ARMS, ORDER, GOODS, wants, gone, take } from './arms.js';
 import { stepHero, fire, target, other, loaded, hurt, strikes, turn, EYE } from './hero.js';
 import { slim, thick, refills, TURN, COUNT } from './host.js';
 import { Pads } from './pads.js';
@@ -138,7 +138,7 @@ export class Shooter extends Play {
   /** Whatever lies at my feet, if it is of any use. */
   gather(h, k) {
     const S = this.S; for (const t of L.things) {
-      if (KINDS[t.kind] || Math.abs(t.x - h.x) > 0.95 || Math.abs(t.y - h.y) > 0.95 || k.taken.has(t.id) || !GOODS[t.kind] || (GOODS[t.kind].key && S.keys.includes(GOODS[t.kind].key)) || !wants(h, t.kind)) continue; const G = GOODS[t.kind], fresh = take(h, t.kind), big = fresh || G.key; k.taken.add(t.id); this.useful = performance.now(); if (G.key) S.keys.push(G.key);
+      if (KINDS[t.kind] || Math.abs(t.x - h.x) > 0.95 || Math.abs(t.y - h.y) > 0.95 || !GOODS[t.kind] || gone(t, k.taken, S.keys) || !wants(h, t.kind)) continue; const G = GOODS[t.kind], fresh = take(h, t.kind), big = fresh || G.key; k.taken.add(t.id); this.useful = performance.now(); if (G.key) S.keys.push(G.key);
       this.send(S.players[S.me].id, { t: 'take', n: S.id, k: t.id }); this.line(FOUND[t.kind], big ? GOLD : null); this.view.splashOf(GOLD, big ? 0.5 : 0.25); (G.key ? yule.key : fresh ? yule.arm : G.points ? yule.gift : yule.take)(); if (big) { this.bar.feel('grin', 1.8); buzz([20, 40, 60]); } else if (G.points) this.bar.feel('grin', 0.9);
     }
   }
@@ -167,7 +167,7 @@ export class Shooter extends Play {
     const eye = this.look(dt), out = !this.h || this.h.down || S.phase === 'over', me = this.men[S.me], sway = me ? me.walked * 1.5 : 0; this.ear = eye; this.signs(dt, now, eye);
     v.frame(dt, { eye, me: S.me, arm: this.h ? this.h.arm : 'snow', hand: !out, outside: out, sway, dip: 0, open: this.open, foes: this.near, men: this.men, lobs: this.lobs.filter((q) => q.at).map((q) => q.at), shots: this.shots.map((s) => ({ what: s.what, ...along(s, Math.max(s.k, tk)) })), things: this.goods(), done: S.done, exit: L.exit });
   }
-  goods() { const S = this.S, k = this.men[S.me >= 0 ? S.me : this.star || 0], got = k ? k.taken : new Set(); return L.things.filter((t) => GOODS[t.kind] && !got.has(t.id) && !(GOODS[t.kind].key && S.keys.includes(GOODS[t.kind].key))).map((t) => ({ kind: t.kind, x: t.x, y: t.y, z: L.floor[cellAt(L, t.x, t.y)] })); }
+  goods() { const S = this.S, k = this.men[S.me >= 0 ? S.me : this.star || 0], got = k ? k.taken : new Set(); return L.things.filter((t) => GOODS[t.kind] && !gone(t, got, S.keys)).map((t) => ({ kind: t.kind, x: t.x, y: t.y, z: L.floor[cellAt(L, t.x, t.y)] })); }
   /** Where the camera is: in my head, or behind somebody while I am wrapped up or only watching. */
   look(dt) {
     const S = this.S, h = this.h, k = 1 - Math.exp(-9 * dt);

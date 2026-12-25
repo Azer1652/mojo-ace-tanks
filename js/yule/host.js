@@ -7,7 +7,7 @@ import { level, after, LEVELS, ORDER as LIST } from './levels.js';
 import { cellAt, sees } from './world.js';
 import { through } from './way.js';
 import { newToys, seeded, add, twin, crowd, step, wake, harm, splash, burst, doors, pack, grazes, along, scorch, KINDS, MOODS, BEAT, DT } from './foes.js';
-import { ARMS, ORDER, GOODS, MOST, wants, take } from './arms.js';
+import { ARMS, ORDER, GOODS, MOST, wants, gone, take } from './arms.js';
 import { newHero, stepHero, fire, hurt, strikes, EYE, FULL } from './hero.js';
 import { newMind, think } from './bot.js';
 
@@ -91,7 +91,7 @@ export class Yule extends Room {
   /** When a boss calls for help, there is something to eat and to shoot with in his hall again. */
   refill(taken) { for (const t of refills(this.L)) taken.delete(t.id); }
   takes(i, id) {
-    const t = this.L.things.find((q) => q.id === id), k = this.men[i], G = t && GOODS[t.kind]; if (!G || k.taken.has(id) || (G.key && this.keys.includes(G.key))) return; k.taken.add(id);
+    const t = this.L.things.find((q) => q.id === id), k = this.men[i], G = t && GOODS[t.kind]; if (!G || gone(t, k.taken, this.keys)) return; k.taken.add(id);
     if (G.points) { k.pts += G.points; k.gifts++; } if (G.key) { this.keys.push(G.key); k.pts += 50; } this.ev.push({ e: 'took', i, k: id }); this.happens(t.kind, i); this.save();
   }
   /** Something happens for the first time: toys come out, doors open. on: see `also` in level.js. */
@@ -188,7 +188,7 @@ export class Yule extends Room {
     for (const b of L.buttons) if (!this.sprung.includes(b.on) && Math.hypot(b.x - h.x, b.y - h.y) < 0.75) this.happens(b.on, i); const s = L.step[cy * L.w + cx]; if (s) this.happens(s, i);
     // A new checkpoint, or the last one again with a key or a door that is open now.
     for (const c of L.checks) if ((c.id > this.check || (c.id === this.check && this.keys.length + this.sprung.length > this.mark.keys.length + this.mark.sprung.length)) && Math.hypot(c.x - h.x, c.y - h.y) < 3.2 && Math.abs(c.y - h.y) < 2.2) { this.check = c.id; ev.push({ e: 'check', id: c.id, i }); this.tries = 0; this.remember(); }
-    if (bot) for (const t of L.things) if (GOODS[t.kind] && t.kind !== '$' && !k.taken.has(t.id) && Math.hypot(t.x - h.x, t.y - h.y) < 0.9 && !(GOODS[t.kind].key && this.keys.includes(GOODS[t.kind].key)) && wants(h, t.kind)) { take(h, t.kind); this.takes(i, t.id); }
+    if (bot) for (const t of L.things) if (GOODS[t.kind] && t.kind !== '$' && !gone(t, k.taken, this.keys) && Math.hypot(t.x - h.x, t.y - h.y) < 0.9 && wants(h, t.kind)) { take(h, t.kind); this.takes(i, t.id); }
   }
   elves(open, ev) {
     const S = this.S, W = this.W, L = this.L; if (!S.players.some((p) => p.bot)) return;
