@@ -37,6 +37,9 @@ import { View as CurlView } from './curl/view.js';
 import { StackHost } from './stack/host.js';
 import { Stack } from './stack/play.js';
 import { View as StackView } from './stack/view.js';
+import { SnowHost } from './snow/host.js';
+import { SnowFight } from './snow/play.js';
+import { View as SnowView } from './snow/view.js';
 
 const tracks = ['track', 'Track', [['random', 'Surprise'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])]], laps = ['laps', 'Laps', [[2, '2'], [3, '3'], [5, '5']]];
 
@@ -199,5 +202,29 @@ export const GAMES = {
       ['Out of candy canes?', 'You are a cloud now. Once for every tower you may blow at it. If it falls that very turn, you can be back in the game.'],
       ['Alone?', 'Then it is all about how high you get. The flag on the candy cane shows your record.'],
       ['With a keyboard:', 'space lets go, the left and right arrow keys blow.']],
+  },
+
+  snow: {
+    name: 'Snowball Fight', icon: '⛄', blurb: 'Duck behind your wall, pop up, and throw!',
+    Referee: SnowHost, Play: SnowFight, View: SnowView,
+    need: 'Need a player', boost: 'snowballs that hit more easily, and less time under the snow',
+    help: ['Help me aim (for beginners)', 'Help them aim'],
+    teams: (set) => set.sides,
+    options: () => [
+      ['sides', 'Play', [[true, 'Santas v Elves'], [false, 'Everyone for themselves']]],
+      ['snowSecs', 'Time for each round', [[60, '1 min'], [90, '1½ min'], [120, '2 min']]],
+      ['bouts', 'Rounds', [[1, '1'], [3, 'Best of 3'], [5, 'Best of 5']]],
+      ['treats', 'Surprises from the sleigh', [[true, 'On'], [false, 'Off']]],
+    ],
+    tips: ['Everybody has a wall of snow. Hold a finger anywhere: you come up and aim. Let go: you throw, and duck again. Every hit is a point, and whoever is hit is a snowman for a moment.',
+      ['Behind your wall you are safe.', 'Up you are not. So do not stand there for too long.'],
+      ['Slide your finger to aim.', 'The dots show where the ball goes. Hold on a little longer and the ball gets bigger.'],
+      ['Walls crumble.', 'Every ball takes a block away. Run to a better place with the two arrow buttons. Sit still for a moment and you mend the hole in front of you.'],
+      ['Hit?', 'Tap, tap, tap to shake the snow off sooner.'],
+      ['The sleigh', 'brings a present. Hit it for an ice ball that goes through walls, a giant snowball that rolls over everything, or a snow blower.'],
+      ['Look up.', 'Hit the snow in the tree behind somebody and it comes down on whoever stands under it.'],
+      ['Two on one phone?', 'Lay it flat between you: each of you has a half. With more people you take turns, two at a time.'],
+      ['A tie?', 'Then the golden snowball decides: the first hit wins.'],
+      ['With a keyboard:', 'hold space to come up, aim with the arrow keys, let go to throw. A and D run.']],
   },
 };

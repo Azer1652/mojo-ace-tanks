@@ -36,6 +36,7 @@ export const SETS = {
   box: [['bells', 'chase'], ['king', 'march'], ['jingle', 'polka'], ['rest', 'march']], yule: [['rest', 'drive'], ['bells', 'chase'], ['king', 'drive'], ['deck', 'drive']],
   curl: [['deck', 'lounge'], ['wish', 'lounge'], ['rest', 'march'], ['jingle', 'lounge']],
   stack: [['tree', 'lounge'], ['jingle', 'lounge'], ['wish', 'waltz'], ['deck', 'lounge']],
+  snow: [['jingle', 'polka'], ['deck', 'march'], ['ding', 'polka'], ['king', 'march']],
 };
 // Seconds per beat, how much later the second half of a beat comes, and how the tune is handed around: per pass, [instrument, keys higher, loudness].
 const STYLES = {
