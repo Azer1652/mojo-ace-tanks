@@ -16,7 +16,7 @@ concurrency:
 jobs:
   host:
     name: ${{ matrix.host }} hosts
-    runs-on: macos-latest
+    runs-on: macos-15-intel # there were no newer Macs to be had
     timeout-minutes: 40
     strategy:
       fail-fast: false
