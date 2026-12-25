@@ -48,8 +48,9 @@
 .floater.sn-plus { font: 400 34px/1 Lilita, sans-serif; color: #ffd23f; text-shadow: 0 2px 0 #7a1030, 0 0 8px #400; }
 
 /* what the other games have on this screen moves out of the way */
+.sn-hud header { position: relative; z-index: 4; } .sn-hud :is(#side, #toasts, #chips) { z-index: 4; }
 .sn-hud #side { bottom: auto; top: calc(56px + var(--st)); left: calc(8px + var(--sl)); } .sn-hud :is(#status, #clock, #round, #wind) { display: none; } .sn-hud #chips { margin-top: 46px; } .sn-hud #chips.sn-tight .chip { font-size: 12px; padding: 4px 7px 7px; max-width: 92px; } @media (min-width: 900px) { .sn-hud #chips.sn-tight .chip { font-size: 15px; max-width: 122px; } }
-.sn-flat header { position: absolute; top: 50%; left: calc(6px + var(--sl)); transform: translateY(-50%); } .sn-hud.sn-flat #side { top: 50%; left: auto; right: calc(6px + var(--sr)); transform: translateY(-50%); }
+.sn-hud.sn-flat header { position: absolute; top: 50%; left: calc(6px + var(--sl)); transform: translateY(-50%); } .sn-hud.sn-flat #side { top: 50%; left: auto; right: calc(6px + var(--sr)); transform: translateY(-50%); }
 @media (max-aspect-ratio: 1/1) { .sn-hud.sn-bell:not(.sn-flat) #side { top: calc(8px + var(--st)); left: auto; right: calc(8px + var(--sr)); } .sn-hud.sn-bell #emotes, .sn-hud.sn-flat #emotes { left: auto; right: 54px; bottom: auto; top: 0; } }
 .sn-hud #toasts { top: calc(98px + var(--st)); } .sn-hud #banner { inset: 24% 0 auto; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sn-run.call, .snowed .sn-tip, .sn-score strong.hurry { animation: none; } }

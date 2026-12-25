@@ -102,8 +102,8 @@ PLAYERS.snow = {
       if (now > w.until) { send('pointerup', w.x, w.y); w.down = false; w.at = now + 300 + Math.random() * 700; }
     }); }, 90); }),
   going: () => { const g = window.__game.game, S = g.S; return S.r > 0 || S.phase === 'rest' || S.phase === 'over' || (S.phase === 'play' && g.k > 300); },
-  /** Everybody plays at the same time; on a shared phone those who sit there now. */
-  who: () => { const g = window.__game.game, S = g.S; return S && S.phase === 'play' && g.me.length > 0 && g.me.map((i) => S.players[i].name).join(' and '); },
+  /** Everybody plays at the same time. Two people at one phone: now the one, now the other. */
+  who: () => { const g = window.__game.game, S = g.S; return S && S.phase === 'play' && g.me.length > 0 && S.players[g.me[Math.floor(performance.now() / 1000) % g.me.length]].name; },
   hurry: () => { const { ses, game: g } = window.__game, h = ses.host; for (const S of [g.S, h && h.S]) if (S && S.phase === 'play') S.secs = Math.min(S.secs, Math.ceil(g.k / 60) + 4); },
 };
 
