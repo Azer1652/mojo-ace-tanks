@@ -11,6 +11,8 @@ import { level } from '../js/yule/levels.js';
 import { through } from '../js/yule/way.js';
 import { KINDS } from '../js/yule/foes.js';
 import { paths, cellAt } from '../js/yule/world.js';
+import { think as slide } from '../js/curl/bot.js';
+import { pullOf } from '../js/curl/sim.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
@@ -55,7 +57,16 @@ const yule = {
     };
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule };
+const curl = {
+  name: 'Curling', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.e}:${h.M.k}:${h.phase}:${h.M.run ? h.M.run.tick : ''}:${[...h.ready]}`, state: (h) => h.M,
+  set: (set, pick) => { set('Play', pick(['Santas v Elves', 'Santas v Elves', 'Everyone for themselves'])); set('Ends', '2'); set('Time for', pick(['25s', '40s', 'No limit'])); },
+  /** Looks at the ice for a while, then throws about as well as a sleepy elf, and sweeps now and then. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; } if (g.may()) { if (R() < 0.5) g.rub += 0.4; return; } if (!g.can() || R() > 0.06) return;
+    const p = slide(S.stones, g.man(g.turn), S.sides, 'easy', S.order.length - S.k - 1, R); let r; do r = p.next(); while (!r.done); g.bend(r.value.w); g.aiming(Math.atan2(r.value.vx, r.value.vz), Math.max(0.07, pullOf(Math.hypot(r.value.vx, r.value.vz)))); g.shoot();
+  },
+};
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

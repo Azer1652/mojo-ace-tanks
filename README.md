@@ -121,6 +121,18 @@ After a level the host taps *Next level*, and everybody keeps their weapons. *St
 
 The levels are drawn in letters in `js/yule/levels.js`, and `js/yule/level.js` says what each letter means. A new level is one more drawing: it gets its place in the list, in *Start at* and in the tests by itself. `npm test` checks that everybody can get everywhere, and lets elves play each level to the end. The toys and weapons are modelled in `art/yule.py`, and the phone turns the toys into pixels by itself.
 
+### Curling
+
+Slide your stones down the ice, as close to the middle of the rings as you can, and knock the others out of the way. Two teams, or everybody for themselves.
+
+- **Pull the stone back and let go.** How far you pull is how hard it goes; the bar shows which pull ends in the rings. A finger anywhere else looks around, and back to the start is no throw.
+- **The two arrows** choose which way the stone bends. It hardly bends at first and most at the end, so you can go around a stone that is in the way.
+- **Sweep.** Rub the screen with your finger while your team's stone slides: it goes further and straighter. A ring on the ice shows where it is going to stop. When everybody plays for themselves you sweep your own stone.
+- **Scoring:** the team with the stone closest to the middle gets a point for every stone that is closer than the best one of the other team. For themselves, a stone is worth 5, 3, 2 or 1 points, by the ring it touches. A stone that does not pass the red line is taken away.
+- **One phone:** pass it around. On several phones you all watch the same stones, and team mates sweep for each other.
+- **For beginners:** *Show where my stone will stop* draws its whole way over the ice while you aim, and 💪 gives someone a stone that finds the middle more easily.
+- **With a keyboard:** the arrows aim, Q and E bend, the space bar throws and sweeps, and V shows the rings.
+
 ### Tips for hosts
 
 - Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
@@ -227,6 +239,16 @@ Yule Nukem:
 | `js/yule/view.js`, `js/yule/build.js`, `js/yule/paint.js`, `js/yule/paint2.js`, `js/yule/bake.js` | The camera, the building, its wallpaper dot by dot, and how models become pixels. |
 | `js/yule/sounds.js` | Bangs, corks, quacks and the tempers of the bosses. |
 
+Curling:
+
+| File | Job |
+| --- | --- |
+| `js/curl/sim.js` | How stones slide, bend and bump. Exactly the same on every phone. |
+| `js/curl/score.js` | Who throws when, and what lies closest. |
+| `js/curl/host.js`, `js/curl/bot.js` | The referee, and the elves, who try out their throw in their heads first. |
+| `js/curl/play.js`, `css/curl.css` | The finger on the stone, the sweeping, the small map and the score card. |
+| `js/curl/view.js`, `js/curl/models.js`, `js/curl/sounds.js` | The rink, the penguins and the camera, and what it all sounds like. |
+
 ### Models
 
 Everything you see is modelled in Blender by the scripts in `art/`, which write the finished toys to `js/toys/`. To change one, edit its script and run it, for example `python art/tanks.py`; the top of `art/shape.py` says what it needs. `art/gallery.html` shows every toy by itself. Each toy also has a simple version for its shadow and for far away, and a phone that cannot keep up gets fewer pixels, then no shadows, then no reflections.
@@ -243,7 +265,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box` or `yule`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule` or `curl`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -262,6 +284,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/golf.e2e.cjs` | Mini golf: alone, on a shared phone, between several browsers and with a TV, and any three holes by name. |
 | `tests/box.e2e.cjs` | Silent Fight: every button with real fingers, two people at one phone, and the crowd on three phones. |
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
+| `tests/curl.e2e.cjs` | Curling: throwing, bending and sweeping with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/sound.e2e.cjs` | Every sound loads and plays, and the games also work without the sound files. With `render <folder>` it writes the music and some battles to WAV files. |
 
 The headers of the `.e2e.cjs` files say what they need.

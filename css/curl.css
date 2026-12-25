@@ -6,8 +6,8 @@
 .cu-knob { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(0, 20, 50, .45); }
 .cu-band { height: 6px; margin-top: -3px; border-radius: 3px; transform-origin: 0 50%; background: rgba(255, 255, 255, .7); box-shadow: 0 0 0 1px rgba(20, 50, 90, .2); }
 /* How hard: the green stretch ends in the rings. */
-.cu-power { left: 50%; bottom: calc(22px + var(--sb)); width: min(300px, 60vw); height: 22px; transform: translateX(-50%); background: var(--glass); border-radius: 99px; overflow: hidden; pointer-events: none; }
-.cu-power em { position: absolute; top: 0; bottom: 0; background: rgba(63, 211, 107, .38); border: solid rgba(190, 255, 210, .9); border-width: 0 2px; font: 800 11px/22px inherit; font-style: normal; font-size: 11px; font-weight: 800; line-height: 22px; text-align: center; color: #eafff0; letter-spacing: .04em; }
+.cu-power { left: 50%; bottom: calc(22px + var(--sb)); width: min(300px, calc(100vw - 186px)); height: 22px; transform: translateX(-50%); background: var(--glass); border-radius: 99px; overflow: hidden; pointer-events: none; }
+.cu-power em { position: absolute; top: 0; bottom: 0; background: rgba(63, 211, 107, .32); text-shadow: 0 1px 2px #0a3a1c; border: solid rgba(190, 255, 210, .9); border-width: 0 2px; font: 800 11px/22px inherit; font-style: normal; font-size: 11px; font-weight: 800; line-height: 22px; text-align: center; color: #eafff0; letter-spacing: .04em; }
 .cu-power i { position: absolute; left: 0; top: 5px; bottom: 5px; width: 0; min-width: 8px; border-radius: 99px; opacity: .92; }
 
 #curl > :is(.cu-hint, .cu-grab) { left: 0; top: 0; width: 0; height: 0; }
@@ -29,8 +29,8 @@
 
 .cu-map { right: calc(12px + var(--sr)); bottom: calc(100px + var(--sb)); width: 100px; height: 118px; border-radius: 14px; border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 4px 16px rgba(0, 20, 50, .35); pointer-events: none; }
 .cu-eye { order: -1; } .cu-eye svg { fill: none; stroke: currentColor; stroke-width: 2.4; }
-[data-game=curl] #status { max-width: calc(100vw - 134px); } #status.cu-turn { background: var(--c); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
-[data-game=curl] .chip { padding: 6px 9px 7px; } [data-game=curl] .chip span { font-size: 19px; font-weight: 900; } [data-game=curl] .chip em { font-style: normal; font-weight: 900; color: #ffe08a; } [data-game=curl] .chip small { display: flex; gap: 3px; } [data-game=curl] .chip small i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .8); }
+[data-game=curl] #status { max-width: calc(100vw - 180px); padding: 10px 14px; border-radius: 22px; line-height: 1.2; text-wrap: balance; } @media (max-width: 350px) { [data-game=curl] #status { font-size: 14px; } } [data-game=curl] #side { bottom: auto; top: calc(122px + var(--st)); } #status.cu-turn { background: var(--c); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+[data-game=curl] .chip { padding: 6px 9px 7px; max-width: 170px; } [data-game=curl] .chip span { font-size: 19px; font-weight: 900; } [data-game=curl] .chip em { font-style: normal; font-weight: 900; color: #ffe08a; } [data-game=curl] .chip:not(.turn) b { color: color-mix(in srgb, var(--c) 45%, #fff); } [data-game=curl] .chip small { display: flex; gap: 3px; } [data-game=curl] .chip small i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .8); }
 .cu-tight .chip { max-width: 92px; font-size: 12px; gap: 4px; } .cu-tight .chip small { display: none !important; }
 [data-game=curl] #toasts { top: calc(132px + var(--st)); } .cu-tag b { color: color-mix(in srgb, var(--c) 45%, #fff); }
 
@@ -41,6 +41,6 @@
 .cu-card th { text-align: left; width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; padding-right: 4px; } .cu-card th small { display: block; font-size: 12px; font-weight: 700; color: var(--soft); overflow: hidden; text-overflow: ellipsis; } .cu-card :is(td, th) { height: 34px; border-bottom: 1px solid var(--line); } .cu-card td { text-align: center; padding: 0; color: var(--soft); }
 .cu-card tr:first-child { color: var(--soft); font-size: 13px; } .cu-card tr[style] th { border-left: 7px solid var(--c); padding-left: 7px; } .cu-card .mine { background: #fff3d6; } .cu-card .now { background: rgba(245, 181, 42, .22); } .cu-card .good { color: var(--green-d); } .cu-card .sum { width: 46px; font-size: 21px; font-weight: 900; color: inherit; } .cu-card tr:first-child .sum { font-size: 13px; } .cu-note { font-weight: 800; }
 .cu-foot .big { width: 100%; padding: 14px 10px; } .cu-foot p { font-weight: 800; color: var(--soft); padding: 8px; }
-@media (min-aspect-ratio: 1/1) { #curl > .cu-card { padding-top: calc(8px + var(--st)); } [data-game=curl] #toasts { top: calc(96px + var(--st)); } .cu-power { width: min(320px, 38vw); } .cu-map { bottom: calc(96px + var(--sb)); } }
+@media (min-aspect-ratio: 1/1) { [data-game=curl] #side { top: calc(66px + var(--st)); } #curl > .cu-card { padding-top: calc(8px + var(--st)); } [data-game=curl] #toasts { top: calc(96px + var(--st)); } .cu-power { width: min(320px, 38vw); } .cu-map { bottom: calc(96px + var(--sb)); } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { [data-game=curl] #chips { --cl: 214px; --cr: 76px; } .cu-card :is(td, th) { height: 25px; } .cu-card h2 { font-size: 21px; } .cu-card .sheet { gap: 6px; padding: 8px 12px 10px; } .cu-foot .big { padding: 10px; font-size: 18px; } .cu-foot p { padding: 4px; } .cu-map { width: 78px; height: 92px; bottom: calc(92px + var(--sb)); } .cu-rubber svg { width: 72px; height: 72px; } }
 @media (prefers-reduced-motion: reduce) { .cu-hint i, .cu-hint b, .cu-grab::before, .cu-card .sheet, .cu-rubber svg { animation: none; } .cu-hint b { transform: translateY(var(--l, 92px)); } }

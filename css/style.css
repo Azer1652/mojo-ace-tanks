@@ -53,8 +53,8 @@ a.text { text-align: center; } .text { font-weight: 800; color: var(--soft); pad
 #games { display: grid; gap: 7px; } #games-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; } @media (max-width: 560px) { #games #games-row { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } #games #games-row button { min-height: 70px; } } #games-row button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 82px; padding: 8px 4px; border-radius: 16px; background: #f3e0c2; border: 3px solid transparent; } #games-row span { font-size: 32px; line-height: 1.1; } #games-row b { font: 400 17px/1.05 Lilita, sans-serif; text-align: center; } #games-row .on { background: #ffdf94; border-color: var(--red); } #games-row button:disabled { cursor: default; } #games-row button:disabled:not(.on) { opacity: .5; }
 #home-games { display: block; font: 800 16px/1.3 Nunito, sans-serif; letter-spacing: 0; text-shadow: 0 1px 6px #000; white-space: pre-wrap; margin-top: 6px; }
 #how-tanks, #how-other { display: grid; gap: 12px; }
-.cols { display: grid; gap: 14px; } .cols section { display: grid; gap: 10px; align-content: start; min-width: 0; }
-#roster, #res-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .cols section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; }
+#roster, #res-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 #roster li, #res-list li { display: flex; align-items: center; gap: 10px; background: #fbe9cd; border-radius: 12px; padding: 6px 8px; min-height: 48px; }
 #roster b, #res-list b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 17px; }
 #roster small, #res-list small { color: var(--soft); } #res-list strong { font: 400 24px/1 Lilita, sans-serif; min-width: 46px; text-align: right; }

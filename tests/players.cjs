@@ -63,6 +63,17 @@ PLAYERS.yule = {
   }),
 };
 PLAYERS.kart = PLAYERS.race;
+PLAYERS.curl = {
+  set: { Play: 'Santas v Elves', Ends: '2', 'Time for each': 'No limit' },
+  /** Throws like a clever elf, rubs the screen for its own team, and goes on when the score has been seen. */
+  play: () => Promise.all(['js/curl/bot.js', 'js/curl/sim.js'].map((f) => import(new URL(f, location.href)))).then(([B, R]) => { window.__hand = setInterval(() => {
+    const g = window.__game.game, S = g.S; if (!S || g.demo) return; const b = [...document.querySelectorAll('.cu-card .big')].find((e) => e.offsetParent); if (b) return b.click(); if (g.may && g.may()) { g.rub += 0.5; return; }
+    if (!g.can || !g.can()) return; const p = g.man(g.turn), hit = B.decide(S.stones, p, S.sides, 'hard', S.order.length - S.k - 1); g.bend(hit.w); g.aiming(Math.atan2(hit.vx, hit.vz), R.pullOf(Math.hypot(hit.vx, hit.vz))); g.shoot(); }, 300); }),
+  going: () => { const S = window.__game.game.S; return S.e > 0 || S.phase !== 'play' || S.k >= 2; },
+  who: () => { const g = window.__game.game; return g.turn && g.man(g.turn).name; },
+  /** Two more stones, and no more ends. */
+  hurry: () => { const { game: g, ses } = window.__game; for (const M of [g.S, ses.host && ses.host.M]) if (M) { M.ends = Math.min(M.ends, M.e + 1); M.order.length = Math.min(M.order.length, M.k + 2); } },
+};
 
 /** In the lobby of the host: this game, and a short match. Also for Safari, which cannot do as much as Playwright. */
 async function choose(p, kind, until, set = PLAYERS[kind].set) {

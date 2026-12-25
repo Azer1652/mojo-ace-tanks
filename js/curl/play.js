@@ -4,7 +4,7 @@ import { $, el, clamp, EMOTES, Play } from '../play.js';
 import { COLORS, css } from '../models.js';
 import { sfx, buzz } from '../audio.js';
 import { launch, step, finish, levelAt, copy, helped, speedOf, pullOf, speedFor, R, HACK, HOUSE, HALF, RINGS, GLIDE, TPS } from './sim.js';
-import { SIDES, count, lying, ringOf, worth, table, total, keyOf } from './score.js';
+import { SIDES, count, lying, ringOf, onButton, worth, table, total } from './score.js';
 import { curl } from './sounds.js';
 
 const DEAD = 0.06; // a pull shorter than this is no throw
@@ -22,12 +22,12 @@ export class Curling extends Play {
     Object.assign(this, { S: null, L: null, turn: null, aim: null, pull: null, ghost: null, whole: false, t0: 0, until: 0, w: 1, ready: new Set(), learnt: false, swept: false, rub: 0, level: 0, who: [], last: null, ending: 0, said: '', theirs: null });
     const box = (this.box = el('div', '')); box.id = 'curl'; box.hidden = true;
     for (const k of ['ring', 'knob', 'band', 'hint', 'grab', 'power', 'card', 'rubber', 'gauge']) { this[k + 'El'] = el('div', 'cu-' + k); this[k + 'El'].hidden = true; box.append(this[k + 'El']); }
-    this.hintEl.append(el('i', ''), el('b', '')); this.bar = el('i', ''); const zone = el('em', '', 'rings'); zone.style.left = `${ZONE[0] * 100}%`; zone.style.width = `${(ZONE[1] - ZONE[0]) * 100}%`; this.powerEl.append(zone, this.bar);
+    this.hintEl.append(el('i', ''), el('b', '')); this.bar = el('i', ''); const zone = el('em', '', 'rings'); zone.style.left = `${ZONE[0] * 100}%`; zone.style.width = `${(ZONE[1] - ZONE[0]) * 100}%`; this.powerEl.append(this.bar, zone);
     this.rubberEl.innerHTML = '<svg viewBox="0 0 80 80"><path d="M58 8 38 46" /><path d="m22 44 28 14-5 10-28-14z"/></svg><b>Rub to sweep!</b>'; this.gaugeEl.append(el('i', ''), el('i', ''), el('i', ''));
     // Which way the stone bends: one button for each.
-    this.bends = [1, -1].map((w) => { const b = el('button', 'cu-bend ' + (w > 0 ? 'left' : 'right')); b.type = 'button'; b.setAttribute('aria-label', w > 0 ? 'Bend to the left' : 'Bend to the right'); b.innerHTML = `<svg viewBox="0 0 48 48"${w > 0 ? '' : ' style="transform:scaleX(-1)"'}><path d="M34 43C35 27 30 16 15 11"/><path d="m23 4-10 6 7 10"/></svg>`; b.onclick = () => { this.bend(w); sfx.tap(); }; box.append(b); return b; });
+    this.bends = [1, -1].map((w) => { const b = el('button', 'cu-bend ' + (w > 0 ? 'left' : 'right')); b.type = 'button'; b.setAttribute('aria-label', w > 0 ? 'Bend to the left' : 'Bend to the right'); b.innerHTML = `<svg viewBox="0 0 48 48"${w > 0 ? '' : ' style="transform:scaleX(-1)"'}><path d="M34 43C35 27 30 16 15 11"/><path d="m23 4-10 6 7 10"/></svg>`; b.onclick = () => { this.bend(w); sfx.tap(); b.blur(); }; /* the space bar throws, and does not press this again */ box.append(b); return b; });
     this.map = el('canvas', 'cu-map'); this.map.hidden = true; box.append(this.map); $('hud').append(box);
-    const b = (this.eyeBtn = el('button', 'round cu-eye')); b.type = 'button'; b.hidden = true; b.setAttribute('aria-label', 'Look at the rings'); b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.200"/></svg>'; b.onclick = () => { this.whole = !this.whole; sfx.tap(); this.drop(); this.status(); }; $('side').append(b);
+    const b = (this.eyeBtn = el('button', 'round cu-eye')); b.type = 'button'; b.hidden = true; b.setAttribute('aria-label', 'Look at the rings'); b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.200"/></svg>'; b.onclick = () => { this.whole = !this.whole; sfx.tap(); this.drop(); this.status(); b.blur(); }; $('side').append(b);
     this.listen();
   }
   enter() { super.enter(); this.box.hidden = this.eyeBtn.hidden = false; }
@@ -49,11 +49,11 @@ export class Curling extends Play {
   /** The whole state of the match. Everything on the screen follows from this. */
   take(m) {
     const M = JSON.parse(JSON.stringify(m.M)), was = this.S, same = !!was && was.id === M.id && was.e === M.e && m.t !== 'start', sent = this.sent; // a copy: on the host's own phone this is the referee's notebook
-    if (same && (m.t === 'card' || m.t === 'end')) { this.lies = null; this.S = M; this.L = null; this.last = count(M.stones); this.ending = 1.6; this.drop(); this.chips(); this.status(); this.tally(); this.closed = m.t; return; } // a look at the ice first
+    if (same && (m.t === 'card' || m.t === 'end')) { this.lies = null; this.S = M; this.L = null; this.last = count(M.stones); this.ending = 2.1; this.drop(); this.chips(); this.status(); this.tally(); this.closed = m.t; return; } // a look at the ice first
     const aiming = same && !M.run && was.k === M.k && !was.run && this.pull; this.S = M; this.ready = new Set(m.ready); this.until = m.left ? performance.now() + m.left * 1000 : 0; this.lastSec = 0; this.lies = null; this.theirs = null;
     if (!same || Math.abs(this.now() - m.tick) > 20) this.t0 = performance.now() - (m.tick * 1000) / TPS;
     this.L = null; if (M.run) { this.L = launch(M.stones, M.run); this.follow(Math.floor(this.now())); }
-    if (!same) { this.view.setRink(M, this.mine().length > 1); this.last = null; this.whole = false; }
+    if (!same || this.view.set !== `${M.id}:${M.e}`) { /* also when something broke halfway through the building */ this.view.setRink(M, this.mine().length > 1); this.last = null; this.whole = false; }
     if (!aiming) { this.turn = null; this.drop(); } this.ending = 0; this.cardEl.hidden = true; this.level = this.rub = 0;
     // A throw that never arrived, because the connection fell away, goes once more.
     this.sent = null; if (sent && same && M.phase === 'play' && !M.run && sent.m.k === M.k && M.order[M.k] === sent.id && sent.again < 3) { this.sent = { ...sent, again: sent.again + 1 }; this.send(sent.id, sent.m); this.mineAway(sent.id, sent.m); }
@@ -84,7 +84,7 @@ export class Curling extends Play {
   settleDown(quick) {
     const m = this.lies, S = this.S, r = S.run, L = this.L; this.lies = null; const was = r && L && L.stones[L.cur]; S.stones = m.stones; S.k = m.k; S.run = null; S.stats = m.stats; S.open = m.open; this.L = null; this.until = m.left ? performance.now() + m.left * 1000 : 0; this.lastSec = 0; this.level = this.rub = 0; this.ghost = null; this.who = []; this.last = count(S.stones); this.chips(); this.status(); if (quick || !was) return;
     const p = this.man(r.id), own = this.seats.has(r.id), now = m.stones.find((s) => s.n === r.n), k = now ? ringOf(now) : 4; this.held = performance.now() + 900;
-    if (was.out === 2) this.toast(`${p.name}: too short! It has to pass the red line.`, p.color); else if (now && k === 0) { this.banner(S.sides ? 'On the button!' : 'Bull’s-eye!', p.name); curl.cheer(1); this.view.cheer(now.x, now.z); if (own) buzz([40, 60, 40, 60, 160]); } else if (now && k < 4 && (S.sides ? this.last.ids.some((i) => S.stones[i].n === r.n) : k < 2)) { curl.cheer(0.5); this.view.nod(); }
+    if (was.out === 2) this.toast(`${p.name}: too short! It has to pass the red line.`, p.color); else if (now && onButton(now)) { this.banner(S.sides ? 'On the button!' : 'Bull’s-eye!', p.name); curl.cheer(1); this.view.cheer(now.x, now.z); if (own) buzz([40, 60, 40, 60, 160]); } else if (now && k < 4 && (S.sides ? this.last.ids.some((i) => S.stones[i].n === r.n) : k < 2)) { curl.cheer(0.5); this.view.nod(); }
   }
 
   // ---------- every frame ----------
@@ -144,8 +144,8 @@ export class Curling extends Play {
     const e = $('status'), S = this.S; if (!S) return; const p = this.turn && this.man(this.turn), mine = this.mine(); let text = '';
     if (S.phase === 'play') {
       if (this.aim) text = this.aim.pull < DEAD ? 'Let go here to cancel' : ''; else if (this.whole && p) text = 'Tap to go back';
-      else if (p) text = mine.length > 1 ? `${p.name}: pull the stone back` : this.learnt ? '' : 'Pull the stone back, let go';
-      else if (!S.run && S.k < S.order.length && !this.lies) { const q = this.man(S.order[S.k]); text = !mine.length && this.seats.size ? 'You join in at the next end' : `${q.name} is aiming`; }
+      else if (p) text = mine.length > 1 ? `${p.name}: pull back` : this.learnt ? '' : 'Pull back, let go';
+      else if (!S.run && S.k < S.order.length && !this.lies) { const q = this.man(S.order[S.k]); text = !mine.length && this.seats.size ? 'You are in from the next end' : `${q.name} is aiming`; }
     }
     if (text !== this.said) { this.said = text; e.textContent = text; } e.hidden = !text; const t = p || null; e.classList.toggle('cu-turn', !!t && mine.length > 1 && !this.aim); if (t) e.style.setProperty('--c', css(this.ink(t)));
   }
@@ -155,6 +155,7 @@ export class Curling extends Play {
   }
   /** The score between two ends. */
   showCard() {
+    $('banner').hidden = true;
     const S = this.S, rows = table(S), sheet = el('div', 'sheet'), t = el('table', ''), head = el('tr', ''); this.turn = null; this.drop(); this.status(); this.chips(); head.append(el('th', '', 'End')); for (let k = 0; k < S.ends; k++) head.append(el('td', k === S.e ? 'now' : '', String(k + 1))); head.append(el('td', 'sum', 'All')); t.append(head);
     for (const r of rows) { const l = el('tr', r.players.some((p) => this.seats.has(p.id)) ? 'mine' : ''), th = el('th', '', r.name); if (S.sides) th.append(el('small', '', r.players.map((p) => p.name).join(', '))); l.style.setProperty('--c', css(S.sides ? TEAM[r.t] : COLORS[r.players[0].color % 8].hex)); l.append(th); for (let k = 0; k < S.ends; k++) { const n = S.scores[r.key][k]; l.append(el('td', (k === S.e ? 'now ' : '') + (n ? 'good' : ''), n === undefined ? '·' : String(n))); } l.append(el('td', 'sum', String(r.sum))); t.append(l); }
     const best = rows.filter((r) => r.place === 1), title = best.length === rows.length ? 'All level!' : best.length > 1 ? `${best.length} players share the lead` : S.sides ? `The ${best[0].name} lead` : `${best[0].name} leads`; sheet.append(el('h2', '', title), t); if (S.extra && S.e === S.ends - 2) sheet.append(el('p', 'cu-note', 'Level after the last end: one more decides it!')); this.foot = el('div', 'cu-foot'); sheet.append(this.foot); this.cardEl.replaceChildren(sheet); this.cardEl.hidden = false; this.cardFoot(); sfx.lock();

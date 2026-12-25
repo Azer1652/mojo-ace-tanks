@@ -598,7 +598,7 @@ def yulewin(k):
 
 
 # ---------- curling ----------
-@sound('curl', 'clack', -17, 4)
+@sound('curl', 'clack', -18, 4)
 def stones(k):
     """Granite on granite: a hard, dry clack with a low body."""
     f = [980, 1060, 910, 1140][k]; return fade(room(mix((modal(0.3, [(f, 1, 0.024), (f * 1.53, 0.8, 0.017), (f * 2.31, 0.6, 0.011), (f * 3.4, 0.35, 0.007), (f * 5.1, 0.2, 0.004)], 9000), 0, 1), (sweep([(0, 260), (0.04, 120)], 0.12) * decay(0.12, 0.022), 0, 0.7), (hp(white(0.02), 3000) * decay(0.02, 0.003), 0, 0.5)), 0.24, 0.7, 4200), 0.12)

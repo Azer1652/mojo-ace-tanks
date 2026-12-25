@@ -5,6 +5,8 @@ export const SIDES = ['Santas', 'Elves'];
 export const WORTH = [5, 3, 2, 1]; // everyone for themselves: for the button and each ring around it
 /** Does it touch the rings? Then it counts. Which ring: 0 for the button, up to 3; 4 is outside. */
 export const ringOf = (s) => { const d = distance(s) - R; for (let k = 0; k < RINGS.length; k++) if (d < RINGS[k]) return k; return 4; };
+/** Right on it, and not just touching. */
+export const onButton = (s) => distance(s) < RINGS[0];
 export const worth = (s) => WORTH[ringOf(s)] || 0;
 
 /** M.scores: points for every finished end, by team ('t0', 't1') or by player. */

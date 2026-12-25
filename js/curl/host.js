@@ -3,7 +3,7 @@
 // still, the referee says where, and whose turn it is.
 import { Room, steady } from '../room.js';
 import { launch, step, levelAt, resting, distance, helped, SLOW, FAST, TPS, GLIDE } from './sim.js';
-import { newMatch, join, split, line, lying, total, result, ringOf } from './score.js';
+import { newMatch, join, split, line, lying, total, result, ringOf, onButton } from './score.js';
 import { think, brush, SKILL } from './bot.js';
 
 const AWAY = 12000; // after this an elf throws for a phone that dropped out
@@ -98,7 +98,7 @@ export class CurlHost extends Room {
   /** All lies still. */
   rest() {
     const M = this.M, L = this.L, r = M.run, s = M.stats[r.id], cur = L.stones[L.cur]; if (cur.out === 2) s.short++;
-    L.stones.forEach((q, i) => { if (q.out && i !== L.cur && (M.sides ? q.t !== r.t : q.id !== r.id)) s.bumps++; }); if (!cur.out && ringOf(cur) === 0) s.bull++;
+    L.stones.forEach((q, i) => { if (q.out && i !== L.cur && (M.sides ? q.t !== r.t : q.id !== r.id)) s.bumps++; }); if (!cur.out && onButton(cur)) s.bull++;
     for (let k = 0; k < r.sweeps.length; k++) s.sweep += r.sweeps[k][1] * ((k + 1 < r.sweeps.length ? r.sweeps[k + 1][0] : L.tick) - r.sweeps[k][0]) / 3 / TPS;
     M.stones = resting(L); M.run = null; this.L = null; M.k++; M.open = Math.max(this.clock(), L.tick) + LOOK; this.wait(LOOK);
     this.send({ t: 'rest', e: M.e, k: M.k, stones: M.stones, stats: M.stats, open: M.open, left: this.deadline ? (this.deadline - Date.now()) / 1000 : 0 }); this.save();
@@ -108,7 +108,7 @@ export class CurlHost extends Room {
     if (this.clock() < this.M.open + 20) return; const M = this.M, got = lying(M); for (const key of Object.keys(M.scores)) M.scores[key].push(got[key] || 0);
     for (const s of M.stones) { const d = distance(s); if (ringOf(s) < 4) M.stats[s.id].kept++; if (ringOf(s) < 4 && (!M.best || d < M.best.d)) M.best = { id: s.id, d, e: M.e }; }
     // Whoever scored goes first in the next end, which gives the others the last word. Everyone for themselves: whoever is behind has it.
-    if (M.sides) { if (got.t0 || got.t1) M.first = got.t0 ? 0 : 1; M.thrown = [0, 1].map((t) => (M.thrown ? M.thrown[t] : 0) + M.order.length / 2); } else M.first = (M.first + 1) % M.players.length;
+    if (M.sides) { if (got.t0 || got.t1) M.first = got.t0 ? 0 : 1; M.thrown = [0, 1].map((t) => (M.thrown ? M.thrown[t] : 0) + Math.ceil(M.order.length / 2)); } else M.first = (M.first + 1) % M.players.length;
     this.deadline = 0; this.ready.clear();
     // Level after the last end? One more, but only one.
     if (M.sides && M.e === M.ends - 1 && !M.extra && total(M, 't0') === total(M, 't1')) { M.extra = true; M.ends++; }

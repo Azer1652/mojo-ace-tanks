@@ -39,20 +39,20 @@ export class View extends Scene3D {
   soil(x, z) { return this.C && (Math.abs(x) > SIDE + 0.7 || z > END + 0.7) ? drift(this.C, x, z) : 0; }
   strip(o) { o.traverse((m) => { if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); if (m.material && m.material !== shared && !m.material.userData.keep) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); }
   setRink(M, shared1) {
-    this.clearFloaters(); if (this.made !== M.id) {
-      this.made = M.id; this.strip(this.stage); this.stage.clear(); const C = (this.C = rink(M.id)), look = SKY[C.sky]; this.mood(look); this.sunDir = new T.Vector3(...look.dir).multiplyScalar(0.9); const around = makeScenery(C, look), shine = makeShine(C, { k: 'ice', poly: C.outline }); shine.position.y = 0.005;
-      this.stage.add(around, makeSnow(C, look, around.userData.lamps), makeBorder(C, look), makeIce(C, look), shine); spy.value.set(0, 0, 0, 0); this.sweepers = null;
+    this.set = null; this.clearFloaters(); if (this.made !== M.id) {
+      this.made = null; this.strip(this.stage); this.stage.clear(); const C = (this.C = rink(M.id)), look = SKY[C.sky]; this.mood(look); this.sunDir = new T.Vector3(...look.dir).multiplyScalar(0.9); const around = makeScenery(C, look), shine = makeShine(C, { k: 'ice', poly: C.outline }); shine.position.y = 0.005; shine.material.color.multiplyScalar(look.sunI > 2.85 ? 0.35 : 0.75); // on a sunny day the rings would drown in it
+      this.stage.add(around, makeSnow(C, look, around.userData.lamps), makeBorder(C, look), makeIce(C, look), shine); spy.value.set(0, 0, 0, 0); this.made = M.id;
     }
-    for (const m of this.stones.values()) this.scene.remove(m.root); this.stones.clear(); this.rings.forEach((r) => { this.scene.remove(r.o); this.strip(r.o); }); this.rings = []; this.setPlayers(M, shared1); this.slider = null; this.fresh = true; this.turnBy = 0;
+    for (const m of this.stones.values()) this.scene.remove(m.root); this.stones.clear(); this.rings.forEach((r) => { this.scene.remove(r.o); this.strip(r.o); }); this.rings = []; this.setPlayers(M, shared1); this.slider = null; this.fresh = true; this.turnBy = 0; this.set = `${M.id}:${M.e}`;
   }
   ink(M, p) { return M.sides ? TEAM[p.t] : COLORS[p.color % 8].hex; }
   setPlayers(M, one) {
-    const key = JSON.stringify([M.id, M.players.map((p) => [p.id, p.t]), [...this.leaders]]); if (key === this.who1) return; this.who1 = key;
+    const key = JSON.stringify([M.id, M.players.map((p) => [p.id, p.t]), [...this.leaders]]); if (key === this.who1) return; this.who1 = null;
     for (const k of this.kit.values()) { this.scene.remove(k.root); this.strip(k.root); k.tag.remove(); } this.kit.clear(); if (this.sweepers) for (const k of this.sweepers) { this.scene.remove(k.root); this.strip(k.root); k.tag.remove(); }
     const tag = (name, ink) => { const t = document.createElement('div'), b = document.createElement('b'), em = document.createElement('em'); t.className = 'tag cu-tag'; t.style.setProperty('--c', css(ink)); b.textContent = name; t.append(b, em); this.tagBox.append(t); return { tag: t, name: b, em }; };
     // Everybody watches from behind the rings; the teams on either side.
-    const list = M.sides ? [...M.players].sort((a, b) => a.t - b.t) : M.players; list.forEach((p, i) => { const k = makePenguin(this.ink(M, p), p.hat % 8), n = list.length, gap = Math.min(1.25, 8 / n), side = M.sides ? (p.t ? 0.5 : -0.5) : 0; if (this.leaders.has(p.id)) { const c = makeCrown(); c.scale.setScalar(0.36); c.position.y = 1.55; k.head.add(c); } this.scene.add(k.root); this.kit.set(p.id, Object.assign(k, tag(p.name, COLORS[p.color % 8].hex), { p, one, hx: -((i - (n - 1) / 2) * gap + side), hz: END + 1.15 + (i % 2) * 0.35, hop: 0, joy: 0, t0: i * 1.7, away: 0 })); });
-    this.sweepers = [0, 1].map(() => { const k = Object.assign(makePenguin(0xffffff), tag('', 0xffffff)); k.root.visible = false; this.scene.add(k.root); return k; }); this.sweptFor = null;
+    const list = M.sides ? [...M.players].sort((a, b) => a.t - b.t) : M.players; list.forEach((p, i) => { const k = makePenguin(this.ink(M, p), p.hat % 8), n = list.length, gap = Math.min(1.25, 8 / n), side = M.sides ? (p.t ? 0.5 : -0.5) : 0; if (this.leaders.has(p.id)) { const c = makeCrown(); c.scale.setScalar(0.36); c.position.y = 1.55; k.head.add(c); } this.scene.add(k.root); this.kit.set(p.id, Object.assign(k, tag(p.name, COLORS[p.color % 8].hex), { p, one, hx: -((i - (n - 1) / 2) * gap + side), hz: END + 1.15 + (i % 2) * 0.35, hop: 0, joy: 0, t0: i * 1.7, lift: i % 2 ? 0.5 : 0 })); });
+    this.sweepers = [0, 1].map(() => { const k = Object.assign(makePenguin(0xffffff), tag('', 0xffffff)); k.root.visible = false; this.scene.add(k.root); return k; }); this.sweptFor = null; this.who1 = key;
   }
   /** Two who sweep, in the colours of the one who threw. */
   dressSweepers(M, p) {
@@ -130,9 +130,10 @@ export class View extends Scene3D {
     const up = this.w < this.h, r = this.run, pan = this.turnBy, out = r && r.s.out, z = r ? Math.min(r.root.position.z, 1) : HACK, x = r ? r.root.position.x : 0, V = (a, b, c) => new T.Vector3(a, b, c);
     const goal = g.whole ? 1 : r ? ease((z + 13.5) / 9) : 0; this.over = this.fresh ? goal : lerp(this.over, goal, 1 - Math.exp(-dt * (g.whole ? 4.5 : r ? 5 : 3.2))); if (!r && !g.whole && this.over > 0.02 && !g.up) this.over = lerp(this.over, 1, 1 - Math.exp(-dt * 6));
     // Along with the stone, from behind.
-    const back = up ? 6.4 : 6, high = up ? 4.1 : 3.1, s = Math.sin(pan), c = Math.cos(pan), px = x * 0.55, away = r ? Math.min(1, (z - HACK) / 9) : 0; this.pz = this.pz === undefined || this.fresh ? z : r ? z : lerp(this.pz, z, 1 - Math.exp(-dt * 4)); const k = this.pz, eye = V(px - s * (back + away * 1.4), high + away * 1.3, k - c * (back + away * 1.4)), to = V(px + s * 6, 0.2, k + c * (up ? 7.5 : 8.5));
+    const back = up ? 6.4 : 8.6, high = up ? 4.1 : 3.6, s = Math.sin(pan), c = Math.cos(pan), px = x * 0.55, away = r ? Math.min(1, (z - HACK) / 9) : 0; this.pz = this.pz === undefined || this.fresh ? z : r ? z : lerp(this.pz, z, 1 - Math.exp(-dt * 4)); const k = this.pz, eye = V(px - s * (back + away * 1.4), high + away * 1.3, k - c * (back + away * 1.4)), to = V(px + s * 6, 0.2, k + c * (up ? 7.5 : 5.2));
     // The rings, seen from above by somebody who stands in front of them.
     const tan = Math.tan((this.camera.fov * Math.PI) / 360), wide = (up ? 9.4 : 13.4) / (2 * tan * this.camera.aspect), tall = (up ? 9 : 12.4) / (2 * tan), far = Math.max(wide, tall), lean = up ? 1.12 : 0.98, mid = V(0, 0, up ? -0.6 : 0.2), top = V(mid.x - Math.sin(pan) * Math.cos(lean) * far, Math.sin(lean) * far, mid.z - Math.cos(pan) * Math.cos(lean) * far), o = ease(this.over); eye.lerp(top, o); to.lerp(mid, o);
+    if (r && !out) { const q = r.root.position, flat = (p) => Math.hypot(p.x - eye.x, p.z - eye.z), most = Math.atan2(0.2 - eye.y, flat(q)) + Math.atan(0.58 * tan), f = flat(to); if (Math.atan2(to.y - eye.y, f) > most) to.y = eye.y + Math.tan(most) * f; } // the stone stays clear of the bar at the bottom
     if (this.tour < 1) { this.tour = Math.min(1, this.tour + dt / 2.7); const t = ease((this.tour - 0.3) / 0.7); eye.lerpVectors(top, eye, t); eye.y += Math.sin(t * Math.PI) * 1.5; to.lerpVectors(mid, to, t); this.near = 1 - t; } else this.near = o;
     const f = this.fresh || r || this.led > 0 || this.tour < 1 ? 1 : 1 - Math.exp(-dt * 9); this.led = Math.max(0, (this.led || 0) - dt); if (this.fresh || (r && this.eye.distanceTo(eye) < 0.6)) { this.eye.copy(eye); this.to.copy(to); } else { const q = r ? 1 - Math.exp(-dt * 10) : f; this.eye.lerp(eye, q); this.to.lerp(to, q); }
     this.shake = Math.max(0, this.shake - dt * 1.6); const j = this.shake * this.shake; this.camera.position.set(this.eye.x + (Math.random() - 0.5) * j, this.eye.y + (Math.random() - 0.5) * j, this.eye.z); const floor = drift(this.C, this.eye.x, this.eye.z) + 1; if (this.camera.position.y < floor) this.camera.position.y = floor; this.camera.lookAt(this.to);
@@ -141,7 +142,8 @@ export class View extends Scene3D {
   }
   snowfall(dt) { this.flakes += dt * 13; const p = this.camera.position; while (this.flakes > 1) { this.flakes--; const a = Math.random() * 6.3, r = 4 + Math.random() * 18; this.puff(p.x + Math.cos(a) * r, p.y + 2 + Math.random() * 5, p.z + Math.sin(a) * r, 0.4, -1.9, 0.2, 5, 0.1 + Math.random() * 0.08, 0xffffff, { drag: 0, a: 0.8 }); } }
   labels(g) {
-    for (const [id, k] of this.kit) { if (this.hideTags) { k.tag.style.display = 'none'; continue; } const lying = k.at !== 'home'; k.tag.classList.toggle('self', !!(lying && g.up && g.up.id === id && g.bend && !k.one)); this.place(k.tag, k.root.position.x, k.root.position.y + (lying ? 1.35 : 1.95), k.root.position.z); }
+    for (const [id, k] of this.kit) { const lying = k.at !== 'home'; if (this.hideTags || (!lying && this.near < 0.7)) { k.tag.style.display = 'none'; continue; } // from far away the names would only cover each other
+      k.tag.classList.toggle('self', !!(lying && g.up && g.up.id === id && g.bend && !k.one)); this.place(k.tag, k.root.position.x, k.root.position.y + (lying ? 1.35 : 1.95 + k.lift), k.root.position.z); }
     this.sweepers.forEach((k, i) => { const id = g.who[i], q = id && g.S.players.find((p) => p.id === id); if (!q || this.hideTags || !k.root.visible) { k.tag.style.display = 'none'; return; } if (k.name.textContent !== q.name) { k.name.textContent = q.name; k.tag.style.setProperty('--c', css(COLORS[q.color % 8].hex)); } this.place(k.tag, k.root.position.x, 1.9, k.root.position.z); });
   }
 }

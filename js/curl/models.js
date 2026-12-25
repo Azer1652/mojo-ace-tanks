@@ -28,7 +28,7 @@ function sheet(z0, z1, px, paint, look) {
     // Frost where the ice meets the border.
     for (const x of [0, W]) { const q = g.createLinearGradient(x, 0, x ? W - 0.75 * px : 0.75 * px, 0); q.addColorStop(0, 'rgba(250,253,255,.95)'); q.addColorStop(0.45, 'rgba(250,253,255,.5)'); q.addColorStop(1, 'rgba(250,253,255,0)'); g.fillStyle = q; g.fillRect(x ? W - 0.75 * px : 0, 0, 0.75 * px, D); }
   });
-  const m = new T.Mesh(new T.PlaneGeometry(SIDE * 2, l).rotateX(-H).rotateY(Math.PI), new T.MeshStandardMaterial({ map, roughness: 0.34, metalness: 0.02, envMapIntensity: 0.7 })); m.position.z = (z0 + z1) / 2; m.receiveShadow = true; return m;
+  const m = new T.Mesh(new T.PlaneGeometry(SIDE * 2, l).rotateX(-H).rotateY(Math.PI), new T.MeshStandardMaterial({ map, roughness: look.sunI > 2.85 ? 0.8 : 0.42, metalness: 0, envMapIntensity: look.sunI > 2.85 ? 0.25 : 0.6 })); m.position.z = (z0 + z1) / 2; m.receiveShadow = true; return m;
 }
 const stripe = (g, at, px, z, w, ink) => { const [, y] = at(0, z); g.fillStyle = ink; g.fillRect(0, y - (w * px) / 2, SIDE * 2 * px, w * px); };
 const middle = (g, at, px, z0, z1) => { const [x, y1] = at(0, z1), [, y0] = at(0, z0); g.fillStyle = 'rgba(38,66,110,.6)'; g.fillRect(x - 0.03 * px, y1, 0.06 * px, y0 - y1); };
