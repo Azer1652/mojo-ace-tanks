@@ -118,7 +118,7 @@ export class View extends Scene3D {
   look(dt, g) {
     const L = this.L, up = this.w < this.h, me = g.watch >= 0 ? g.men[g.watch] : null, on = g.men.filter((m, i) => m && !m.wet && this.men[i]), V = (x, y, z) => new T.Vector3(x, y, z), rate = (v) => (this.fresh ? 1 : 1 - Math.exp(-dt * v));
     // Layers that are in the way turn to glass.
-    const deep = on.length ? Math.max(...on.map((m) => m.f)) : -1, high = on.length ? Math.min(...on.map((m) => m.f)) : 0; for (const l of this.layers) { const busy = on.some((m) => m.f === l.f), to = me ? (L.high(l.f) > me.y + 0.75 ? 0.07 : 1) : l.f < deep ? (busy ? 0.45 : 0.08) : 1; l.see = lerp(l.see, to, rate(7)); const m = l.o.material; m.opacity = l.see; m.depthWrite = l.see > 0.9; l.o.castShadow = l.see > 0.6 && l.f < L.n - 1; l.o.visible = l.see > 0.02; }
+    const deep = on.length ? Math.max(...on.map((m) => m.f)) : -1, high = on.length ? Math.min(...on.map((m) => m.f)) : 0; for (const l of this.layers) { const busy = on.some((m) => m.f === l.f), to = me ? (L.high(l.f) > me.y + 0.75 ? (me.wet ? 0.35 : 0.07) : 1) : l.f < deep ? (busy ? 0.7 : 0.08) : 1; /* whoever is wet throws at this ice */ l.see = lerp(l.see, to, rate(7)); const m = l.o.material; m.opacity = l.see; m.depthWrite = l.see > 0.9; l.o.castShadow = l.see > 0.6 && l.f < L.n - 1; l.o.visible = l.see > 0.02; }
     // Over somebody's shoulder.
     const goal = me ? ease(g.lead) : 0; this.near = this.fresh ? goal : g.lead < 1 ? goal : lerp(this.near, goal, rate(3)); const o = ease(this.near);
     // From above: as close as it can be with everybody in the picture.
