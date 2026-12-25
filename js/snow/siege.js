@@ -2,7 +2,7 @@
 // It hangs on the referee of the snowball fight (host.js), who looks after our own people, their walls and all the balls. A match is cut in legs: one for each stage we
 // get to, for each time we are pushed back, and for each turn on a shared phone. A leg is what a round is in the other ways to play: a fresh start, that every phone hears of.
 import { TPS, SNOW, GIFTS, strike, crumble, goesOn, spared } from './sim.js';
-import { STAGES, LEVELS, NIGHT, DOWN, layFort, foesFor, graceFor, need, wallFor, resting, attack, choked, swallows, inhales, isOpen, newFoe, worth, crumbled, caught, blown, meets } from './fort.js';
+import { STAGES, LEVELS, NIGHT, DOWN, layFort, foesFor, graceFor, need, tired, wallFor, resting, attack, choked, swallows, inhales, isOpen, newFoe, worth, crumbled, caught, blown, meets } from './fort.js';
 import { foe, post, SENSE } from './mates.js';
 
 const DEAL = 40; // seconds: about how long a turn lasts when more than two share a phone
@@ -25,6 +25,8 @@ export class Siege {
   /** For strike(). */
   more(F) { const Z = this.Z; F.z = Z; F.at = null; F.sides = this.S.players.map(() => 0); F.more = (b, k, p, q, hit) => meets(Z, F, b, k, p, q, hit); return F; }
   lay(n) { return layFort(n); }
+  /** What a hit counts for right now. */
+  worth(b, what, k) { const T = this.T; return worth(this.Z, b, what, k) * tired(T.level, T.stage, T.left, (T.used + Math.max(0, k)) / T.limit); }
   /** ms before a leg begins. 0: as always. */
   get pause() { return { on: RUN, back: BACK }[this.T.why] || 0; }
   /** A fresh leg: new elves, and the giant has to think first. */
@@ -68,7 +70,7 @@ export class Siege {
   lands(F, b, h, k) {
     const H = this.h, S = this.S, m = H.men[h.i];
     if (b.i < 0) { b.done = true; if (h.what === 'block') { m.wall = crumble(m.wall, b, h.c).wall; H.ev.push({ e: 'wall', i: h.i, w: m.wall.reduce((n, q) => n * 4 + q, 0), b: b.id }); } else if (h.what === 'man' && H.mine(h.i)) this.bury(h.i, k, 'ball'); return; }
-    const d = this.deeds(b.i), w = worth(this.Z, b, h.what, k);
+    const d = this.deeds(b.i), w = this.worth(b, h.what, k);
     if (h.what === 'brick') { this.had[h.c] += w * (b.kind === 'snow' ? 1 : 0.7); if (b.kind !== 'snow') for (const c of [h.c - 1, h.c + 1]) if (this.wall[c]) this.had[c] += w * 0.3; d.bricks += w; this.dents(); this.deal(b.i, w, 0); if (goesOn(b)) { (b.past = b.past || []).push(-1); const more = strike(F, b, k); if (more && more.what !== 'brick') this.lands(F, b, more, k); } else b.done = true; return; }
     b.done = true; if (h.what === 'pal') return this.free(b.i, h.i, b, k); if (h.what === 'elf') return this.fell(b.i, h.i, b, k);
     if (h.what === 'giant' || h.what === 'nose') {
@@ -85,7 +87,7 @@ export class Siege {
   }
   /** One of his elves falls over. */
   fell(i, j, b, k) {
-    const f = this.foes[j], H = this.h, L = LEVELS[this.T.level]; if (!f || f.act === DOWN) return; const gift = f.gift; Object.assign(f, { act: DOWN, k, until: k + L.away + Math.floor(Math.random() * 120), gift: 0 }); this.deeds(i).elves++; this.deal(i, worth(this.Z, b, 'elf', k), 1);
+    const f = this.foes[j], H = this.h, L = LEVELS[this.T.level]; if (!f || f.act === DOWN) return; const gift = f.gift; Object.assign(f, { act: DOWN, k, until: k + L.away + Math.floor(Math.random() * 120), gift: 0 }); this.deeds(i).elves++; this.deal(i, this.worth(b, 'elf', k), 1);
     H.ev.push({ e: 'fell', i, j, k, until: f.until, b: b.id, now: H.men[i].now }); if (gift) { const m = H.men[i]; m.load = GIFTS[gift - 1]; this.S.stats[this.S.players[i].id].gifts++; H.ev.push({ e: 'got', i, kind: m.load, s: 0 }); }
   }
   /** Somebody throws at the snow on a friend. */

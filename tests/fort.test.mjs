@@ -1,8 +1,8 @@
 // Storm the fort: every attack of the giant can be survived by doing the right thing, nobody is ever hopeless or stuck, and it is as much work for one as for eight. On a clock of our own.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { newMan, launch, strike, whereAt, out, DUCK, UP, THROW, RUN, SNOW, TPS, KINDS, LONGEST } from '../js/snow/sim.js';
-import { aimAt } from '../js/snow/bot.js';
-import { LEVELS, STAGES, WALLS, GIANT, COLUMNS, RING, DOWN, TRICKS, attack, choked, caught, blown, isOpen, inhales, bows, sways, noseAt, headAt, need, foesFor, layFort, wallFor, crumbled, pieceAt, POST, meets, worth, newFoe, foeAt, resting, swallows, lob, graceFor, levelOf } from '../js/snow/fort.js';
+import { aimAt, LEVELS as BOTS } from '../js/snow/bot.js';
+import { tired, LEVELS, STAGES, WALLS, GIANT, COLUMNS, RING, DOWN, TRICKS, attack, choked, caught, blown, isOpen, inhales, bows, sways, noseAt, headAt, need, foesFor, layFort, wallFor, crumbled, pieceAt, POST, meets, worth, newFoe, foeAt, resting, swallows, lob, graceFor, levelOf } from '../js/snow/fort.js';
 import { mate, post } from '../js/snow/mates.js';
 import { newFort, fortResult, fortTable, slimFoe, thickFoe, Siege, RUN as FORTH, BACK } from '../js/snow/siege.js';
 import { SnowHost } from '../js/snow/host.js';
@@ -101,6 +101,18 @@ test('the lobby: a third way to play, with a giant to choose, and without rounds
   const G = GAMES.snow, keys = (set) => G.options(set).map((o) => o.key || o[0]); assert.ok(Array.isArray(keys(FORT))); const text = (set) => JSON.stringify(G.options(set)); assert.match(text(FORT), /Storm the fort/); assert.match(text(FORT), /The giant/); assert.doesNotMatch(text({ sides: true }), /The giant/); assert.doesNotMatch(text(FORT), /Rounds/); assert.match(text({ sides: true }), /Rounds/); assert.equal(G.teams(FORT), false); assert.equal(G.teams({ sides: true }), true); assert.ok(!('fortHard' in SnowHost.defaults));
   const T = fort(['a'], [], { seed: 2, set: { treats: false } }); try { T.host.start(); T.on(200000, thumbs(T, ['a']), over(T)); assert.ok(!T.host.siege.foes.some((f) => f.gift)); assert.equal(T.events('got').length, 0, 'no surprises'); } finally { T.end(); }
   const O = square(['a'], ['easy'], { seed: 2, set: { sides: false } }); try { O.host.start(); assert.equal(O.host.S.fort, undefined, 'the other two ways know nothing of a giant'); assert.ok(!(O.host.siege instanceof Siege)); } finally { O.end(); }
+});
+test('who falls behind gets some help, and who does not gets none', () => {
+  for (const level of Object.keys(LEVELS)) {
+    const [, most, end] = LEVELS[level].soft; assert.equal(tired(level, 1, 1, 0), 1, 'at the start'); assert.equal(tired(level, 3, 0, end), 1, 'done in time'); assert.equal(tired(level, 2, 0.5, 0.1), 1, 'far ahead'); assert.equal(tired(level, 1, 1, 1), 1 + most, 'never more than this');
+    for (let stage = 1; stage <= STAGES; stage++) for (let left = 0; left <= 1; left += 0.1) { let was = 1; for (let u = 0; u <= 1; u += 0.05) { const v = tired(level, stage, left, u); assert.ok(v >= was, 'the later, the more'); was = v; } }
+  }
+  assert.ok(LEVELS.easy.soft[1] > LEVELS.normal.soft[1] && LEVELS.normal.soft[1] > LEVELS.hard.soft[1], 'most of all on easy');
+});
+test('on easy a clumsy family gets there as well', { timeout: 60000 }, () => {
+  const L = BOTS.easy, was = { ...L }; Object.assign(L, { rest: L.rest.map((v) => v * 1.4), hold: L.hold.map((v) => v * 1.4), err: L.err * 1.4, react: L.react * 1.4, wits: L.wits / 1.4, duck: L.duck / 1.4 }); let won = 0;
+  try { for (let s = 0; s < 5; s++) { const T = square([], ['easy', 'easy', 'easy'], { seed: 40 + s, demo: true, set: { sides: 'fort', fortHard: 'easy' } }); try { T.host.start(); T.host.deliver = () => {}; T.on(900000, () => {}, () => T.host.S.over); if (T.host.S.fort.won) won++; } finally { T.end(); } } } finally { Object.assign(L, was); }
+  assert.ok(won >= 3, `won ${won} of 5`);
 });
 test('it takes about as long for a few as for many', { timeout: 120000 }, () => {
   const mean = (n) => { let s = 0; const N = 5; for (let q = 0; q < N; q++) { const T = square([], Array(n).fill('normal'), { seed: 100 + q * 7 + n, demo: true, set: FORT }); try { T.host.start(); T.on(15 * 60000, null, over(T)); const F = T.host.S.fort; assert.equal(typeof F.won, 'boolean'); s += (F.used / F.limit) * (F.won ? 1 : 1 + (3 - F.stage + F.left) * 0.4); } finally { T.end(); } } return s / N; }, a = mean(1), b = mean(7); assert.ok(Math.abs(a - b) < 0.3, `alone ${a.toFixed(2)} of the night, with seven ${b.toFixed(2)}`); assert.ok(a > 0.6 && a < 1.4);
