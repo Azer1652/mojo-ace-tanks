@@ -3,7 +3,7 @@
 import { Room } from '../room.js';
 import { groups } from '../ice/host.js';
 import { TOPS, mountain, places, points, left, massOf, throwOver, TPS } from './sim.js';
-import { Tape, SURE } from './tape.js';
+import { Tape, SURE, AHEAD } from './tape.js';
 import { SKILL, wish, memory } from './bot.js';
 
 const COUNT = 5200, HOLD = 4000, PATIENCE = 12000; // the countdown; a phone that is still building waits here; but not for ever
@@ -32,7 +32,7 @@ export class SledHost extends Room {
     // Every top once before one comes back.
     if (!M.h) { if (TOPS[this.set.top]) M.top = this.set.top; else { this.tops = this.tops || []; if (!this.tops.length) { this.tops = Object.keys(TOPS).sort(() => Math.random() - 0.5); if (this.tops[0] === M.top) this.tops.push(this.tops.shift()); if (!M.top && !M.r) { this.tops = this.tops.filter((k) => k !== 'dome'); this.tops.unshift('dome'); } } M.top = this.tops.shift(); } } // the plain one first
     M.seed = 1 + Math.floor(Math.random() * 1e6); M.on = M.groups[M.h]; M.phase = 'grid'; M.go++; M.n = M.id + '.' + M.go; const L = mountain(M.top, M.on.length, M.seed), at = places(L, M.on.length, M.go), mix = M.on.slice().sort(() => Math.random() - 0.5); M.spots = M.players.map((_, i) => (M.on.includes(i) ? at[mix.indexOf(i)] : null));
-    this.film(L); this.ran = 0; this.endAt = this.nextAt = 0; this.ready.clear(); this.goAt = Date.now() + COUNT; this.phase = 'grid'; this.lined = Date.now(); this.held = false; this.told = 0; this.busy = new Set(this.demo ? [] : M.on.map((i) => M.players[i]).filter((p) => !p.bot && this.present(p.id)).map((p) => p.id));
+    this.film(L); this.ran = 0; this.endAt = this.nextAt = this.calm = 0; this.ready.clear(); this.goAt = Date.now() + COUNT; this.phase = 'grid'; this.lined = Date.now(); this.held = false; this.told = 0; this.busy = new Set(this.demo ? [] : M.on.map((i) => M.players[i]).filter((p) => !p.bot && this.present(p.id)).map((p) => p.id));
     if (!quiet) { this.send({ ...this.word(), t }); this.save(); }
   }
   film(L) { const M = this.M; this.L = L; this.T = new Tape(L, M.spots, M.players.map((p) => ({ mass: massOf(p.boost), assist: p.assist })), M.slip / 1000); this.men = M.players.map((p, i) => (M.spots[i] ? { m: memory(), here: !!p.bot, heard: Date.now(), seen: 0, late: null, w: 0, threw: -THROW, out: false } : null)); }
@@ -48,14 +48,14 @@ export class SledHost extends Room {
 
   // ---------- what the phones say ----------
   hear(id, m, link) {
-    const M = this.M; if (!M || m.n !== M.n) return; const i = M.players.findIndex((p) => p.id === id);
+    if (link) this.spoke = Date.now(); const M = this.M; if (!M || m.n !== M.n) return; const i = M.players.findIndex((p) => p.id === id);
     if (m.t === 'ready' && M.phase === 'card') { this.ready.add(id); this.send({ t: 'ready', n: M.n, ids: [...this.ready] }); return; }
     if (m.t === 'here') { if (this.busy.delete(id) && this.phase === 'grid' && this.clock() > -HOLD) { this.goAt = Date.now() + HOLD; this.tellTime(); } return; }
     const k = this.men[i]; if (!k || M.players[i].bot) return; if (m.t === 'th') this.thumb(i, k, m); else if (m.t === 'roll') this.lob(i, m);
   }
   /** The thumb of player i: the changes of the last while, most of which we know already. */
   thumb(i, k, m) {
-    const t = Date.now(), now = (this.clock() * TPS) / 1000; k.heard = t; if (typeof m.at === 'number' && Number.isFinite(m.at)) { const l = now - m.at; k.late = k.late === null ? l : Math.min(k.late, l); } if (this.phase !== 'play' && this.phase !== 'grid') return;
+    const t = Date.now(), now = (this.clock() * TPS) / 1000; k.heard = t; if (typeof m.at === 'number' && Number.isFinite(m.at) && (m.s === undefined || m.s === this.goAt)) { const l = now - m.at; k.late = k.late === null ? l : Math.min(k.late, l); } if (this.phase !== 'play' && this.phase !== 'grid') return;
     if (!Array.isArray(m.l)) return; const T = this.T, sure = T.base.t + 1, back = k.here; let last = null; k.here = false;
     for (const q of m.l.slice(-40)) { if (!Array.isArray(q) || !int(q[0], 0, 1e7) || !int(q[1], 0, 2047) || (q[1] & 1023) > 512) continue; last = q; if (q[0] <= k.seen) continue; k.seen = q[0]; k.w = q[1] & 1023; T.put(i, Math.max(sure, Math.min(q[0], now + 30)), q[1]); }
     if (last && (back || k.let)) { k.let = false; k.w = last[1] & 1023; T.put(i, Math.max(sure, Math.floor(now) + (back ? LEAD + 1 : 1)), k.w); } // the elf lets go
@@ -69,17 +69,20 @@ export class SledHost extends Room {
 
   // ---------- time goes by ----------
   tick() {
-    const M = this.M; if (!M || this.phase === 'lobby' || this.phase === 'over') return; const now = Date.now();
+    const M = this.M; if (!M || this.phase === 'lobby' || this.phase === 'over') return; const now = Date.now(), gap = now - (this.ticked || now); this.ticked = now;
     if (this.phase === 'card') { if (this.nextAt ? now >= this.nextAt || this.everybody() : this.everybody()) this.next(); return; }
     if (this.phase === 'grid') {
       const was = this.held; for (const id of this.busy) if (now - this.lined > PATIENCE || !this.present(id)) this.busy.delete(id);
       this.held = this.busy.size > 0 && (was || this.clock() > -HOLD); if (this.held) this.goAt = now + HOLD; if (this.held !== was || now - this.told > 300) this.tellTime();
       if (this.clock() < 0) return; this.phase = M.phase = 'play'; for (const k of this.men) if (k) k.heard = Math.max(k.heard, now);
     }
-    // A device that was asleep does not make up for more than a few seconds: nobody saw them.
-    const target = this.now(); if (target - this.ran > 3 * TPS) { this.goAt += ((target - this.ran - 6) * 1000) / TPS; for (const k of this.men) if (k) k.heard = now; this.tellTime(); }
-    const at = this.now(), T = this.T; for (const i of M.on) { const k = this.men[i]; if (M.players[i].bot || k.here || k.out) continue; if (now - k.heard > SILENT) k.here = true; else if (now - k.heard > QUIET && !k.let) { k.let = true; if (k.w) T.put(i, at + 1, 0); k.w = 0; } }
-    while (this.ran < at) this.drive(++this.ran); const ev = []; T.settle(at - SURE, ev); this.certain(ev); if (now - this.cast1 > 14) this.tell(); if (this.endAt && now >= this.endAt) return this.count();
+    // This device stood still for a moment. What the others said meanwhile is still waiting at the door: first let that in, and only then say what is certain. And they did not fall silent, so no elf steers for them.
+    const T = this.T, stood = gap > 250; this.slept = stood ? (this.slept || 0) + 1 : 0; // (a page that is not looked at ticks once a second: that is no standstill)
+    if (stood && this.slept < 4) { for (const k of this.men) if (k) k.heard = Math.min(now, k.heard + gap); if (!this.calm && now - (this.spoke || 0) > 200) this.calm = now + 150; }
+    // The phones go on by themselves for less than two seconds. Whatever is longer has not happened: the clock goes back to where they stopped. On one phone nobody goes on.
+    const most = this.net ? T.base.t + AHEAD : stood ? this.ran + 2 : Infinity; if (this.now() > most) { this.goAt += Math.round(((this.now() - most + (this.net ? 12 : 0)) * 1000) / TPS); for (const k of this.men) if (k) { k.seen = Math.min(k.seen, this.now() + 30); k.late = null; } this.tellTime(); }
+    const at = this.now(); for (const i of M.on) { const k = this.men[i]; if (M.players[i].bot || k.here || k.out) continue; if (now - k.heard > SILENT) k.here = true; else if (now - k.heard > QUIET && !k.let) { k.let = true; if (k.w) T.put(i, at + 1, 0); k.w = 0; } }
+    while (this.ran < at) this.drive(++this.ran); if (now >= this.calm) { this.calm = 0; const ev = []; T.settle(at - SURE, ev); this.certain(ev); } if (now - this.cast1 > 14) this.tell(); if (this.endAt && now >= this.endAt) return this.count();
     // Nobody but elves left? Then nobody has to sit and watch until the end.
     const men = M.on.filter((i) => !M.players[i].bot), S = T.base; if (!this.demo && !this.endAt && men.length && men.every((i) => S.s[i].fell) && S.t > Math.max(...men.map((i) => S.s[i].fell)) + 7 * TPS) this.hurry();
   }
@@ -95,7 +98,7 @@ export class SledHost extends Room {
   /** What has really happened. */
   certain(ev) { for (const e of ev) if (e[0] === 'fell') { this.men[e[2]].out = true; const n = left(this.T.base); this.send({ t: 'out', n: this.M.n, i: e[2], by: e[3], left: n }); if (n <= 1 && !this.endAt) this.endAt = Date.now() + 2300; } }
   tell() {
-    const M = this.M, l = this.men.map((k) => { if (!k || k.late === null) return null; const v = Math.round(k.late * 10) / 10; k.late = null; return v; }), m = { t: 'men', n: M.n, at: this.clock(), ...this.T.say(), a: this.auto(), l }; this.cast1 = Date.now(); this.cast(m); this.deliver(m);
+    const M = this.M, l = this.men.map((k) => { if (!k || k.late === null) return null; const v = Math.round(k.late * 10) / 10; k.late = null; return v; }), m = { t: 'men', n: M.n, s: this.goAt, at: this.clock(), ...this.T.say(), a: this.auto(), l }; this.cast1 = Date.now(); this.cast(m); this.deliver(m);
   }
   hurry() { const T = this.T; for (let k = 0; k < 80 * TPS && left(T.now) > 1; k++) this.drive(++this.ran, 1); T.settle(T.now.t, null); this.goAt = Date.now() - ((this.ran + 1) * 1000) / TPS; this.endAt = Date.now(); }
   everybody() { const M = this.M, l = M.players.filter((p) => !p.bot && this.present(p.id)); return this.net ? l.length > 0 && l.every((p) => this.ready.has(p.id)) : this.ready.size > 0; }

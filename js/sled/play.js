@@ -33,7 +33,7 @@ export class Bump extends Play {
     if (m.t === 'start' || m.t === 'snap' || m.t === 'card' || m.t === 'over') return this.take(m);
     const S = this.S, F = this.F, at = performance.now(); if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) { sfx.bloop(); this.view.say(i, EMOTES[m.k] || ''); } return; }
     if (m.n !== S.n) return; const late = m.l && this.own.length ? m.l[this.own[0]] : null;
-    if (m.t === 'men') { if (this.closed) return; F.time(m.at, late, at); F.hear(m, at); }
+    if (m.t === 'men') { if (this.closed) return; if (m.s === this.start) F.time(m.at, late, at); F.hear(m, at); }
     else if (m.t === 'go') { if (this.wait || m.s !== this.start) { this.set(m.clock, m.s); this.beeps = Math.max(this.beeps, Math.ceil(-m.clock / 1000)); } else F.time(m.clock, late, at); this.hold = m.w ? { at: m.clock, who: m.w } : null; this.wait = false; this.status(); }
     else if (m.t === 'ball') this.coming(m.b);
     else if (m.t === 'out') this.gone(m);
@@ -129,7 +129,7 @@ export class Bump extends Play {
   /** Tells the referee about our thumbs: at once when something changed, and now and then because he wants to know that we are still here. */
   speak(at) {
     const F = this.F, S = this.S; if (!this.own.length || this.wait) return; const t = F.tick(at); let news = this.now1; for (const i of this.own) { const l = F.out[i], q = l[l.length - 1]; if (q && q[0] !== F.sent[i]) news = true; } const gap = at - (this.sent || 0); if (gap < (news ? (this.now1 ? 0 : SEND) : t < 0 ? 150 : 100) && gap >= 0) return;
-    this.sent = at; this.now1 = false; for (const i of this.own) { const l = F.out[i], q = l[l.length - 1]; F.sent[i] = q && q[0]; this.send(S.players[i].id, { t: 'th', n: S.n, at: Math.round(t * 10) / 10, l: F.word(i, F.ran) }, true); }
+    this.sent = at; this.now1 = false; for (const i of this.own) { const l = F.out[i], q = l[l.length - 1]; F.sent[i] = q && q[0]; this.send(S.players[i].id, { t: 'th', n: S.n, s: this.start, at: Math.round(t * 10) / 10, l: F.word(i, F.ran) }, true); }
   }
   /** What happened in the film since the last picture, once each. */
   events(now) {
@@ -188,11 +188,11 @@ export class Bump extends Play {
   showCard() {
     if (this.demo) return; $('banner').hidden = true; $('toasts').replaceChildren(); const S = this.S, l = S.last, sheet = el('div', 'sheet'), t = el('table', ''), order = S.players.map((_, i) => i).sort((a, b) => S.scores[b] - S.scores[a] || a - b), up = l.on.filter((i) => !l.fell[i]), most = Math.max(...l.on.map((i) => S.got[i])), best = up.length === 1 ? up : l.on.filter((i) => S.got[i] === most); this.status();
     for (const i of order) { const p = S.players[i], r = el('tr', this.seats.has(p.id) ? 'mine' : ''), th = el('th', '', p.name), was = l.on.includes(i); r.style.setProperty('--c', css(COLORS[p.color % 8].hex)); r.append(th, el('td', 'why', !was ? '' : (l.ko[i] ? '💥'.repeat(Math.min(3, l.ko[i])) + (l.ko[i] > 3 ? l.ko[i] : '') : '') + (l.fell[i] ? '' : '👑')), el('td', 'got', was && S.got[i] ? `+${S.got[i]}` : ''), el('td', 'sum', String(S.scores[i]))); t.append(r); }
-    sheet.append(el('h2', '', best.length === l.on.length ? 'All at once!' : best.length === 1 ? `${S.players[best[0]].name} ${l.fell[best[0]] ? 'did best' : 'is king of the hill'}` : `${names(best.map((i) => S.players[i].name))} share it`), t); this.footEl = el('div', 'sl-foot'); sheet.append(this.footEl); this.cardEl.replaceChildren(sheet); this.cardEl.hidden = false; this.footed = ''; this.foot();
+    sheet.append(el('h2', '', best.length === l.on.length ? 'All at once!' : best.length === 1 ? `${S.players[best[0]].name} ${l.fell[best[0]] ? 'did best' : 'is king of the hill'}` : `${names(best.map((i) => S.players[i].name))} share it`), t); this.footEl = el('div', 'sl-foot'); sheet.append(this.footEl); this.cardEl.replaceChildren(sheet); if (this.cardEl.hidden) this.cardAt = performance.now(); this.cardEl.hidden = false; this.footed = ''; this.foot();
   }
   foot(tick) {
     if (this.cardEl.hidden || !this.footEl) return; const S = this.S, ids = S.players.filter((p) => this.seats.has(p.id)).map((p) => p.id), left1 = this.until ? Math.max(0, Math.ceil((this.until - performance.now()) / 1000)) : 0, done = ids.length > 0 && ids.every((id) => this.ready.has(id)), last = S.h + 1 >= S.groups.length, next = last ? (S.groups.length > 1 ? `Round ${S.r + 2}` : 'Next round') : `Next: ${names(S.groups[S.h + 1].filter((i) => !S.players[i].bot).map((i) => S.players[i].name))}`, key = `${done}${ids.length}${next}`;
-    if (key !== this.footed) { this.footed = key; this.secs = el('small', ''); if (!ids.length) this.footEl.replaceChildren(this.secs); else if (done) this.footEl.replaceChildren(el('p', '', 'Waiting for the others…'), this.secs); else { const b = el('button', 'big green', next); b.type = 'button'; b.onclick = () => { sfx.tap(); for (const id of ids) this.send(id, { t: 'ready', n: S.n }); this.ready = new Set([...this.ready, ...ids]); this.foot(); }; this.footEl.replaceChildren(b, this.secs); } } else if (!tick) return; this.secs.textContent = left1 ? `goes on in ${left1} s` : '';
+    if (key !== this.footed) { this.footed = key; this.secs = el('small', ''); if (!ids.length) this.footEl.replaceChildren(this.secs); else if (done) this.footEl.replaceChildren(el('p', '', 'Waiting for the others…'), this.secs); else { const b = el('button', 'big green', next); b.type = 'button'; b.onclick = (e) => { if (e.timeStamp - this.cardAt < 400) return; /* that was still meant for the sled */ sfx.tap(); for (const id of ids) this.send(id, { t: 'ready', n: S.n }); this.ready = new Set([...this.ready, ...ids]); this.foot(); }; this.footEl.replaceChildren(b, this.secs); } } else if (!tick) return; this.secs.textContent = left1 ? `goes on in ${left1} s` : '';
   }
   summary() {
     const S = this.S, l = S.players.map((p, i) => ({ p, i, score: S.scores[i], note: S.wins[i] ? `${many(S.wins[i], 'round')} won` : '' })).sort((a, b) => b.score - a.score), top = l.filter((r) => r.score === l[0].score), aw = [], most = (key) => { const q = S.players.map((p, i) => [S[key][i], p]).sort((a, b) => b[0] - a[0]); return q[0][0] > 0 && (!q[1] || q[0][0] > q[1][0]) ? q[0] : null; }, k = most('kos'), t = most('time'), h = most('hits');

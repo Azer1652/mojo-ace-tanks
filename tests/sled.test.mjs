@@ -81,7 +81,7 @@ test('a dash shows in the very next picture, and the others hear of it in time',
 function table(people, o = {}) {
   const real = Date.now, wait = globalThis.setInterval; let now = 1e12; Date.now = () => now; globalThis.setInterval = () => 0; const heard = [], net = o.net ? { broadcast() {}, close() {} } : null, host = new SledHost({ net, deliver: (m) => heard.push(m), settings: { rounds: 2, ...o.set }, local: () => people.map((id) => ({ id, name: id })), saved: o.saved }); globalThis.setInterval = wait;
   if (!o.saved) { for (const id of people) host.add({ id, name: id, color: 0, hat: 0, local: !o.net }); for (let k = 0; k < (o.elves || 0); k++) host.addBot('normal'); }
-  return { host, heard, on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 33) { now += 33; if (fn) fn(now); host.tick(); } }, end() { Date.now = real; } };
+  return { host, heard, on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 33) { now += 33; if (fn) fn(now); host.tick(); } }, sleep(ms) { now += ms; }, end() { Date.now = real; } };
 }
 /** A phone with an elf inside, that only knows what the referee tells. */
 function hand(host, id) {
@@ -96,6 +96,19 @@ test('a match by the referee, from the first round to the results', () => {
 });
 test('phones that say nothing hold nobody up: an elf steers for them, until they are back', () => {
   const t = table(['Ann', 'Bob', 'Cas'], { net: true }); try { t.host.start(); t.on(16500); assert.equal(t.host.phase, 'play', 'it does not wait for ever'); t.on(1500); const k = t.host.men[0]; assert.ok(k.here, 'an elf steers'); if (!t.host.T.base.s[0].fell) { t.host.hear('Ann', { t: 'th', n: t.host.M.n, at: t.host.now(), l: [[t.host.now(), E]] }); assert.ok(!k.here, 'until the thumb is back'); } t.on(300000); assert.equal(t.host.phase, 'over'); } finally { t.end(); }
+});
+test('when the referee\'s own device stands still for a moment, no elf takes over from the others, and what they did meanwhile counts from when they did it', () => {
+  for (const ms of [600, 1000, 1400, 1800, 2500, 4000, 6000]) for (const first of [true, false]) {
+    const t = table(['Ann', 'Bob', 'Cas'], { net: true, set: { top: 'dome' } }), h = t.host; try {
+      const say = (id, l, at = h.now(), s = h.goAt) => h.hear(id, { t: 'th', n: h.M.n, s, at, l }, id === 'Ann' ? undefined : {}), all = () => ['Ann', 'Bob', 'Cas'].forEach((id) => say(id, [])); h.start(); t.on(5300, () => ['Ann', 'Bob', 'Cas'].forEach((id) => h.hear(id, { t: 'here', n: h.M.n }))); t.on(800, all); assert.equal(h.phase, 'play'); assert.equal(h.auto(), 0);
+      // Everything stands still here, and Bob and Cas go on. What they say waits in line, and comes in before or after our own clock ticks.
+      const from = h.now(), s = h.goAt, sure = h.T.base.t; t.sleep(ms); const word = () => { say('Bob', [[from + 12, E]], from + (ms * TPS) / 1000, s); say('Cas', [], from + (ms * TPS) / 1000, s); }; if (first) h.tick(); assert.equal(h.auto(), 0, `${ms}: no elf steps in`); if (first) assert.equal(h.T.base.t, sure, 'nothing is certain before everybody has been heard'); word(); if (!first) h.tick(); assert.equal(h.auto(), 0, 'not for the one on this device either');
+      if (first) { assert.equal(h.T.at(1, from + 11), 0); assert.equal(h.T.at(1, from + 12), E, `${ms}: from the moment itself`); } const x = h.T.base.s[1].x; t.on(700, () => { say('Ann', []); say('Bob', [[from + 12, E]]); say('Cas', []); }); assert.equal(h.auto(), 0); assert.ok(h.T.base.s[1].x > x + 0.3, 'Bob slides'); assert.ok(h.T.base.t > sure + 30, 'and it goes on'); assert.ok(h.now() - h.T.base.t < 30, 'as close behind as ever'); assert.ok(h.now() <= from + Math.min((ms * TPS) / 1000, 110) + 50, 'what nobody saw has not happened');
+      say('Bob', [[from + 12, E], [h.now() - 2, W]]); assert.equal(h.T.at(1, h.now()), W, 'and he is heard as before');
+    } finally { t.end(); }
+  }
+  // Alone, or together on one phone, the match waits.
+  const t = table(['Ann', 'Bob'], {}), h = t.host; try { h.start(); t.on(5300, () => { for (const id of ['Ann', 'Bob']) h.hear(id, { t: 'here', n: h.M.n }); }); const two = () => { for (const id of ['Ann', 'Bob']) h.hear(id, { t: 'th', n: h.M.n, s: h.goAt, at: h.now(), l: [] }); }; t.on(800, two); const at = h.now(); t.sleep(3000); t.on(66, two); assert.ok(h.now() - at < 12, `${h.now() - at} ticks`); assert.equal(h.auto(), 0); } finally { t.end(); }
 });
 test('rubbish from a phone does nothing, and a thumb cannot change what is already certain', () => {
   const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {

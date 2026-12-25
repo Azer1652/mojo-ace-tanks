@@ -5,6 +5,7 @@
 import { TPS, DASH, step, newRound, copy, pack, unpack } from './sim.js';
 
 export const SURE = 18; // how many ticks back a picture is certain: thumbs that come in later than that count from then on
+export const AHEAD = 110; // when nothing is heard for so many ticks, the picture stands still
 const PAST = 160, TICK = 1000 / TPS; // how many pictures are kept to look back at
 
 /** The film of one round. The referee has one, and so has every phone. */
@@ -63,7 +64,7 @@ export class Phone {
   ease(dt) { const k = Math.exp(-dt * 11); for (const o of this.off) { o.x *= k; o.z *= k; if (Math.abs(o.x) + Math.abs(o.z) < 0.002) o.x = o.z = 0; } }
   /** Winds on to the picture after now. thumb(i, t): what our own people want at that tick. What happens on the way ends up in this.ev, sometimes more than once. */
   run(at, thumb) {
-    const T = this.T; let end = Math.floor(this.tick(at)) + 1; if (this.fresh >= 0) end = Math.min(end, this.fresh + 110); // when nothing is heard for two seconds, the picture stands still
+    const T = this.T; let end = Math.floor(this.tick(at)) + 1; if (this.fresh >= 0) end = Math.min(end, this.fresh + AHEAD);
     if (end > this.ran + 90) this.ran = end - 90; while (this.ran < end) { this.ran++; for (const i of this.own) thumb(i, this.ran); } T.to(Math.max(this.ran, T.base.t), this.ev); return T.now;
   }
 }
