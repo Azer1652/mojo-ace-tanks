@@ -58,7 +58,7 @@ function table(people, o = {}) {
   const real = Date.now, wait = globalThis.setInterval; let now = 1e12; Date.now = () => now; globalThis.setInterval = () => 0; const heard = [], net = o.net ? { broadcast(m) { void m; }, close() {} } : null;
   const host = new IceHost({ net, deliver: (m) => heard.push(m), settings: { rounds: 2, ...o.set }, local: () => people.map((id) => ({ id, name: id })), saved: o.saved }); globalThis.setInterval = wait;
   if (!o.saved) { for (const id of people) host.add({ id, name: id, color: 0, hat: 0, local: !o.net }); for (let k = 0; k < (o.elves || 0); k++) host.addBot('normal'); }
-  return { host, heard, on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 50) { now += 50; if (fn) fn(now); host.tick(); } }, end() { Date.now = real; } };
+  return { host, heard, on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 50) { now += 50; if (fn) fn(now); host.tick(); } }, stall(ms) { now += ms; host.tick(); }, end() { Date.now = real; } };
 }
 /** A phone with an elf inside, that does everything over messages, as the real ones do. */
 function phone(host, id) {
@@ -71,7 +71,7 @@ const add = (t, k) => t.heard.filter((m) => m.t === k);
 test('a match by the referee, from the first round to the results', () => {
   const t = table(['Ann', 'Bob'], { net: true, elves: 2 }); try {
     t.host.start(); const hands = [phone(t.host, 'Ann'), phone(t.host, 'Bob')]; t.on(400000, () => hands.forEach((f) => f())); const M = t.host.M; assert.equal(t.host.phase, 'over'); assert.equal(M.r, 1); assert.equal(add(t, 'card').length, 1); assert.equal(add(t, 'over').length, 1);
-    assert.ok(M.scores.reduce((a, b) => a + b) >= 5, `points: ${M.scores}`); // the last ones often fall in together, and then they share assert.ok(add(t, 'gift').length, 'something lies on the ice now and then'); assert.ok(add(t, 'ice').length > 50); const w = add(t, 'wet'); assert.ok(w.length >= 5); for (const m of w) assert.ok(m.at > 0);
+    assert.ok(M.scores.reduce((a, b) => a + b) >= 5, `points: ${M.scores}`); /* the last ones often fall in together, and then they share */ assert.ok(add(t, 'gift').length, 'something lies on the ice now and then'); assert.ok(add(t, 'ice').length > 50); const w = add(t, 'wet'); assert.ok(w.length >= 5); for (const m of w) assert.ok(m.at > 0);
   } finally { t.end(); }
 });
 test('phones that say nothing hold nobody up: an elf runs on for them', () => {
@@ -83,6 +83,12 @@ test('a phone that comes back takes over again from where the elf brought it', (
     t.host.hear('Ann', { t: 'pos', n: t.host.M.n, p: [t.host.now(), k.p.x + 6, k.p.z, k.p.y, 0, 0, 0, k.p.f, 0, 1, 0] }); assert.ok(put.some((m) => m.t === 'snap'), 'it hears where it is'); assert.ok(k.here);
     t.host.hear('Ann', { t: 'pos', n: t.host.M.n, p: pack(k.p, t.host.now()) }); assert.ok(!k.here, 'and has the reins again');
   } finally { t.end(); }
+});
+test('when the phone of the referee stands still for a moment, no elf runs for the others', () => {
+  for (const ms of [1800, 2600, 3500, 6000]) { const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
+    h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'); t.on(5400 + 1500, () => { a(); b(); }); assert.ok(!h.men[0].here && !h.men[1].here); t.stall(ms); assert.ok(!h.men[0].here && !h.men[1].here, `they still run themselves after ${ms} ms`);
+    t.on(2500, b); assert.ok(h.men[0].here || h.men[0].wet, 'whoever is really silent does get help');
+  } finally { t.end(); } }
 });
 test('whoever opens the page again when it is all over gets to see the results', () => {
   const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {

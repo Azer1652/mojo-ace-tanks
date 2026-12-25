@@ -90,7 +90,8 @@ export class IceHost extends Room {
 
   // ---------- time goes by ----------
   tick() {
-    const M = this.M; if (!M || this.phase === 'lobby' || this.phase === 'over') return; const now = Date.now();
+    const M = this.M; if (!M || this.phase === 'lobby' || this.phase === 'over') return; const now = Date.now(), gap = now - (this.ticked || now); this.ticked = now;
+    if (gap > 1200) for (const k of this.men) if (k) k.heard = Math.min(now, k.heard + gap); // this device stood still itself: that is not their silence
     if (this.phase === 'card') { if (this.nextAt ? now >= this.nextAt || this.everybody() : this.everybody()) this.next(); return; }
     if (this.phase === 'grid') {
       const was = this.held; for (const id of this.busy) if (now - this.lined > PATIENCE || !this.present(id)) this.busy.delete(id);
