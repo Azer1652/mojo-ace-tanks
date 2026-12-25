@@ -24,6 +24,15 @@ test('walking: along walls, up steps, off ledges, and never through anything', (
   }
   const b = { x: 13.6 * CELL, y: 34.5 * CELL, z: 0, vz: 0 }; for (let k = 0; k < 200; k++) walk(L, b, -0.05, 0, 1 / 60, WIDE, all); assert.ok(b.z > 0.2 || b.x > 13 * CELL, 'too high for one step is a wall'); const up = { x: 9.3 * CELL, y: 34.5 * CELL, z: 0, vz: 0 }; for (let k = 0; k < 165; k++) walk(L, up, 0.05, 0, 1 / 60, WIDE, all); assert.ok(up.z > 0.9, 'up the stairs: ' + up.z);
 });
+test('whoever drops off a ledge, however slowly, can walk on', () => {
+  let n = 0; for (const L of LEVELS) { const id = L.id, all = new Set(L.doors.map((d) => d.id)); for (let i = 0; i < L.w * L.h; i++) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const j = i + x + y * L.w; if (shut(L, i, all) || shut(L, j, all) || L.pool[j] || L.floor[i] <= L.floor[j] + RISE) continue; n++; const mx = ((i % L.w) + 0.5) * CELL, my = (Math.floor(i / L.w) + 0.5) * CELL;
+    for (let e = 0.02; e < WIDE; e += 0.04) for (const hz of [20, 60, 120]) {
+      const h = newHero(mx + x * (CELL / 2 + e), my + y * (CELL / 2 + e), Math.atan2(y, x)); h.z = L.floor[i]; for (let k = 0; k < hz; k++) stepHero(L, h, 0, 0, 1 / hz, all);
+      const was = { ...h }; assert.ok(h.z > L.floor[j] + RISE || fits(L, h.x, h.y, h.z, WIDE - 0.001, all), `${id} ${i % L.w},${Math.floor(i / L.w)}: inside the ledge`); for (let k = 0; k < hz; k++) stepHero(L, h, 1, 0, 1 / hz, all); assert.ok(Math.hypot(h.x - was.x, h.y - was.y) > 0.5, `${id} ${i % L.w},${Math.floor(i / L.w)} at ${e.toFixed(2)}, ${hz} pictures: stuck`);
+    }
+  } } assert.ok(n > 50, `${n} ledges`);
+});
 test('ice is slippery, and cocoa is hot', () => {
   const I = level('ice'), none = new Set(), i = I.slick.findIndex((v, k) => v && [1, 2, 3, 4, 5].every((n) => I.slick[k + n])), x = ((i % I.w) + 1) * CELL, y = (Math.floor(i / I.w) + 0.5) * CELL, slide = (L, x, y) => { const h = newHero(x, y, 0); for (let k = 0; k < 30; k++) stepHero(L, h, 1, 0, 1 / 60, none); const from = h.x; for (let k = 0; k < 40; k++) stepHero(L, h, 0, 0, 1 / 60, none); return h.x - from; }; assert.ok(slide(I, x, y) > 0.6 && slide(I, x, y) > 4 * slide(L, 15 * CELL, 42.5 * CELL));
   const M = level('mine'); assert.ok(M.pool.some((v) => v)); const f = paths(M, [{ x: M.starts[0][0], y: M.starts[0][1] }], every(M)); M.pool.forEach((v, k) => assert.ok(!v || f[k] === 255, 'no elf or toy goes for a swim'));

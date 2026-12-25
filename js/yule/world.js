@@ -28,7 +28,18 @@ export function walk(L, b, dx, dy, dt, r, open) {
     else corner(L, b, dx, dy, r, open);
   }
   const f = under(L, b.x, b.y, b.z, r * 0.6); if (b.z > f + 0.01) { b.vz = (b.vz || 0) - FALL * dt; b.z = Math.max(f, b.z + b.vz * dt); } else { b.z = f; b.vz = 0; } if (b.z === f) b.vz = 0;
+  if (!fits(L, b.x, b.y, b.z, r, open)) aside(L, b, r, dt, open);
   return bump;
+}
+/** Whoever drops off a ledge slowly lands with a shoulder in it, and from there every step is in the way. The ledge pushes them out. */
+function aside(L, b, r, dt, open) {
+  let px = 0, py = 0;
+  for (let cy = Math.floor((b.y - r) / CELL); cy <= Math.floor((b.y + r) / CELL); cy++) for (let cx = Math.floor((b.x - r) / CELL); cx <= Math.floor((b.x + r) / CELL); cx++) {
+    const i = cx < 0 || cy < 0 || cx >= L.w || cy >= L.h ? -1 : cy * L.w + cx; if (!shut(L, i, open) && L.floor[i] <= b.z + RISE) continue;
+    const dx = b.x - Math.max(cx * CELL, Math.min(b.x, (cx + 1) * CELL)), dy = b.y - Math.max(cy * CELL, Math.min(b.y, (cy + 1) * CELL)), d = Math.hypot(dx, dy), deep = r - d; if (d < 1e-6 || deep <= 0) continue;
+    if (Math.abs((dx / d) * deep) > Math.abs(px)) px = (dx / d) * deep; if (Math.abs((dy / d) * deep) > Math.abs(py)) py = (dy / d) * deep;
+  }
+  const l = Math.hypot(px, py); if (l < 1e-9) return; const k = Math.min(1 + 1e-6 / l, (4 * dt) / l); b.x += px * k; b.y += py * k;
 }
 /** Stuck on the point of a corner: ease round it. */
 function corner(L, b, dx, dy, r, open) { const l = Math.hypot(dx, dy); if (l < 1e-6) return; for (const s of [1, -1]) { const x = b.x + (dx * 0.5 - dy * s * 0.8), y = b.y + (dy * 0.5 + dx * s * 0.8); if (fits(L, x, y, b.z, r, open)) { b.x = x; b.y = y; return; } } }
