@@ -10,7 +10,6 @@ import { curl } from './sounds.js';
 const DEAD = 0.06; // a pull shorter than this is no throw
 const GRAB = 60; // how close to the stone a finger has to land to pull it back, in pixels
 const NARROW = 0.3, MOST = 0.2; // the ice is long and narrow: the stone turns less than the finger does, and never further than this
-const RUB = [0.35, 0.95, 1.8]; // how fast to rub for one, two and three brooms: widths of the screen per second
 export const TEAM = [0xe23a32, 0x43c878]; // what the stones of the two teams look like
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** Where on the power bar the rings begin and end. */
@@ -19,13 +18,15 @@ const ZONE = [pullOf(speedFor(-HACK - HOUSE)), pullOf(speedFor(-HACK + HOUSE))];
 export class Curling extends Play {
   constructor(view, send, on) {
     super(view, send, on);
-    Object.assign(this, { S: null, L: null, turn: null, aim: null, pull: null, ghost: null, whole: false, t0: 0, until: 0, w: 1, ready: new Set(), learnt: false, swept: false, rub: 0, level: 0, who: [], last: null, ending: 0, said: '', theirs: null });
+    Object.assign(this, { S: null, L: null, turn: null, aim: null, pull: null, ghost: null, whole: false, t0: 0, until: 0, w: 0, bentFor: '', ready: new Set(), learnt: false, held: false, level: 0, who: [], last: null, ending: 0, said: '', theirs: null });
     const box = (this.box = el('div', '')); box.id = 'curl'; box.hidden = true;
-    for (const k of ['ring', 'knob', 'band', 'hint', 'grab', 'power', 'card', 'rubber', 'gauge']) { this[k + 'El'] = el('div', 'cu-' + k); this[k + 'El'].hidden = true; box.append(this[k + 'El']); }
+    for (const k of ['ring', 'knob', 'band', 'hint', 'grab', 'power', 'card']) { this[k + 'El'] = el('div', 'cu-' + k); this[k + 'El'].hidden = true; box.append(this[k + 'El']); }
     this.hintEl.append(el('i', ''), el('b', '')); this.bar = el('i', ''); const zone = el('em', '', 'rings'); zone.style.left = `${ZONE[0] * 100}%`; zone.style.width = `${(ZONE[1] - ZONE[0]) * 100}%`; this.powerEl.append(this.bar, zone);
-    this.rubberEl.innerHTML = '<svg viewBox="0 0 80 80"><path d="M58 8 38 46" /><path d="m22 44 28 14-5 10-28-14z"/></svg><b>Rub to sweep!</b>'; this.gaugeEl.append(el('i', ''), el('i', ''), el('i', ''));
-    // Which way the stone bends: one button for each.
-    this.bends = [1, -1].map((w) => { const b = el('button', 'cu-bend ' + (w > 0 ? 'left' : 'right')); b.type = 'button'; b.setAttribute('aria-label', w > 0 ? 'Bend to the left' : 'Bend to the right'); b.innerHTML = `<svg viewBox="0 0 48 48"${w > 0 ? '' : ' style="transform:scaleX(-1)"'}><path d="M34 43C35 27 30 16 15 11"/><path d="m23 4-10 6 7 10"/></svg>`; b.onclick = () => { this.bend(w); sfx.tap(); b.blur(); }; /* the space bar throws, and does not press this again */ box.append(b); return b; });
+    // Which way the stone goes. One button: it says what is going to happen, and a tap changes it.
+    const turn = (this.bendBtn = el('button', 'cu-bend')); turn.type = 'button'; turn.innerHTML = '<svg viewBox="0 0 48 48"><path class="ahead" d="M24 43V9M14 18 24 8l10 10"/><path class="aside" d="M34 43C35 27 30 16 15 11M23 4l-10 6 7 10"/></svg>'; turn.append((this.bendText = el('b', ''))); turn.onclick = () => { this.bend(this.w === 0 ? 1 : this.w === 1 ? -1 : 0); sfx.tap(); turn.blur(); }; /* the space bar throws, and does not press this again */ box.append(turn);
+    // Sweeping: for as long as it is held down. A finger that slides off it still holds it.
+    const broom = (this.broomBtn = el('button', 'cu-sweep')); broom.type = 'button'; broom.tabIndex = -1; broom.hidden = true; /* with a keyboard it is the space bar */ broom.innerHTML = '<svg viewBox="0 0 80 80"><path d="M58 8 38 46" /><path d="m22 44 28 14-5 10-28-14z"/></svg><span><b>Hold to sweep</b><small>It slides further</small></span>';
+    broom.addEventListener('pointerdown', (e) => { e.preventDefault(); try { broom.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } this.held = true; }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) broom.addEventListener(k, () => { this.held = false; }); broom.addEventListener('contextmenu', (e) => e.preventDefault()); box.append(broom);
     this.map = el('canvas', 'cu-map'); this.map.hidden = true; box.append(this.map); $('hud').append(box);
     const b = (this.eyeBtn = el('button', 'round cu-eye')); b.type = 'button'; b.hidden = true; b.setAttribute('aria-label', 'Look at the rings'); b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.200"/></svg>'; b.onclick = () => { this.whole = !this.whole; sfx.tap(); this.drop(); this.status(); b.blur(); }; $('side').append(b);
     this.listen();
@@ -54,7 +55,7 @@ export class Curling extends Play {
     if (!same || Math.abs(this.now() - m.tick) > 20) this.t0 = performance.now() - (m.tick * 1000) / TPS;
     this.L = null; if (M.run) { this.L = launch(M.stones, M.run); this.follow(Math.floor(this.now())); }
     if (!same || this.view.set !== `${M.id}:${M.e}`) { /* also when something broke halfway through the building */ this.view.setRink(M, this.mine().length > 1); this.last = null; this.whole = false; }
-    if (!aiming) { this.turn = null; this.drop(); } this.ending = 0; this.cardEl.hidden = true; this.level = this.rub = 0;
+    if (!aiming) { this.turn = null; this.drop(); } this.ending = 0; this.cardEl.hidden = true; this.level = 0;
     // A throw that never arrived, because the connection fell away, goes once more.
     this.sent = null; if (sent && same && M.phase === 'play' && !M.run && sent.m.k === M.k && M.order[M.k] === sent.id && sent.again < 3) { this.sent = { ...sent, again: sent.again + 1 }; this.send(sent.id, sent.m); this.mineAway(sent.id, sent.m); }
     this.fresh = m.tick < 90 && M.phase === 'play'; this.view.tour = this.fresh ? 0 : 1; this.chips(); this.status();
@@ -72,7 +73,7 @@ export class Curling extends Play {
     S.run = JSON.parse(JSON.stringify(run)); if (own && own.tick === run.tick && own.vx === run.vx && own.vz === run.vz && own.w === run.w) return; // as we saw it already
     this.L = launch(S.stones, S.run); this.away(run.id); if (own) this.follow(Math.floor(this.now()));
   }
-  away(id) { this.turn = null; this.drop(); this.whole = false; this.level = this.rub = 0; this.who = []; this.ghost = null; this.until = 0; if (!this.demo) curl.push(); this.view.released(this.man(id)); this.chips(); this.status(); }
+  away(id) { this.turn = null; this.drop(); this.whole = false; this.level = 0; this.held = false; this.who = []; this.ghost = null; this.until = 0; if (!this.demo) curl.push(); this.view.released(this.man(id)); this.chips(); this.status(); }
   /** Somebody sweeps harder, or less hard. That may have begun a moment ago. */
   brushed({ e, k, at, who }) {
     const S = this.S, r = S && S.run; if (!r || e !== S.e || k !== S.k) return; this.who = who; if (!at) return; r.sweeps.push(at); if (!this.L || at[0] >= this.L.tick) return;
@@ -82,8 +83,8 @@ export class Curling extends Play {
   follow(tick) { const L = this.L, r = this.S.run; for (let k = 0; !L.over && L.tick < tick && k < 3000; k++) step(L, levelAt(r.sweeps, L.tick)); }
   /** All lies still: this is how, says the referee. */
   settleDown(quick) {
-    const m = this.lies, S = this.S, r = S.run, L = this.L; this.lies = null; const was = r && L && L.stones[L.cur]; S.stones = m.stones; S.k = m.k; S.run = null; S.stats = m.stats; S.open = m.open; this.L = null; this.until = m.left ? performance.now() + m.left * 1000 : 0; this.lastSec = 0; this.level = this.rub = 0; this.ghost = null; this.who = []; this.last = count(S.stones); this.chips(); this.status(); if (quick || !was) return;
-    const p = this.man(r.id), own = this.seats.has(r.id), now = m.stones.find((s) => s.n === r.n), k = now ? ringOf(now) : 4; this.held = performance.now() + 900;
+    const m = this.lies, S = this.S, r = S.run, L = this.L; this.lies = null; const was = r && L && L.stones[L.cur]; S.stones = m.stones; S.k = m.k; S.run = null; S.stats = m.stats; S.open = m.open; this.L = null; this.until = m.left ? performance.now() + m.left * 1000 : 0; this.lastSec = 0; this.level = 0; this.held = false; this.ghost = null; this.who = []; this.last = count(S.stones); this.chips(); this.status(); if (quick || !was) return;
+    const p = this.man(r.id), own = this.seats.has(r.id), now = m.stones.find((s) => s.n === r.n), k = now ? ringOf(now) : 4; this.linger = performance.now() + 900;
     if (was.out === 2) this.toast(`${p.name}: too short! It has to pass the red line.`, p.color); else if (now && onButton(now)) { this.banner(S.sides ? 'On the button!' : 'Bull’s-eye!', p.name); curl.cheer(1); this.view.cheer(now.x, now.z); if (own) buzz([40, 60, 40, 60, 160]); } else if (now && k < 4 && (S.sides ? this.last.ids.some((i) => S.stones[i].n === r.n) : k < 2)) { curl.cheer(0.5); this.view.nod(); }
   }
 
@@ -94,27 +95,26 @@ export class Curling extends Play {
     if (L) {
       const ev = []; for (let k = 0; !L.over && L.tick + 1 <= tick && k < 3000; k++) step(L, levelAt(S.run.sweeps, L.tick), ev); part = L.over ? 0 : clamp(tick - L.tick, 0, 1);
       if (tick - L.tick < 20 || L.over) for (const e of ev) this.happened(e);
-      const s = L.stones[L.cur]; if (!this.demo && s.go && !s.out) curl.sliding(Math.sqrt(s.vx * s.vx + s.vz * s.vz)); this.sweep(dt); this.guess();
+      const s = L.stones[L.cur]; if (!this.demo && s.go && !s.out) curl.sliding(Math.sqrt(s.vx * s.vx + s.vz * s.vz)); this.sweep(); this.guess();
       if (this.lies && (L.over || tick > this.lies.open + 40)) this.settleDown();
     } else if (this.lies) this.settleDown(true);
     if (this.ending) { this.ending -= dt; if (this.ending <= 0) { this.ending = 0; this.finishUp(); } }
     this.takeTurns(); this.clock(); this.steer(dt); this.report(); if (this.stale) this.preview();
     const p = this.turn && this.man(this.turn), run = this.L, up = !run && S.phase === 'play' && S.k < S.order.length ? this.man(S.order[S.k]) : null, aim = this.aim || (this.theirs && !this.turn ? this.theirs : null), may = this.may();
-    this.view.frame(dt, { S, L: run, part, stones: run ? run.stones : S.stones, up, aim, ghost: this.ghost, bend: this.turn ? this.w : aim ? aim.w : 0, level: run ? Math.max(levelAt(S.run.sweeps, run.tick), may ? this.level : 0) : 0, who: may && this.level ? [...new Set([...this.who, may.id])] : this.who, whole: this.whole || S.phase !== 'play' || (S.k >= S.order.length && !run) || (this.held > performance.now() && !this.aim), counts: this.last && !run ? this.last.ids.map((i) => S.stones[i]).filter(Boolean) : [] });
+    this.view.frame(dt, { S, L: run, part, stones: run ? run.stones : S.stones, up, aim, ghost: this.ghost, bend: this.turn ? this.w : aim ? aim.w : null, level: run ? Math.max(levelAt(S.run.sweeps, run.tick), may ? this.level : 0) : 0, who: this.who.filter((id) => !this.seats.has(id)), whole: this.whole || S.phase !== 'play' || (S.k >= S.order.length && !run) || (this.linger > performance.now() && !this.aim), counts: this.last && !run ? this.last.ids.map((i) => S.stones[i]).filter(Boolean) : [] });
     // The ring around the stone that says: this is what you pull.
     const at = p && !this.aim && !this.whole && this.can() && this.view.spot(); this.grabEl.hidden = !at; if (at) this.grabEl.style.transform = this.hintEl.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px)`;
     this.hintEl.hidden = !at || this.learnt; if (!this.hintEl.hidden) this.hintEl.style.setProperty('--l', `${Math.round(clamp(this.reach(at.y) * 0.55, 50, 110))}px`);
-    for (const b of this.bends) b.hidden = !this.turn || this.whole || !this.can(); this.drawMap(run, aim); $('status').classList.toggle('low', !this.rubberEl.hidden);
+    this.bendBtn.hidden = !this.turn || this.whole || !this.can(); this.drawMap(run, aim);
   }
   /** One of us who may sweep the stone that is on its way. */
   may() { const r = this.S && this.S.run, L = this.L; if (!r || !L || L.over || L.stones[L.cur].out || this.demo) return null; return this.mine().find((p) => (this.S.sides ? p.t === r.t : p.id === r.id)) || null; }
-  /** Rubbing: how hard, as felt over the last moment. */
-  sweep(dt) {
-    const p = this.may(), L = this.L, on = !!p && L.k > GLIDE - 30 && L.stones[L.cur].z < HOUSE; this.rub *= Math.exp(-dt * 3.4); const f = this.rub * 3.4, lv = on ? (f > RUB[2] ? 3 : f > RUB[1] ? 2 : f > RUB[0] ? 1 : 0) : 0, now = performance.now();
-    // Up at once, down only after a moment: nobody rubs evenly.
-    if (lv >= this.level) { this.level = lv; this.wane = now + 260; } else if (now > this.wane) { this.level = lv; this.wane = now + 160; }
+  /** Whoever holds the button sweeps with all they have. */
+  sweep() {
+    const p = this.may(), L = this.L, on = !!p && L.k > GLIDE - 30 && L.stones[L.cur].z < HOUSE, now = performance.now();
+    if (on && this.held) { this.level = 3; this.wane = now + 200; } else if (!on || now > this.wane) this.level = 0; // not off and on again with every tap
     if (p && (this.level !== this.told || (this.level && now - this.toldAt > 450))) { this.told = this.level; this.toldAt = now; this.send(p.id, { t: 'sweep', e: this.S.e, k: this.S.k, lv: this.level }); }
-    if (this.level) { if (!this.swept && this.level > 1) this.swept = true; if (!this.demo) curl.brush(this.level); } this.rubberEl.hidden = !on || (this.swept && L.k > GLIDE + 40) || !!this.level; this.gaugeEl.hidden = !on; if (this.level !== this.gauged) { this.gauged = this.level; [...this.gaugeEl.children].forEach((e, k) => e.classList.toggle('on', k < this.level)); }
+    if (this.level && !this.demo) curl.brush(this.level); if (this.broomBtn.hidden === on) { this.broomBtn.hidden = !on; if (!on) this.held = false; } this.broomBtn.classList.toggle('on', !!this.level);
   }
   /** Where will it stop if nobody sweeps any more? The ring on the ice that you push along. */
   guess() {
@@ -127,7 +127,7 @@ export class Curling extends Play {
   /** Whose turn is it here? */
   takeTurns() {
     const S = this.S, id = S.phase === 'play' && !S.run && !this.lies && S.k < S.order.length && this.now() >= S.open - 12 ? S.order[S.k] : null, mine = id && this.seats.has(id) && !this.demo ? id : null; if (mine === this.turn) return;
-    this.turn = mine; this.whole = false; this.stale = true; this.chips(); this.status(); if (!mine) return; const p = this.man(mine); this.view.straight(); if (this.mine().length > 1 || S.players.length > 2) { sfx.turn(); this.banner(this.mine().length > 1 ? `${p.name}'s turn` : 'Your turn!', S.k === S.order.length - 1 ? 'The very last stone!' : ''); } else sfx.turn();
+    this.turn = mine; this.whole = false; this.stale = true; this.chips(); this.status(); if (!mine) return; const p = this.man(mine); this.view.straight(); const k = `${S.id}:${S.e}:${S.k}`; if (this.bentFor !== k) { this.bentFor = k; this.bend(0); } /* a stone only bends when somebody has just asked for it */ if (this.mine().length > 1 || S.players.length > 2) { sfx.turn(); this.banner(this.mine().length > 1 ? `${p.name}'s turn` : 'Your turn!', S.k === S.order.length - 1 ? 'The very last stone!' : ''); } else sfx.turn();
   }
   clock() {
     const c = $('clock'), on = this.until && this.S.phase === 'play' && !this.S.run && !this.lies, s = on ? Math.max(0, Math.ceil((this.until - performance.now()) / 1000)) : 0, show = on && s <= 20; c.hidden = !show; if (!show || s === this.lastSec) return;
@@ -188,7 +188,8 @@ export class Curling extends Play {
   /** How far to pull for a full throw, starting this high on the screen: there has to be room for it below. */
   reach(y) { return clamp(Math.min(innerWidth, innerHeight) * 0.46, 90, Math.max(90, Math.min(230, innerHeight - y - 14))); }
   drop() { this.aim = this.pull = null; if (!this.L) this.ghost = null; this.trail = null; for (const k of ['ring', 'knob', 'band', 'power']) this[k + 'El'].hidden = true; if (this.S) this.status(); }
-  bend(w) { this.w = w; for (const b of this.bends) b.classList.toggle('on', b.classList.contains(w > 0 ? 'left' : 'right')); if (this.aim) this.aiming(this.aim.yaw, this.aim.pull); }
+  /** w: 1 bends to the left, -1 to the right, and 0 goes straight on. */
+  bend(w) { this.w = w; const b = this.bendBtn, does = w ? `Bends ${w > 0 ? 'left' : 'right'}` : 'Straight'; b.dataset.w = w; this.bendText.textContent = does; b.setAttribute('aria-label', `${does}. Tap to change`); if (this.aim) this.aiming(this.aim.yaw, this.aim.pull); }
   aiming(yaw, pull) {
     const was = this.aim ? this.aim.pull : 0; yaw = clamp(yaw, -MOST, MOST); this.aim = { yaw, pull, w: this.w }; if (Math.floor(was * 14) !== Math.floor(pull * 14)) curl.creak(pull); this.stale = true; this.powerEl.hidden = false; this.bar.style.width = `${Math.round(pull * 100)}%`; this.bar.style.background = pull < ZONE[0] ? '#8fd0ff' : pull < ZONE[1] ? '#3fd36b' : '#ffb03a'; if (was < DEAD !== pull < DEAD || !was) this.status();
   }
@@ -213,13 +214,13 @@ export class Curling extends Play {
   listen() {
     const cv = $('view'), pts = new Map(); this.keys = new Set(); const live = () => this.active && !this.demo && this.S;
     const show = () => { const p = this.pull; if (!p) return; const L = Math.hypot(p.dx, p.dy); this.ringEl.hidden = this.knobEl.hidden = this.bandEl.hidden = false; this.ringEl.style.transform = `translate(${p.x}px,${p.y}px)`; this.knobEl.style.transform = `translate(${p.x + p.dx}px,${p.y + p.dy}px)`; this.bandEl.style.transform = `translate(${p.x}px,${p.y}px) rotate(${Math.atan2(p.dy, p.dx)}rad)`; this.bandEl.style.width = `${L}px`; };
-    // A finger that lands on your stone pulls it back. Anywhere else it looks around, or sweeps while the stone slides.
+    // A finger that lands on your stone pulls it back. Anywhere else it looks around.
     cv.addEventListener('pointerdown', (e) => {
       if (!live()) return; $('emotes').hidden = true; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } this.view.tour = 1; if (pts.size > 1) return this.drop(); if (!this.can()) return; if (this.whole) { this.whole = false; return this.status(); }
       const at = this.view.spot(); if (at && Math.hypot(at.x - e.clientX, at.y - e.clientY) < Math.max(e.pointerType === 'mouse' ? 34 : GRAB, at.r * 1.4)) { this.view.straight(); this.pull = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, full: this.reach(e.clientY) }; }
     });
     cv.addEventListener('pointermove', (e) => {
-      const p = pts.get(e.pointerId); if (!p || !live()) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (this.L) { if (this.may()) this.rub += Math.hypot(dx, dy) / clamp(Math.min(innerWidth, innerHeight), 300, 520); return; }
+      const p = pts.get(e.pointerId); if (!p || !live()) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (this.L) return;
       const q = this.pull; if (!q) { if (pts.size < 2) this.view.swing(dx * 0.006); return; } if (q.id !== e.pointerId) return; if (!this.can()) return this.drop(); q.dx = e.clientX - q.x; q.dy = e.clientY - q.y; const L = Math.hypot(q.dx, q.dy), pull = clamp((L - 10) / (q.full - 10), 0, 1); if (L < 4 && !this.aim) return;
       this.aiming((L > 3 ? Math.atan2(q.dx, Math.max(q.dy, Math.abs(q.dx) * 0.3)) : 0) * NARROW, pull); show(); // back on the screen is back on the ice; a pull straight up the screen is still a pull
     });
@@ -227,8 +228,8 @@ export class Curling extends Play {
     cv.addEventListener('pointerup', (e) => up(e)); cv.addEventListener('pointercancel', (e) => up(e, true)); cv.addEventListener('contextmenu', (e) => { if (live()) e.preventDefault(); });
     window.addEventListener('keydown', (e) => {
       if (!live() || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target && e.target.tagName) || '')) return;
-      if (/^Arrow|^Key[WASD]$/.test(e.code)) { if (/^Arrow/.test(e.code)) e.preventDefault(); if (this.can()) this.keys.add(e.code); } else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (e.repeat) return; if (this.L) { if (this.may()) this.rub += 0.24; } else if (this.aim) this.shoot(); } else if (e.code === 'Escape') this.drop(); else if (e.code === 'KeyV') this.eyeBtn.onclick(); else if (e.code === 'KeyQ' || e.code === 'KeyE') this.bend(e.code === 'KeyQ' ? 1 : -1);
+      if (/^Arrow|^Key[WASD]$/.test(e.code)) { if (/^Arrow/.test(e.code)) e.preventDefault(); if (this.can()) this.keys.add(e.code); } else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (e.repeat) return; if (this.L) this.held = !!this.may(); else if (this.aim) this.shoot(); } else if (e.code === 'Escape') this.drop(); else if (e.code === 'KeyV') this.eyeBtn.onclick(); else if (e.code === 'KeyQ' || e.code === 'KeyE') { const w = e.code === 'KeyQ' ? 1 : -1; this.bend(this.w === w ? 0 : w); }
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => this.keys.clear()); this.bend(1);
+    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'Space' || e.code === 'Enter') this.held = false; }); window.addEventListener('blur', () => { this.keys.clear(); this.held = false; }); this.bend(0);
   }
 }

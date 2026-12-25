@@ -62,7 +62,7 @@ const curl = {
   set: (set, pick) => { set('Play', pick(['Santas v Elves', 'Santas v Elves', 'Everyone for themselves'])); set('Ends', '2'); set('Time for', pick(['25s', '40s', 'No limit'])); },
   /** Looks at the ice for a while, then throws about as well as a sleepy elf, and sweeps now and then. */
   play: (g, R) => {
-    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; } if (g.may()) { if (R() < 0.5) g.rub += 0.4; return; } if (!g.can() || R() > 0.06) return;
+    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; } if (g.may()) { g.held = R() < 0.7; return; } if (!g.can() || R() > 0.06) return;
     const p = slide(S.stones, g.man(g.turn), S.sides, 'easy', S.order.length - S.k - 1, R); let r; do r = p.next(); while (!r.done); g.bend(r.value.w); g.aiming(Math.atan2(r.value.vx, r.value.vz), Math.max(0.07, pullOf(Math.hypot(r.value.vx, r.value.vz)))); g.shoot();
   },
 };

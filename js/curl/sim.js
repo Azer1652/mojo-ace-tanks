@@ -37,7 +37,7 @@ function ideal(w) {
   return best[w];
 }
 
-/** A throw on its way. stones: what lies there, { n, id, t, x, z } (which stone of this end, whose, and which team). T: { n, id, t, vx, vz, w, tick }; w: 1 or -1, which way it turns: 1 is towards higher x. */
+/** A throw on its way. stones: what lies there, { n, id, t, x, z } (which stone of this end, whose, and which team). T: { n, id, t, vx, vz, w, tick }; w: which way it turns: 1 is towards higher x, -1 the other way, and 0 goes straight on. */
 export function launch(stones, T) {
   return { stones: [...stones.map((s) => ({ n: s.n, id: s.id, t: s.t, x: s.x, z: s.z, vx: 0, vz: 0, w: 0, out: 0, go: false })), { n: T.n, id: T.id, t: T.t, x: 0, z: HACK, vx: T.vx, vz: T.vz, w: T.w, out: 0, go: true }], cur: stones.length, tick: T.tick, k: 0, touched: false, over: false };
 }
@@ -70,6 +70,11 @@ export function step(L, lv, ev) {
 }
 /** To the very end. sweeps as above, or a number: this hard all the way. Gives how it lies then. */
 export function finish(L, sweeps = 0, ev) { const list = typeof sweeps === 'number' ? null : sweeps; for (let k = 0; !L.over && k < 4000; k++) step(L, list ? levelAt(list, L.tick) : sweeps, ev); return L; }
+/** The way a stone takes over empty ice, up to the front of the rings: [[x, z], ...]. A soft one is drawn as if it got that far: this says where to, the bar says how hard. */
+export function way(vx, vz, w) {
+  const f = Math.max(1, TEE / Math.sqrt(vx * vx + vz * vz)), L = launch([], { n: 0, id: '', t: 0, vx: vx * f, vz: vz * f, w, tick: 0 }), pts = [[0, HACK]];
+  while (!L.over) { step(L, 0); const s = L.stones[0]; if (s.out || s.z > -HOUSE) break; if (L.k % 14 === 0) pts.push([s.x, s.z]); } return pts;
+}
 /** The stones that count, once everything lies still. */
 export const resting = (L) => L.stones.filter((s) => !s.out).map(({ n, id, t, x, z }) => ({ n, id, t, x, z }));
 export const copy = (L) => ({ ...L, stones: L.stones.map((s) => ({ ...s })) });
