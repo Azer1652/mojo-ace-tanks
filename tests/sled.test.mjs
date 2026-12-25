@@ -90,7 +90,8 @@ function hand(host, id) {
 const add = (t, k) => t.heard.filter((m) => m.t === k), saved = (h) => JSON.parse(JSON.stringify({ set: h.set, roster: h.roster, ...h.keeps() }));
 test('a match by the referee, from the first round to the results', () => {
   const t = table(['Ann', 'Bob'], { net: true, elves: 2 }); try {
-    t.host.start(); const l = [hand(t.host, 'Ann'), hand(t.host, 'Bob')]; t.on(400000, () => l.forEach((f) => f())); const M = t.host.M; assert.equal(t.host.phase, 'over'); assert.equal(add(t, 'card').length, 1); assert.equal(add(t, 'over').length, 1); assert.ok(add(t, 'out').length >= 6); assert.ok(M.scores.reduce((a, b) => a + b) >= 8, `points: ${M.scores}`); assert.equal(M.top !== 'dome', true, 'another top every round');
+    t.host.start(); const l = [hand(t.host, 'Ann'), hand(t.host, 'Bob')]; t.on(400000, () => l.forEach((f) => f())); const M = t.host.M; assert.equal(t.host.phase, 'over'); assert.equal(add(t, 'card').length, 1); assert.equal(add(t, 'over').length, 1); for (const m of [...add(t, 'card'), ...add(t, 'over')]) { const { on, fell } = m.M.last; assert.ok(on.filter((i) => !fell[i]).length <= 1, 'a round goes on until one is left'); for (const i of on) if (fell[i] && !m.M.players[i].bot) assert.ok(add(t, 'out').some((o) => o.n === m.M.n && o.i === i), 'everybody hears that somebody fell'); } // once all people are out the elves play on in one go, and only the score tells how it ended
+    assert.ok(M.scores.reduce((a, b) => a + b) >= 8, `points: ${M.scores}`); assert.equal(M.top !== 'dome', true, 'another top every round');
   } finally { t.end(); }
 });
 test('phones that say nothing hold nobody up: an elf steers for them, until they are back', () => {
