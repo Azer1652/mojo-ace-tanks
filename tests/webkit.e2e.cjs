@@ -9,7 +9,7 @@ let p;
   p = await safari.launch('webkit', +process.argv[3] || 4470); await p.goto(BASE);
   // No graphics chip here: draw two pictures a second, everything else keeps its pace.
   await until('the page', () => p.evaluate(() => !!(window.__game && window.__game.view)));
-  await p.evaluate(() => { localStorage.setItem('mat-guide', '["Ann"]'); setInterval(() => { const v = window.__game.view; if (!v || !v.draw || v.light) return; v.light = true; const draw = v.draw.bind(v); let last = 0; v.draw = () => { if (performance.now() - last > 500) { draw(); last = performance.now(); } }; }, 50); });
+  await p.evaluate(() => { localStorage.setItem('mat-guide', '["Ann"]'); setInterval(() => { const v = window.__game.view; if (!v || !v.draw || v.__light) return; v.__light = true; const draw = v.draw.bind(v); let last = 0; v.draw = () => { if (performance.now() - last > 500) { draw(); last = performance.now(); } }; }, 50); });
   await p.fill('#home-me input', 'Ann'); await p.click('#b-solo');
   const screens = () => p.evaluate(() => [...document.querySelectorAll('.screen')].filter((e) => !e.hidden).map((e) => e.id).join()), fine = async (what) => assert.deepEqual(await p.errors(), [], what);
   for (const kind of kinds) {
