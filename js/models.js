@@ -135,7 +135,7 @@ export function makeStand() {
   const g = cv.getContext('2d');
   g.fillStyle = '#e0a63a'; g.beginPath(); g.roundRect(4, 4, 1016, 120, 40); g.fill();
   g.strokeStyle = '#7a4a12'; g.lineWidth = 5; g.beginPath(); g.roundRect(16, 16, 992, 96, 30); g.stroke();
-  g.fillStyle = '#4c260d'; g.font = '76px Lilita, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MOJO ACE TANKS', 512, 69);
+  g.fillStyle = '#4c260d'; g.font = '76px Lilita, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MOJO ACE GAMES', 512, 69);
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
   const arc = 0.86, plate = [];
   for (let k = 0; k < 4; k++) {

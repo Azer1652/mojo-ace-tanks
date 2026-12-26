@@ -1,4 +1,4 @@
-# Mojo Ace Tanks
+# Mojo Ace Games
 
 Toy tanks battle inside a snow globe. Drive, aim, set your power, and bounce shells off the glass. It is a set of 3D Christmas games for up to 8 players that runs in a phone browser with nothing to install. The tanks came first; pick another game at the top of the lobby.
 

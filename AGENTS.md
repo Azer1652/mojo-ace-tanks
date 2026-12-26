@@ -1,6 +1,6 @@
-# Mojo Ace Tanks: guide for coding agents
+# Mojo Ace Games: guide for coding agents
 
-Christmas party games for phones, in the browser: https://azer1652.github.io/mojo-ace-tanks/. One phone hosts, the others join with a link and connect straight to it (WebRTC). There is no server of our own, no build step and no dependency to install. The repository is public.
+Christmas party games for phones, in the browser: https://azer1652.github.io/mojo-ace-tanks/. One phone hosts, the others join with a link and connect straight to it (WebRTC). There is no server of our own, no build step and no dependency to install. The repository is public. It is called Mojo Ace Games now, but the address, the repository and `PREFIX` in `js/net.js` keep the old name: changing those breaks shared links, and rooms between a new page and an old one.
 
 `README.md` says how each game is played and has the table of every file (*How it works*) and every test (*Tests*). This file and `docs/` hold what you cannot see from the code. Read the one that fits your task before you start:
 
