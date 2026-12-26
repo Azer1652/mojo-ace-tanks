@@ -72,7 +72,7 @@ Your own phone decides whether something hits you, so you are never hit by somet
 
 ### Sleigh Rally
 
-A race seen from above, in which nearly everything is allowed. The sleigh goes by itself: put your left thumb anywhere and drag it to where you want to go. Up on the screen is always up on the track. The big button throws snowballs, the rocket is a boost. On a computer: arrow keys, space and shift.
+A race seen from above, in which nearly everything is allowed. The sleigh goes by itself: put your left thumb anywhere and drag it to where you want to go. Up on the screen is always up on the track. Would you rather have two buttons that turn the sleigh left and right? Choose that in the lobby or in the in-game menu; everybody does so on their own phone. The big button throws snowballs, the rocket is a boost. On a computer: arrow keys, space and shift.
 
 Ram the others: whoever comes in hardest does the damage, and somebody who is pushed into the snow wall gets hurt twice. A sleigh that has had too much bursts into wrapping paper and is back two seconds later, as good as new, so nobody ever has to sit and watch. On the road lie snowballs, cocoa that mends your sleigh, and candy that fills your boost. Whoever is behind goes a little faster, so that there is always somebody to ram. First over the line wins; in the Family Cup whoever wrecks the most sleighs earns 2 extra points.
 

@@ -33,7 +33,7 @@ add('browser', 'tanks', [
 ]);
 add('browser', 'race', ['race solo', 'race solo 740 360', 'race strip', 'race guided', 'race tracks', 'race jump', 'race shared', 'race net', 'race drop', 'mishap race', 'net']);
 add('browser', 'kart', ['kart solo', 'kart solo 740 360', 'kart tracks', 'kart items', 'kart net', 'kart drop', 'mishap kart']);
-add('browser', 'rally', ['rally solo', 'rally solo 740,360', 'rally net', 'mishap rally']);
+add('browser', 'rally', ['rally solo', 'rally solo 740,360', 'rally turn', 'rally turn 740,360', 'rally net', 'mishap rally']);
 add('browser', 'golf', [
   'golf solo', 'golf solo 740,360', 'golf shared', 'golf net', 'golf tv', 'mishap golf',
   'golf bowl,leap,loop', 'golf waves,bridge,volcano', 'golf crack,halfpipe,cheese', 'golf stairs,baubles,avalanche', 'golf bumps,wind,coaster',

@@ -6,7 +6,7 @@ import { DT, BITS, speed, pack } from '../race/car.js';
 import { addTrack, locate, spot, along, onIce, wrap, VERGE, WALL } from '../race/track.js';
 
 export const TOP = 23; // m/s. Seen from above, that is fast
-const PULL = 19, TURN = 3.1, GRIP = 5.2, SNOW = 0.62;
+const PULL = 19, TURN = 3.1, PRESS = 0.55 /* how much of that a button gives: it is all or nothing, and with more of it people with slow thumbs go round in circles */, GRIP = 5.2, SNOW = 0.62;
 export const FULL = 100; // health
 export const BALLS = 8; // snowballs in the back of a sleigh
 const REFILL = 2.6, GAP = 0.2; // seconds until there is a new one; between two throws
@@ -34,7 +34,7 @@ export const fit = (c, hp = FULL) => Object.assign(c, { hp, balls: BALLS, more: 
 /** Whoever is behind goes a bit faster, people and elves alike: a race in which everybody drives alone is no fun here. behind: metres to whoever is first. Returns a factor on the top speed. */
 export const chase = (behind) => 1 + 0.14 * Math.max(0, Math.min(1, (behind - 6) / 50));
 
-/** One tick. inp: { aim: the way to go, or null for straight on; boost }. o: { top: factor on the top speed, tough: how much less everything hurts }.
+/** One tick. inp: { aim: the way to go, or null for straight on; turn: for whoever steers with two buttons, -1 left, 1 right; boost }. o: { top: factor on the top speed, tough: how much less everything hurts }.
     Returns what happened. c.took is how much the last thing hurt. */
 export function step(c, inp, t, o = {}) {
   const ev = [], dt = DT;
@@ -42,7 +42,7 @@ export function step(c, inp, t, o = {}) {
   if (c.balls < BALLS && (c.more += dt) > REFILL) { c.more = 0; c.balls++; }
   if (c.out > 0) { c.vx = c.vz = c.steer = c.slew = c.turbo = 0; if ((c.out -= dt) <= 0) { back(c, t); ev.push('back'); } return ev; }
 
-  const err = inp.aim === null || inp.aim === undefined ? 0 : wrap(inp.aim - c.h), want = Math.max(-1, Math.min(1, err * 3.2)), rate = 11 * dt;
+  const err = inp.aim === null || inp.aim === undefined ? 0 : wrap(inp.aim - c.h), want = inp.turn ? inp.turn * PRESS : Math.max(-1, Math.min(1, err * 3.2)), rate = 11 * dt;
   c.steer += Math.max(-rate, Math.min(rate, want - c.steer));
   const fx = Math.sin(c.h), fz = -Math.cos(c.h); let v = c.vx * fx + c.vz * fz, side = c.vx * -fz + c.vz * fx;
 

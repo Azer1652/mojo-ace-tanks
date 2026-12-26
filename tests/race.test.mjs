@@ -86,6 +86,10 @@ const make = (o = {}) => { const out = [], h = new Race({ net, room: 'TEST', tok
 /** Somebody with a phone, as the referee knows them. */
 const person = (h, id, o = {}) => ({ id, go(at = h.clock()) { const S = h.S, i = S.players.findIndex((p) => p.id === id), t = getTrack(S.track); if (this.S !== S.id) { this.S = S.id; this.c = C.newCar(t, i); this.ran = 0; this.fin = false; } while (this.ran < Math.floor(at * 0.06)) { this.ran++; C.stepCar(this.c, C.autopilot(this.c, t), t, o); } if (at > 0) h.fromPlayer(id, { t: 'pos', n: S.id, c: C.pack(this.c, at) }); if (!this.fin && this.c.dist > S.laps * t.len) { this.fin = true; h.fromPlayer(id, { t: 'fin', n: S.id, time: at, best: 20000 }); } } });
 
+test('nobody is told to wait for nobody', () => fake(() => {
+  const h = make(); h.slow = ['a', 'b']; for (const id of ['a', 'b']) h.add({ id, name: id, color: 0, hat: 0, local: true }); h.start(); run(5000); assert.deepEqual(h.of('go').at(-1).w, [0, 1], 'both are still busy');
+  for (const id of ['a', 'b']) { now += 7; /* between two ticks of the referee */ h.fromPlayer(id, { t: 'here', n: h.S.id }); run(400); } assert.ok(h.of('go').every((m) => m.w === null || m.w.length), 'a name, or no message'); assert.equal(h.of('go').at(-1).w, null); run(6000); assert.equal(h.phase, 'race');
+}));
 test('a phone that stands still while it draws the landscape still gets its countdown', () => fake(() => {
   for (const before of [500, 1900, 3000]) { const h = make(); h.slow = ['a']; h.add({ id: 'a', name: 'Ann', color: 0, hat: 0, local: true }); h.addBot('easy'); h.start(); run(before); now += 5000; /* nothing runs at all, not even the referee, who lives on the same phone */ h.fromPlayer('a', { t: 'here', n: h.S.id }); assert.ok(h.clock() <= -3900, `after ${before} ms: ${h.clock()}`); assert.equal(h.of('go').at(-1).s, h.goAt); run(3000); assert.equal(h.phase, 'grid'); run(1100); assert.equal(h.phase, 'race'); h.close(); }
 }));

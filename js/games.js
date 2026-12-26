@@ -8,6 +8,7 @@
 //   coming in halfway the same with t: 'snap'.
 // - Its settings live next to everyone else's in room.set, so give them names of their own.
 // - `apart`: true when everybody needs a phone of their own. It is then not offered to people who share one.
+// - `steer`: ways to steer, [[key, name], ...], if there is a choice. Everybody chooses on their own phone; the game hears it through setWay().
 // - `teams`: does the roster show who is a Santa and who is an Elf? true: when the setting `teams` is on; or a function of the settings.
 import { Host } from './host.js';
 import { Game } from './game.js';
@@ -107,11 +108,12 @@ export const GAMES = {
   },
   rally: {
     name: 'Sleigh Rally', icon: '🚀', blurb: 'Ram, throw and wreck your way to the front, seen from above. Everybody needs their own phone.',
-    Referee: Rally, Play: RallyDrive, View: RallyView, need: 'Need a driver', apart: true,
+    Referee: Rally, Play: RallyDrive, View: RallyView, need: 'Need a driver', apart: true, steer: [['point', 'Drag a thumb'], ['turn', 'Left and right']],
     boost: 'a faster and sturdier sleigh that helps them steer', help: ['Help me steer (for beginners)', 'Help them steer'],
     options: () => [laps],
     tips: ['First over the line after the last lap wins, and nearly everything is allowed on the way there. The sleigh goes by itself.',
-      ['Point.', 'Put your left thumb anywhere and drag it to where you want to go. Up on the screen is always up on the track.'],
+      ['Point.', 'Put your left thumb anywhere, drag it to where you want to go and hold it there. Up on the screen is always up on the track.'],
+      ['Or left and right.', 'Would you rather have two buttons that turn your sleigh? Choose that in the lobby or in the menu. It only counts for your own phone.'],
       ['Ram!', 'Whoever comes in hardest does the damage. Push somebody into the snow wall and it hurts twice.'],
       ['Throw', 'snowballs with the big button. They fly straight ahead, and new ones come by themselves.'],
       ['Boost', 'with the rocket button, to get away or to hit harder. The button fills up again.'],

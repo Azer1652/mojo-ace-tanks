@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search);
 
 // ---------- this player ----------
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k)) }; } catch { return d; } };
-const me = load('mat-me', { id: Math.random().toString(36).slice(2) + Date.now().toString(36), name: '', color: Math.floor(Math.random() * 8), hat: Math.floor(Math.random() * 8), assist: false, sound: true, talk: true, music: false });
+const me = load('mat-me', { id: Math.random().toString(36).slice(2) + Date.now().toString(36), name: '', color: Math.floor(Math.random() * 8), hat: Math.floor(Math.random() * 8), assist: false, steer: 'point', sound: true, talk: true, music: false });
 const keep = () => { try { localStorage.setItem('mat-me', JSON.stringify(me)); } catch { /* private mode */ } };
 keep();
 // Lets two tabs in one browser be two players, for testing.
@@ -153,6 +153,7 @@ function onMsg(m) {
     const kind = m.game || ses.last.set.game; pack(kind); setMood(kind);
     stopDemo(); use(kind); game.demo = false; sound.quiet = false; game.view.hideTags = false; game.touched = false; game.seats = mySeats();
     game.helper = new Set(ses.local ? ses.local.filter((p) => p.assist).map((p) => p.id) : me.assist ? [myId] : []);
+    if (game.setWay) game.setWay(me.steer);
     const cup = cupNow(); game.view.leaders = new Set(cup && !cup.done ? leaders(cup) : []); // the crown changes heads between matches
     game.note = !cup || cup.done ? '' : isFinal(cup) ? 'Family Cup final: double points!' : `Family Cup, match ${cup.played + 1} of ${cup.of}.`;
     screen(null); $('b-emote').hidden = !!ses.local || !game.seats.size; awake();
@@ -178,6 +179,11 @@ function toLobby() { if (!demo) startDemo(); screen('lobby'); guard(); setMood('
 
 // ---------- lobby ----------
 const seg = (label, opts, cur, pick, off) => { const w = el('div', 'opt'); w.append(el('label', '', label)); const s = el('div', 'seg'); for (const [v, t] of opts) { const b = el('button', v === cur ? 'on' : '', t); b.type = 'button'; b.disabled = off; b.onclick = () => { ui.tap(); pick(v); }; s.append(b); } w.append(s); return w; };
+/** How to steer, for games in which you can choose. That is about this phone only, so everybody has it, not just the host. */
+function steerUI(box, kind, on) {
+  const ways = GAMES[kind].steer; box.hidden = !ways || !on; if (box.hidden) return;
+  box.replaceChildren(seg('How do you steer? (only on this phone)', ways, ways.some(([k]) => k === me.steer) ? me.steer : ways[0][0], (v) => { me.steer = v; keep(); if (game.setWay) game.setWay(v); steerUI(box, kind, on); }));
+}
 function settingsUI(box, set, change, off, local, cup) {
   const list = GAMES[set.game].options(set, !!local).filter(Boolean).map(([key, label, choices]) => seg(label, choices, set[key], (v) => change({ [key]: v }), off));
   if (!ses.solo) list.push(seg('Family Cup (points add up over several matches)', [[0, 'Off'], ...CUPS.filter((n) => !cup || cup.done || n > cup.played).map((n) => [n, n + ' matches'])], set.cup, (v) => change({ cup: v }), off));
@@ -234,6 +240,7 @@ function lobby(m) {
   $('add-local').hidden = !ses.local || !!ses.solo; $('b-bot').hidden = !host || m.roster.length >= MAX_PLAYERS; $('tv-row').hidden = !(host && net);
   if (host) $('tv').checked = !m.roster.some((r) => r.id === myId);
   settingsUI($('settings'), m.set, (c) => { host.change(c); if (net) keepSet(host.set); }, !host, !!ses.local, m.cup); cupCard(m.cup, host);
+  steerUI($('l-steer'), m.set.game, m.roster.some((r) => r.id === myId));
   $('b-start').hidden = !host; $('b-start').disabled = few; $('b-start').textContent = few ? G.need : 'Start';
   $('wait-host').hidden = !!host;
 }
@@ -319,7 +326,7 @@ $('b-share').onclick = async () => { const url = joinUrl(ses.room); try { if (na
 $('local-add').onclick = addLocal; $('local-name').onkeydown = (e) => { if (e.key === 'Enter') addLocal(); };
 $('b-again').onclick = () => ses.host.start(); $('b-lobby').onclick = () => ses.host.toLobby();
 $('notice-ok').onclick = () => { $('notice').hidden = true; };
-$('b-menu').onclick = () => { $('menu').hidden = false; $('m-sound').checked = sound.on; $('m-talk').checked = game.chatty; $('m-help').checked = me.assist; $('m-help-row').hidden = game.seats.size !== 1; $('m-help-t').textContent = GAMES[document.body.dataset.game].help[0]; };
+$('b-menu').onclick = () => { $('menu').hidden = false; $('m-sound').checked = sound.on; $('m-talk').checked = game.chatty; $('m-help').checked = me.assist; $('m-help-row').hidden = game.seats.size !== 1; $('m-help-t').textContent = GAMES[document.body.dataset.game].help[0]; steerUI($('m-steer'), document.body.dataset.game, game.seats.size === 1); };
 $('m-close').onclick = () => { $('menu').hidden = true; };
 $('m-sound').onchange = (e) => { me.sound = e.target.checked; setSound(me.sound); keep(); };
 $('m-talk').onchange = (e) => { game.chatty = me.talk = e.target.checked; keep(); if (!me.talk && game.view.hush) game.view.hush(); };
