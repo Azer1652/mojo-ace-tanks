@@ -15,7 +15,7 @@ add('rules', EVERY + ' check', ['rules']);
 add('rules', 'tanks check', ['engines 1', 'engines 1001', 'engines 2001']);
 for (const mood of ['calm', 'rough', 'storm']) {
   add('rules', 'tanks', [1, 101, 201, 301].map((s) => `evening ${mood} tanks ${s}`));
-  for (const g of ['race', 'kart', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'bomb', 'sled', 'stack', 'snow']) add('rules', g, (g === 'yule' ? [1, 7] : [1]).map((s) => `evening ${mood} ${g} ${s}`)); // those of Yule Nukem take longest: in two halves
+  for (const g of ['race', 'kart', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'bomb', 'sled', 'stack', 'snow']) add('rules', g, ({ yule: [1, 7], bomb: [1, 5] }[g] || [1]).map((s) => `evening ${mood} ${g} ${s}`)); // those of Yule Nukem and Bauble Bombers take longest: in two halves
 }
 
 // The usual tests, see tests/game.e2e.cjs. A new game gets all three: alone, shared and phones. These four had tests of their own
@@ -45,7 +45,8 @@ add('browser', 'bomb', ['bomb solo', 'bomb solo 740,360', 'bomb shared', 'bomb n
 add('browser', 'sled', ['sled solo', 'sled solo 740,360', 'sled shared', 'sled net', 'mishap sled']);
 add('browser', 'stack', ['stack fingers', 'stack table', 'stack clouds', 'mishap stack']);
 add('browser', 'snow', ['snow fingers', 'snow table', 'snow friends', 'snow fort', 'mishap snow']);
-add('browser', EVERY, ['sound games']);
+add('browser', 'tanks', ['sound games']);
+for (const l of ['race kart', 'golf box yule curl', 'ice drop bomb', 'sled stack snow']) add('browser', l, ['sound games ' + l]);
 add('browser', EVERY + ' check', ['safety check', 'scroll 360,640', 'scroll 740,360']);
 add('browser', 'check', ['safety old']);
 // What surrounds the games: joining, dropping out, sound. Only when something changed that they all use.

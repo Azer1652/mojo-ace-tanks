@@ -51,7 +51,7 @@ export class Bomber extends Bump {
   /** Where the thumbs begin on a shared phone: upright the upper ones are right below the names, and the board fits between them. */
   rest(k) { const n = this.own.length, w = window.innerWidth, h = window.innerHeight, top = (this.over || 92) + 78; if (w > h) return super.rest(k); return [n === 2 || (n === 3 && k === 2) ? w / 2 : k % 2 ? w - 54 : 54, (n === 2 ? k < 1 : k < 2) ? h - 66 : top]; }
   /** Where the names at the top of the screen end: the board begins below them. */
-  brim() { const e = $('chips').getBoundingClientRect(); this.over = Math.round(Math.max(70, e.height ? e.bottom : 0)); $('hud').style.setProperty('--over', this.over + 'px'); }
+  brim() { const e = $('chips').getBoundingClientRect(); this.over = Math.round(Math.max(window.innerWidth > window.innerHeight ? 47 : 70, e.height ? e.bottom : 0)); $('hud').style.setProperty('--over', this.over + 'px'); }
   chips() { super.chips(); this.brim(); }
   /** On the screen: 1 to the right, 2 to the left, 3 down, 4 up. On a board that lies on its side that is another way. */
   way(d) { return this.view.quarter ? [0, 4, 3, 1, 2][d] : d; }
