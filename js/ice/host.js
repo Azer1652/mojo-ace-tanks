@@ -64,7 +64,7 @@ export class IceHost extends Room {
     if (m.t === 'pos' && sane(m.p)) {
       // The computer may have run on for them. Then the phone has to come to us, not the other way round.
       if (k.here && Date.now() - k.heard > SILENT && (Math.hypot(m.p[1] - k.p.x, m.p[2] - k.p.z) > 2.5 || m.p[7] !== k.p.f)) { if (Date.now() - k.put > 1000) { k.put = Date.now(); const w = this.word(); if (link) link.send(w); else this.deliver(w); } return; }
-      k.here = false; k.heard = Date.now(); if (m.p[0] >= (k.at || 0)) { k.at = m.p[0]; unpack(k.p, m.p); }
+      k.here = false; k.heard = Date.now(); if (m.p[0] >= (k.at || 0)) { k.at = m.p[0] > at + 30 ? at : m.p[0]; /* a phone that far ahead has not heard yet that the clock was turned back */ unpack(k.p, m.p); }
     } else if (k.here) return;
     else if (m.t === 'wet') this.sink(i, Math.max(at - 60, Math.min(at, m.at | 0)));
     else if (m.t === 'take') this.take(i, m.id, at);
@@ -99,7 +99,7 @@ export class IceHost extends Room {
       if (this.clock() < 0) return; this.phase = M.phase = 'play'; for (const k of this.men) if (k) k.heard = Math.max(k.heard, now); for (const [i, l] of this.early.splice(0)) this.steps(i, l, 0);
     }
     // A device that was asleep does not make up for more than a few seconds: nobody saw them.
-    const target = this.now(); if (target - this.ran > 4 * TPS) { this.goAt += ((target - this.ran - 6) * 1000) / TPS; for (const k of this.men) if (k) k.heard = now; this.tellTime(); }
+    const target = this.now(); if (target - this.ran > 4 * TPS) { this.goAt += ((target - this.ran - 6) * 1000) / TPS; for (const k of this.men) if (k) { k.heard = now; k.at = Math.min(k.at || 0, this.now()); } this.tellTime(); }
     for (const i of M.on) { const k = this.men[i]; if (!M.players[i].bot && !k.here && !k.wet && now - k.heard > SILENT) k.here = true; }
     for (let to = this.now(); this.ran < to; ) this.step(++this.ran);
     this.tell(); if (this.endAt && now >= this.endAt) return this.count();

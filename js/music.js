@@ -37,6 +37,7 @@ export const SETS = {
   curl: [['deck', 'lounge'], ['wish', 'lounge'], ['rest', 'march'], ['jingle', 'lounge']], ice: [['ding', 'polka'], ['bells', 'chase'], ['deck', 'polka'], ['wish', 'waltz']],
   drop: [['jingle', 'polka'], ['wish', 'waltz'], ['bells', 'chase'], ['ding', 'polka']],
   sled: [['ding', 'polka'], ['king', 'march'], ['bells', 'chase'], ['jingle', 'polka']],
+  bomb: [['bells', 'chase'], ['deck', 'march'], ['ding', 'polka'], ['king', 'march']],
   stack: [['tree', 'lounge'], ['jingle', 'lounge'], ['wish', 'waltz'], ['deck', 'lounge']],
   snow: [['jingle', 'polka'], ['deck', 'march'], ['ding', 'polka'], ['king', 'march']],
   fort: [['king', 'drive'], ['bells', 'chase'], ['rest', 'drive']], // the giant himself

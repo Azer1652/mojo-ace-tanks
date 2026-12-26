@@ -67,7 +67,7 @@ export class View extends Scene3D {
     const c = this.camera, side = p.w > p.h ? Math.min(92, 58 + 20 * (p.w / p.h)) : 72; c.aspect = p.w / p.h; this.tan = Math.tan((side * Math.PI) / 360); c.fov = (Math.atan(this.tan / c.aspect) * 360) / Math.PI; c.updateProjectionMatrix(); this.nearCam.aspect = c.aspect; this.nearCam.fov = p.w > p.h ? 46 : 62; this.nearCam.updateProjectionMatrix();
   }
   get ratio() { return this.sharp || 1; }
-  adapt(dt) { this.slow = lerp(this.slow, Math.min(dt, 0.09), 0.03); this.settled = (this.settled || 0) + dt; if (this.settled < 4 || this.slow < 0.03 || this.coarse > 1) return; this.coarse++; this.settled = 0; this.layout(this.pane); }
+  adapt(dt) { this.slow = lerp(this.slow, Math.min(dt, 0.09), 0.03); this.settled = (this.settled || 0) + dt; if (this.settled < 4 || this.slow < 0.03 || this.coarse > 1) return; this.coarse++; this.settled = 0; this.layout(this.pane); this.draw(); /* that wiped the picture */ }
   /** The players of tonight. list: [{ color, hat, name }], colours as numbers. */
   heroes(list) { const key = JSON.stringify(list); if (this.cast === key) return; this.cast = key; this.album.heroes(list); this.people = list; for (const k in this.guns) { this.guns[k].traverse((o) => o.geometry && o.geometry.dispose()); delete this.guns[k]; } this.held = null; }
 

@@ -5,7 +5,7 @@ import { TOPS, GIFTS, TPS, DASH, COOL, WIND, SIZE, SHAKE, WARN, HEAVY, mountain,
 import { Tape, Phone, SURE } from '../js/sled/tape.js';
 import { SKILL, wish, memory } from '../js/sled/bot.js';
 import { SledHost, THROW } from '../js/sled/host.js';
-import { round, judge, pct, dice } from './sled.kit.mjs';
+import { round, judge, pct, dice, standstill, SLED } from './sled.kit.mjs';
 
 const plain = (n) => Array.from({ length: n }, () => ({ mass: 1, assist: false })), SLIP = 0.028, E = thumb(1, 0), W = thumb(-1, 0);
 /** A top without presents and snowmen, on which nothing falls: for looking at one thing at a time. */
@@ -147,4 +147,7 @@ test('on one phone the score card waits until somebody taps, and six people play
 });
 test('when only elves are left on the top, nobody has to sit and watch until the end', () => {
   const t = table(['Ann'], { elves: 5, set: { rounds: 1 } }), h = t.host; try { h.start(); let out = 0, card = 0; t.on(200000, () => { const S = h.T.base; if (!out && S.s[0].fell) out = Date.now(); if (!card && (h.phase === 'card' || h.phase === 'over')) card = Date.now(); }); assert.equal(h.phase, 'over'); assert.ok(!out || !card || card - out < 12000); } finally { t.end(); }
+});
+test('when a phone that plays by itself stands still for a moment, your thumb counts again in the very next picture', () => {
+  for (const ms of [300, 600, 950, 1500, 2600, 7000]) for (const pictures of [true, false]) { const t = table(['Ann'], { elves: 1, set: { top: 'dome' } }); try { const r = standstill(t, SLED, ms, pictures, thumb(0.2, 0), thumb(-0.2, 0)), what = `${ms} ms, ${pictures ? 'picture' : 'referee'} first: ${JSON.stringify(r)}`; assert.equal(r.knew, thumb(0.2, 0), what); assert.ok(r.seen >= 1 && r.seen <= 2, what); assert.ok(r.heard >= 1 && r.heard <= 6, what); assert.equal(r.kept, thumb(-0.2, 0), what); assert.equal(r.auto, 0, what); assert.ok(r.apart < 0.4, what); if (ms > 900) assert.ok(r.back - r.was < 16, 'and what nobody saw has not happened. ' + what); } finally { t.end(); } }
 });

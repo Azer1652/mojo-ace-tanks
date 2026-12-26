@@ -17,7 +17,7 @@ const skip = (host, to) => host.evaluate((to) => { const h = window.__game.ses.h
 const END = 56, off = (p) => until(`${p.nick} flies`, async () => { const s = await st(p); return s.now > 1 && !s.closed ? s : null; }, 60000), me = async (p, k = 0) => { const s = await st(p); return s.men[s.own[k]]; };
 const drag = async (p, x, y, dx, dy, more = []) => { await T(p, 'touchStart', [[x, y], ...more]); for (let k = 1; k <= 5; k++) await T(p, 'touchMove', [[x + (dx * k) / 5, y + (dy * k) / 5], ...more]); }, letGo = (p) => T(p, 'touchEnd', []), tap = async (p, x, y) => { await T(p, 'touchStart', [[x, y]]); await letGo(p); };
 /** Lifts one finger and leaves the others where they are: the browser lets go of exactly those that are in the list. */
-const lift = (p, id, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x, y, id }] });
+const lift = async (p, id, x, y) => (await p.cdp).send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x, y, id }] });
 /** Nothing in the way: high up, above every roof. */
 const high = (p) => p.evaluate(() => { const g = window.__game.game; for (const i of g.own) { const q = g.men[i].p; Object.assign(q, { y: 14.6, ty: 14.6, vy: 0, dizzy: -1e9, up: 9, safe: 1e9 }); } });
 const set = (more = {}) => ({ Flights: '2', 'The sky is': 'calm', ...more });
@@ -73,7 +73,7 @@ test(async (b) => {
     // So does what falls from the sleigh of the host, whose phone is the referee as well.
     await high(ann); await tap(ann, W * 0.4, H * 0.5); for (const p of [gran, tom]) await until(`${p.nick} sees Ann's present`, async () => (await st(p)).drops[seat.Ann] === 1, 15000); console.log('ok the same sky');
     // Whoever reloads halfway is back in their own sleigh, in the same street.
-    const before = await st(tom); await tom.reload(); await until('Tom is back', () => inside(tom, 'drop'), 60000); const back = await until('in the same flight', async () => { const [a, c] = [await st(ann), await st(tom)]; return c.n === a.n && c.own.length === 1 ? c : null; }, 30000); assert.equal(back.own[0], before.own[0]); assert.equal(back.drops[seat.Gran], (await st(ann)).drops[seat.Gran]); console.log('ok back again');
+    const before = await st(tom); await tom.reload(); await until('Tom is back', () => inside(tom, 'drop'), 60000); const back = await until('in the same flight', async () => { const [a, c] = [await st(ann), await st(tom)]; return c.n === a.n && c.own.length === 1 ? c : null; }, 30000); assert.equal(back.own[0], before.own[0]); await until('as many presents from Gran as Ann saw', async () => { const [a, c] = await Promise.all([st(ann), st(tom)]); return c.drops[seat.Gran] === a.drops[seat.Gran]; }, 20000); console.log('ok back again');
     // Gran's phone falls in the soup: an elf takes the reins, and the evening goes on.
     await gran.context().close(); await until('an elf flies for Gran', async () => (await st(ann)).host.here[seat.Gran], 40000); await score(ann, ann, tom); await snap(tom, 'card'); await tidy(tom, 'the score'); for (const p of [ann, tom]) await play(p, 'drop'); await until('the second flight', async () => (await st(ann)).r === 1 && (await st(tom)).r === 1, 60000); await off(ann); await off(tom); await tom.waitForTimeout(6000); await skip(ann, END); for (const p of [ann, tom]) await until(`${p.nick} sees the results`, async () => (await results(p)).split(' | ').length === 3, 90000); const [a, c] = await Promise.all([ann, tom].map(results)); assert.deepEqual(a, c); await stop(ann); await stop(tom);
   }

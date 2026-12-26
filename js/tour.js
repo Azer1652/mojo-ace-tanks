@@ -18,6 +18,8 @@ import { LAKES, lake, places, newRunner, WHOLE } from './ice/sim.js';
 import { GIFTS } from './ice/host.js';
 import { street, along, airAt, landing, newSleigh, DROP } from './drop/sim.js';
 import * as hill from './sled/sim.js';
+import * as baubles from './bomb/sim.js';
+import { wish as elf, memory as brain, SKILL } from './bomb/bot.js';
 import { KINDS, wake } from './stack/sim.js';
 import { newMatch as newTower, serve } from './stack/score.js';
 import { UP, SNOW, lay, newMan, launch as toss, trace } from './snow/sim.js';
@@ -50,6 +52,13 @@ function worlds() {
     v.made = null; v.setStreet(M, st, [0]); see(1); for (const a of st.air) see(Math.round((a.x / st.V) * 60)); for (const p of st.pots.filter((q, k) => k % 6 === 0 || q.k === 'gold' || q.k === 'coal').slice(0, 9)) { const f = { i: 0, e: [DROP, 5, p.x, p.y + 3], own: true, now: 9 }; f.l = { k: 'in', p: p.i, x: p.x, y: p.y, t: 40, high: 3 }; g.falls = [f]; see(Math.round(((p.x - 4) / st.V) * 60)); v.land(f, { pts: 10, n: 3, x: 2 }, p); g.falls = []; see(g.tick + 2); }
     for (const l of [{ k: 'roof' }, { k: 'snow' }, { k: 'head', f: 0 }]) v.land({ i: 1, e: [DROP, 5, 0, 9], own: false, l: { x: along(st, g.tick), y: 2, t: 5, ...l } }, { pts: 0 }, null); for (const t of st.treats) v.pop(t, 0); v.bump(0, { k: 'cloud', x: 0, y: 9, a: 0 }); v.freeze(0); v.letGo(0); v.skid(0); v.cheer(0); see(g.tick + 2);
   }])); void airAt; void landing; void newSleigh; }
+
+  { const v = view('bomb'), B = baubles; Object.keys(B.BOARDS).forEach((key, id) => out.push([GAMES.bomb.name, B.BOARDS[key].name, () => { // every board, while four elves play on it: with every present that can be found, fire, a giant bauble, somebody who sits on the edge, and snow that falls
+    const n = 4 + id, crowd = Array.from({ length: n }, (_, i) => ({ ...who[i % 4], id: 'p' + i, color: i, hat: i })), L = B.board(key, n, 3, 14), spots = B.places(L, n), S = { id, r: 0, n: 't' + id, on: crowd.map((_, i) => i), players: crowd, spots }, st = B.newRound(spots, L, crowd), men = crowd.map(() => ({ assist: false, boost: 0 })), minds = men.map(brain), rnd = B.dice(9), hot = new Float32Array(200);
+    const see = (o) => v.frame(0.05, { S, L, st, hot, tick: st.t, time: st.t, men: st.s.map((p, i) => ({ i, x: p.x, z: p.z, d: p.d, dir: p.m, hop: p.hop, inv: p.inv, jam: p.jam, fell: p.fell })), bombs: st.b.map((b) => ({ ...b, age: 9 })), balls: [{ at: st.t - 20, i: 0, c: B.cell(L, spots[1]) }], over: 70, lead: 1, crowd: false, pads: 0, closed: false, ...o });
+    v.setTop(S, [0], L); v.rise = 9; see(); st.s.forEach((p, i) => { p.more = 3; p.big = 4 + i; }); st.s[0].giant = 2; st.s[1].star = 1; st.s[2].wool = 1; let free = 0; for (let c = 0; c < L.N && free < 8; c++) if (st.c[c] === B.EMPTY && !L.pillar[c] && L.pipe[c] < 0 && !spots.some((q) => B.cell(L, q) === c)) st.c[c] = B.ITEM + free++; see();
+    for (let k = 1; k < 1200; k++) { B.step(L, st, (i, t) => elf(L, st, i, minds[i], SKILL.easy, t, rnd, [], false), men, [], null); if (k % 100 === 0) { hot.fill(0); hot[B.cell(L, spots[0])] = 0.6; see({ lead: k < 200 ? 0.5 : 1 }); } }
+    const c = B.cell(L, spots[0]); v.lay(0, c, 1); v.boom(c, 9, B.KINDS.GIANT, 0, true); v.box(c); v.show(c); v.burn(c); v.got(0, c, false); v.got(1, c, true); v.save(0, true); v.kick(0, c); v.land(c); v.mark(1, 1); v.plus(0, '+1', true); v.word(c, 'A GIANT bauble!'); v.say(0, '🎄'); v.out(1, true); see({ pads: 4 }); v.cheer(0); v.party(); see({ closed: true, time: st.t + 60 }); }])); }
 
   { const v = view('sled'); Object.keys(hill.TOPS).forEach((key, id) => out.push([GAMES.sled.name, hill.TOPS[key].name, () => { // every mountain: whole, crumbling, with presents and everything they do, somebody who falls and somebody in the cable car
     const L = hill.mountain(key, 4, 3), spots = hill.places(L, 4), S = { id, r: id % 3, n: 't' + id, on: [0, 1, 2, 3], players: who }, men = hill.newRound(spots).s.map((s, i) => ({ i, ...s, lx: 0.5, lz: 0.5 })), at = L.gifts[1] ? L.gifts[1].at + 5 : 700, b = hill.throwOver(L, 3, at - 90, 0, 16, 0, 0), g = { S, L, tick: -60, time: -60, men, got: 0, balls: [], tx: 0, tz: 0, lead: 1, watch: 0, crowd: false, slow: 0, closed: false };

@@ -33,7 +33,7 @@ export class Skate extends Play {
     if (m.n !== S.n) return;
     if (m.t === 'men') { this.heard(m.at); for (let k = 0; k < m.l.length; k++) this.news(m.l[k][0], m.l[k].slice(1)); }
     else if (m.t === 'ice') { for (let k = 0; k < m.l.length; k += 2) this.gone[m.l[k]] = m.l[k + 1]; }
-    else if (m.t === 'go') { if (this.wait || m.s !== this.start) { this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.ran = Math.max(this.ran, Math.floor(m.clock / TICK)); this.beeps = Math.max(this.beeps, Math.ceil(-m.clock / 1000)); } else this.heard(m.clock); this.hold = m.w ? { at: m.clock, who: m.w } : null; this.wait = false; this.status(); }
+    else if (m.t === 'go') { if (this.wait || m.s !== this.start) { this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.ran = Math.max(0, Math.floor(m.clock / TICK)); /* also when the clock was turned back: otherwise our own people wait until it is there again */ this.beeps = Math.max(this.beeps, Math.ceil(-m.clock / 1000)); } else this.heard(m.clock); this.hold = m.w ? { at: m.clock, who: m.w } : null; this.wait = false; this.status(); }
     else if (m.t === 'gift') { this.gifts = this.gifts.filter((g) => g.id !== m.g.id).concat(m.g); }
     else if (m.t === 'took') this.took(m);
     else if (m.t === 'ball') { this.balls = this.balls.filter((b) => this.now() - b.at < 40).concat({ i: m.i, tile: m.tile, at: m.at }).slice(-8); this.view.thrown(m.i, m.tile, m.at); if (!this.own.includes(m.i)) ice.throw(); }
@@ -136,7 +136,8 @@ export class Skate extends Play {
   overheard(k, s, i) { const w = k.was || (k.was = { on: s.on, f: s.f, hops: s.hops }), v = this.loud(s) * 0.6; if (!s.wet) { if (s.hops > w.hops && !s.on) { if (v > 0.1) ice.hop(v); this.view.hop(i); } if (s.on && !w.on) { const deep = s.f > w.f; if (v > 0.1) ice[deep ? 'floor' : 'land'](v); this.view.land(s.x, s.y, s.z, deep); } } w.on = s.on; w.f = s.f; w.hops = s.hops; }
   /** Our own people, tick by tick, up to now. */
   move(now) {
-    const S = this.S, L = this.L, to = Math.floor(now); if (to - this.ran > 45) this.ran = to - 45; // the phone was busy with something else: the clock did not wait
+    const S = this.S, L = this.L, to = Math.floor(now), t = performance.now(); if (to - this.ran > 4 * TPS && t - (this.woke = this.woke || t) < 60) return; this.woke = 0; // after a sleep the referee turns back the clock, if this is his phone: wait for that, or we fall through ice that is still there
+    if (to - this.ran > 45) this.ran = to - 45; // the phone was busy with something else: the clock did not wait
     const all = this.men.filter(Boolean).map((k) => (this.own.includes(this.men.indexOf(k)) ? k.p : k.s)).filter((s) => s.x !== undefined); while (this.ran < to) {
       const at = ++this.ran; for (const i of this.own) {
         const k = this.men[i], p = k.p, q = S.players[i]; if (p.wet || k.wet) continue; let w = this.want(i, at); const hop = w.hop; if (this.helper.has(q.id) || q.assist) { w = careful(p, w, L, this.gone, at); w.hop = hop; } const ev = run(p, w, L, this.gone, at); nudge(p, all.filter((o) => o !== p));

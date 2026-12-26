@@ -13,19 +13,27 @@ const TAP = 240, SLOP = 13, EARLY = 14; // a touch that is short and still is a 
 const SEND = 28, NTH = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`, names = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 export const GOOD = { pudding: ['Heavy pudding!', 'nobody pushes you around'], spikes: ['Spikes!', 'no more slipping'], glove: ['Boxing glove!', 'your next bump sends them flying'], gust: ['Whoosh!', 'everybody else is blown away'] };
+const LOOK = '<svg viewBox="0 0 48 48"><path class="f" d="M9 39c1-6 3-9 7-11l5 5c-2 4-6 5-12 6Z"/><path class="b" d="M15 27C18 14 27 7 41 7c0 14-7 23-20 26Z"/><circle class="w" cx="30" cy="18" r="3.6"/><path class="b" d="m16 26-8-1 7-8 7 1M22 32l1 8 8-7-1-7"/></svg><span>Dash</span>';
 const ONCE = { bump: 14, duck: 40, launch: 40, fell: 90, gift: 60, man: 12, ball: 24 }; // the film is made again and again: what happened in it is only heard once
 
+/** Bauble Bombers (js/bomb/play.js) is played on the same film with the same thumbs, and changes what is different there. */
 export class Bump extends Play {
+  static box = 'sled'; static sounds = sled; static button = ['Dash', LOOK]; static rest = THROW; static stick = 1;
+  static words = { go: 'Bump!', king: 'is king of the hill', still: 'Still standing!', gone: 'Everybody is off!' };
   constructor(view, send, on) {
     super(view, send, on); Object.assign(this, { S: null, L: null, F: null, men: [], own: [], fingers: new Map(), keys: new Set(), dashes: new Map(), ready: new Set(), heardOf: new Map(), shut: 0, ending: 0, closed: null, slid: false, dashed: false, said: '', slow: 0 });
-    const box = (this.box = el('div', '')); box.id = 'sled'; box.hidden = true; $('hud').append(box);
-    const b = (this.dashEl = el('button', 'sl-dash')); b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 48 48"><path class="f" d="M9 39c1-6 3-9 7-11l5 5c-2 4-6 5-12 6Z"/><path class="b" d="M15 27C18 14 27 7 41 7c0 14-7 23-20 26Z"/><circle class="w" cx="30" cy="18" r="3.6"/><path class="b" d="m16 26-8-1 7-8 7 1M22 32l1 8 8-7-1-7"/></svg><span>Dash</span>'; b.setAttribute('aria-label', 'Dash'); b.hidden = true; box.append(b);
+    const box = (this.box = el('div', '')); box.id = this.constructor.box; box.hidden = true; $('hud').append(box);
+    const b = (this.dashEl = el('button', 'sl-dash')); b.type = 'button'; b.innerHTML = this.constructor.button[1]; b.setAttribute('aria-label', this.constructor.button[0]); b.hidden = true; box.append(b);
     this.pads = [0, 1, 2, 3].map(() => { const p = el('div', 'sl-pad'), k = el('i', ''), n = el('b', ''); p.append(k, n); p.hidden = true; box.append(p); return { p, k, n }; });
     this.hint = el('div', 'sl-hint'); this.hint.append(el('u', ''), el('i', '')); this.hint.hidden = true; box.append(this.hint);
     this.cardEl = el('div', 'sl-card'); this.cardEl.hidden = true; box.append(this.cardEl); this.bind();
   }
   enter() { super.enter(); this.box.hidden = false; }
-  leave() { super.leave(); this.S = this.F = null; this.fingers.clear(); this.keys.clear(); setHurry(1); sled.slide(0); this.box.hidden = this.cardEl.hidden = this.hint.hidden = true; for (const { p } of this.pads) p.hidden = true; $('chips').replaceChildren(); $('status').hidden = $('clock').hidden = true; }
+  leave() { super.leave(); this.S = this.F = null; this.fingers.clear(); this.keys.clear(); setHurry(1); this.hush(); this.box.hidden = this.cardEl.hidden = this.hint.hidden = true; for (const { p } of this.pads) p.hidden = true; $('chips').replaceChildren(); $('status').hidden = $('clock').hidden = true; }
+  hush() { sled.slide(0); }
+  /** The mountain of this round, and its film. */
+  land(M) { return mountain(M.top, M.on.length, M.seed); }
+  reel(M) { return new Tape(this.L, M.spots, M.players.map((p) => ({ mass: massOf(p.boost), assist: p.assist })), M.slip / 1000); }
   speaker() { return [...this.seats].find((id) => this.S && this.S.players.some((p) => p.id === id)) || null; }
 
   // ---------- what the referee says ----------
@@ -45,7 +53,7 @@ export class Bump extends Play {
     const M = JSON.parse(JSON.stringify(m.M)) /* on the referee's own phone this would otherwise change by itself */, was = this.S, same = was && was.n === M.n && !!this.F, seen = same && this.view.made === M.n, at = performance.now(); this.until = m.left ? at + m.left : 0; this.ready = new Set(m.ready); this.S = M; this.hold = m.w ? { at: m.clock, who: m.w } : null;
     if (seen && (m.t === 'card' || m.t === 'over')) { const ended = was.phase === 'card' || was.phase === 'over'; this.closed = m.t; this.hold = null; this.fingers.clear(); this.final(m); if (ended) return this.finishUp(); this.ending = 1.7; this.praise(); this.chips(); this.status(); this.layout(); return; }
     this.own = this.demo ? [] : M.on.filter((i) => this.seats.has(M.players[i].id)); this.wait = m.t === 'start';
-    if (!same) { this.L = mountain(M.top, M.on.length, M.seed); this.F = new Phone(new Tape(this.L, M.spots, M.players.map((p) => ({ mass: massOf(p.boost), assist: p.assist })), M.slip / 1000), this.own, { clock: m.clock, at }); this.men = M.players.map((p, i) => (M.spots[i] ? { i, x: 0, z: 0, vx: 0, vz: 0 } : null)); this.heardOf.clear(); this.fingers.clear(); this.dashes.clear(); this.balls = []; this.threw = -THROW; this.slow = 0; this.warned = false; this.outs = new Set(); this.told = 0; this.fell = new Set(); }
+    if (!same) { this.L = this.land(M); this.F = new Phone(this.reel(M), this.own, { clock: m.clock, at }); this.men = M.players.map((p, i) => (M.spots[i] ? { i, x: 0, z: 0, vx: 0, vz: 0 } : null)); this.heardOf.clear(); this.fingers.clear(); this.dashes.clear(); this.balls = []; this.threw = -this.constructor.rest; this.slow = 0; this.warned = false; this.outs = new Set(); this.told = 0; this.fell = new Set(); }
     const F = this.F; if (!same || m.s !== this.start) this.set(m.clock, m.s); for (const b of m.balls) if (!F.T.balls.some((q) => q.at === b.at && q.i === b.i)) this.coming(b, true);
     if (M.phase === 'card' || M.phase === 'over') this.final(m); else { F.fresh = -1; F.T.base.t = -1; F.ran = Math.max(m.b[0], Math.min(F.ran, m.b[0] + 90)); F.hear(m, at); F.ev.length = 0; } // believe the referee, whatever we thought
     F.T.base.s.forEach((p, i) => { if (p && p.fell) this.outs.add(i); });
@@ -81,16 +89,20 @@ export class Bump extends Play {
   bind() {
     const cv = this.view.canvas, live = () => this.active && !this.demo && this.S && !this.closed, up = (e, off) => { const q = this.fingers.get(e.pointerId); if (!q) return; this.fingers.delete(e.pointerId); if (off || q.done || q.far >= SLOP || e.timeStamp - q.t > TAP) return; let to = null; if (this.own.length === 1) { const a = this.view.pick(e.clientX, e.clientY), m = this.men[q.i]; if (a && m && Math.hypot(a.x - m.x, a.z - m.z) > 0.8) to = [a.x - m.x, a.z - m.z]; } this.dash(q.i, to); };
     cv.addEventListener('pointerdown', (e) => {
-      if (!live()) return; $('emotes').hidden = true; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } const i = this.zone(e.clientX, e.clientY); if (i === undefined) return; if (this.own.length === 1 && this.outs.has(i)) return this.lob(e.clientX, e.clientY);
+      if (!live()) return; $('emotes').hidden = true; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } const i = this.zone(e.clientX, e.clientY); if (i === undefined) return; if (this.outs.has(i) && this.lobs(i)) return this.lob(e.clientX, e.clientY, i);
       const second = [...this.fingers.values()].some((q) => q.i === i && !q.done); this.fingers.set(e.pointerId, { i, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, at: performance.now(), far: 0, done: second }); if (second) this.dash(i); // one thumb steers already: the other one dashes at once
     });
-    cv.addEventListener('pointermove', (e) => { const q = this.fingers.get(e.pointerId); if (!q || q.done) return; q.x = e.clientX; q.y = e.clientY; const dx = q.x - q.ox, dy = q.y - q.oy, d = Math.hypot(dx, dy); q.far = Math.max(q.far, d); if (d > TRAIL) { q.ox = q.x - (dx / d) * TRAIL; q.oy = q.y - (dy / d) * TRAIL; } });
+    cv.addEventListener('pointermove', (e) => { const q = this.fingers.get(e.pointerId); if (!q || q.done) return; q.x = e.clientX; q.y = e.clientY; const dx = q.x - q.ox, dy = q.y - q.oy, d = Math.hypot(dx, dy); q.far = Math.max(q.far, d); this.trail(q, dx, dy, d); });
     cv.addEventListener('pointerup', (e) => up(e)); for (const n of ['pointercancel', 'lostpointercapture']) cv.addEventListener(n, (e) => up(e, true));
     this.dashEl.addEventListener('pointerdown', (e) => { e.preventDefault(); if (live()) { this.dash(this.own[0]); this.dashEl.classList.add('on'); } }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) this.dashEl.addEventListener(n, () => this.dashEl.classList.remove('on')); this.dashEl.addEventListener('click', (e) => { if (!e.detail && live()) this.dash(this.own[0]); this.dashEl.blur(); });
     window.addEventListener('keydown', (e) => { if (!live() || /INPUT/.test(e.target.tagName || '') || !/^(Arrow|Space|Enter|Shift|Key[WASD])/.test(e.code)) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); const two = this.own.length > 1; if (e.code === 'Space') this.dash(this.own[two ? 1 : 0]); else if (two && /^(Enter|ShiftRight)$/.test(e.code)) this.dash(this.own[0]); });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => { this.keys.clear(); this.fingers.clear(); });
     window.addEventListener('resize', () => { if (this.active && this.S) { this.view.face(this.L); this.layout(); } });
   }
+  /** Whoever is out throws something at the place that is tapped, unless the phone is shared: then everybody taps everywhere. */
+  lobs() { return this.own.length === 1; }
+  /** The middle of the thumb comes along when the thumb goes far. */
+  trail(q, dx, dy, d) { if (d > TRAIL) { q.ox = q.x - (dx / d) * TRAIL; q.oy = q.y - (dy / d) * TRAIL; } }
   /** Which way one of ours leans, and how hard. */
   lean(i) {
     let x = 0, y = 0; for (const q of this.fingers.values()) if (q.i === i && !q.done) { const dx = q.x - q.ox, dy = q.y - q.oy, d = Math.hypot(dx, dy); if (d > DEAD) { const v = Math.min(1, 0.15 + (0.85 * (d - DEAD)) / (FULL - DEAD)); x = (dx / d) * v; y = (dy / d) * v; } }
@@ -109,7 +121,7 @@ export class Bump extends Play {
   // ---------- every frame ----------
   frame(dt) {
     const S = this.S; if (!S) return this.view.frame(dt, {}); if (this.fresh && !--this.fresh) { this.view.settle(); this.here(); } const F = this.F, at = performance.now(); if (!this.closed && !this.hold && !this.wait) F.sync(at, F.tick(at) < -30); const now = this.now(), ms = this.clock();
-    if (this.beeps && ms < 0 && Math.ceil(-ms / 1000) < this.beeps) { this.beeps = Math.ceil(-ms / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); sled.count(); } } if (this.beeps && ms >= 0 && !this.fresh) { this.beeps = 0; if (ms < 1500) { this.banner('Bump!', ''); sled.go(); } this.status(); }
+    if (this.beeps && ms < 0 && Math.ceil(-ms / 1000) < this.beeps) { this.beeps = Math.ceil(-ms / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); this.constructor.sounds.count(); } } if (this.beeps && ms >= 0 && !this.fresh) { this.beeps = 0; if (ms < 1500) { this.banner(this.constructor.words.go, ''); this.constructor.sounds.go(); } this.status(); }
     if (now >= 0 && !this.closed) F.run(at, (i, t, late) => this.press(i, t, late)); F.ease(dt); if (!this.closed) this.speak(at);
     this.events(now); const g = this.picture(dt, now, at); this.view.frame(dt, g); this.sticks(); this.noise(g, now);
     if (this.ending > 0 && (this.ending -= dt) <= 0) this.finishUp(); if (this.told !== undefined && at - this.told > 200) { this.told = at; this.status(); if (!this.cardEl.hidden) this.foot(true); }
@@ -162,25 +174,30 @@ export class Bump extends Play {
     const S = this.S, solo = this.own.length === 1, alive = solo && this.playing(this.own[0]); this.dashEl.hidden = !alive; this.box.classList.toggle('many', this.own.length > 1); $('clock').hidden = true; $('round').textContent = `Round ${S.r + 1}/${S.rounds}`;
     this.pads.forEach(({ p, n: name }, k) => { const i = this.own[k], on = i !== undefined && this.playing(i); p.hidden = !on; if (!on) return; const q = S.players[i]; p.style.setProperty('--c', css(COLORS[q.color % 8].hex)); name.textContent = solo ? '' : q.name; p.classList.toggle('solo', solo); });
   }
-  /** The ring under your thumb, and how long until the next dash. */
+  /** How long until the next dash. */
+  gauge() { const c = this.F.T.now.s[this.own[0]].cool, k = c <= 0 ? 1 : 1 - Math.min(c, COOL) / COOL, s = k.toFixed(2); if (s !== this.filled) { this.filled = s; this.dashEl.style.setProperty('--k', s); this.dashEl.classList.toggle('full', k >= 1); } }
+  /** The ring under your thumb. */
   sticks() {
-    const solo = this.own.length === 1, alive = solo && this.playing(this.own[0]); if (alive === this.dashEl.hidden) this.dashEl.hidden = !alive; if (alive) { const c = this.F.T.now.s[this.own[0]].cool, k = c <= 0 ? 1 : 1 - Math.min(c, COOL) / COOL, s = k.toFixed(2); if (s !== this.filled) { this.filled = s; this.dashEl.style.setProperty('--k', s); this.dashEl.classList.toggle('full', k >= 1); } }
-    this.pads.forEach(({ p, k }, n) => { const i = this.own[n]; if (p.hidden) return; if (i === undefined || !this.playing(i)) { p.hidden = true; return; } let f = null; for (const q of this.fingers.values()) if (q.i === i && !q.done) f = q; const on = !!f && (f.far > DEAD || performance.now() - f.at > 120), at = f && on ? [f.ox, f.oy] : solo ? null : this.rest(n); p.classList.toggle('on', on); p.style.visibility = at ? '' : 'hidden'; if (!at) return; p.style.transform = `translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px)`; let x = 0, y = 0; if (on) { const d = Math.hypot(f.x - f.ox, f.y - f.oy) || 1, v = Math.min(FULL, d); x = ((f.x - f.ox) / d) * v; y = ((f.y - f.oy) / d) * v; } k.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
+    const solo = this.own.length === 1, alive = solo && this.playing(this.own[0]), z = this.constructor.stick; if (alive === this.dashEl.hidden) this.dashEl.hidden = !alive; if (alive) this.gauge();
+    this.pads.forEach(({ p, k }, n) => { const i = this.own[n]; if (p.hidden) return; if (i === undefined || !this.playing(i)) { p.hidden = true; return; } let f = null; for (const q of this.fingers.values()) if (q.i === i && !q.done) f = q; const on = !!f && (f.far > DEAD || performance.now() - f.at > 120), at = f && on ? [f.ox, f.oy] : solo ? null : this.rest(n); p.classList.toggle('on', on); p.style.visibility = at ? '' : 'hidden'; if (!at) return; p.style.transform = `translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px)`; let x = 0, y = 0; if (on) { const d = Math.hypot(f.x - f.ox, f.y - f.oy) || 1, v = Math.min(FULL, d * z); x = ((f.x - f.ox) / d) * v; y = ((f.y - f.oy) / d) * v; } k.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
     const show = alive && !this.slid && !this.fingers.size && !matchMedia('(pointer: fine)').matches && this.now() > -170; if (this.hint.hidden === show) this.hint.hidden = !show;
   }
   chips() {
     const S = this.S; if (this.demo) return; const l = S.on.slice().sort((a, b) => S.scores[b] - S.scores[a] || a - b), box = $('chips'); box.replaceChildren(...l.map((i) => { const p = S.players[i], c = el('div', 'chip' + (this.own.includes(i) ? ' me' : '') + (this.outs.has(i) ? ' dead' : '')); c.style.setProperty('--c', css(COLORS[p.color % 8].hex)); c.style.setProperty('--hp', '100%'); c.append(el('span', '', S.scores[i]), el('b', '', p.name)); return c; }));
   }
   status() {
-    const S = this.S, e = $('status'); if (!S || this.demo) { e.hidden = true; return; } const solo = this.own.length === 1, me = solo ? this.own[0] : -1, on = this.own.some((i) => this.playing(i)), now = this.now(), wait = Math.ceil((this.threw + THROW - now) / TPS), keys = matchMedia('(pointer: fine)').matches; let text = '';
-    if (this.closed || !this.cardEl.hidden) text = ''; else if (this.hold && this.hold.who.length) text = `Waiting for ${names(this.hold.who.map((i) => S.players[i].name))}`; else if (on && !this.slid) text = this.own.length > 1 ? 'Drag in your corner to slide, tap to dash' : keys ? 'Arrow keys slide, space dashes' : 'Drag anywhere to slide'; else if (on && !this.dashed && now > 3 * TPS) text = this.own.length > 1 ? 'Tap in your corner to dash' : 'Dash! Bump them off the mountain';
-    else if (solo && this.outs.has(me) && now - this.F.T.now.s[me].fell > 1.8 * TPS && left(this.F.T.now) > 1) text = wait > 0 ? 'Making a new snowball…' : 'Tap the mountain to roll a snowball over it'; else if (!this.own.length && this.seats.size) text = S.players.some((p) => this.seats.has(p.id)) ? `Now: ${names(S.on.filter((i) => !S.players[i].bot).map((i) => S.players[i].name))}` : 'You are in the next round';
+    const S = this.S, e = $('status'); if (!S || this.demo) { e.hidden = true; return; } const solo = this.own.length === 1, me = solo ? this.own[0] : -1, on = this.own.some((i) => this.playing(i)), now = this.now(), wait = Math.ceil((this.threw + this.constructor.rest - now) / TPS); let text = '';
+    if (this.closed || !this.cardEl.hidden) text = ''; else if (this.hold && this.hold.who.length) text = `Waiting for ${names(this.hold.who.map((i) => S.players[i].name))}`; else if (on) text = this.teach(now);
+    else if (solo && this.outs.has(me) && now - this.F.T.now.s[me].fell > 1.8 * TPS && left(this.F.T.now) > 1) text = this.idle(wait); else if (!this.own.length && this.seats.size) text = S.players.some((p) => this.seats.has(p.id)) ? `Now: ${names(S.on.filter((i) => !S.players[i].bot).map((i) => S.players[i].name))}` : 'You are in the next round';
     if (text !== this.said) { this.said = text; e.textContent = text; } e.hidden = !text; e.classList.toggle('sl-high', solo ? !this.dashEl.hidden : on && window.innerHeight > window.innerWidth); this.dashEl.classList.toggle('try', on && !this.dashed && this.slid && now > 3 * TPS);
   }
+  /** What somebody who has not done it yet should know, and what whoever is out can do. */
+  teach(now) { const two = this.own.length > 1, keys = matchMedia('(pointer: fine)').matches; if (!this.slid) return two ? 'Drag in your corner to slide, tap to dash' : keys ? 'Arrow keys slide, space dashes' : 'Drag anywhere to slide'; return !this.dashed && now > 3 * TPS ? (two ? 'Tap in your corner to dash' : 'Dash! Bump them off the mountain') : ''; }
+  idle(wait) { return wait > 0 ? 'Making a new snowball…' : 'Tap the mountain to roll a snowball over it'; }
   /** Who is still up there. */
   praise() {
-    const S = this.S, l = S.last, most = Math.max(...l.on.map((i) => S.got[i])), best = l.on.filter((i) => S.got[i] === most), up = l.on.filter((i) => !l.fell[i]); for (const i of up) this.view.cheer(i); if (this.demo) return; setHurry(1);
-    if (up.length === 1) this.banner(`${S.players[up[0]].name} is king of the hill!`, ''); else if (up.length) this.banner('Still standing!', names(up.map((i) => S.players[i].name))); else this.banner('Everybody is off!', best.length < l.on.length ? `${names(best.map((i) => S.players[i].name))} did best` : ''); if (up.some((i) => this.own.includes(i)) || !this.own.length) sfx.tada(); else sfx.lock(); this.layout();
+    const S = this.S, l = S.last, most = Math.max(...l.on.map((i) => S.got[i])), best = l.on.filter((i) => S.got[i] === most), up = l.on.filter((i) => !l.fell[i]), W = this.constructor.words; for (const i of up) this.view.cheer(i); if (this.demo) return; setHurry(1);
+    if (up.length === 1) this.banner(`${S.players[up[0]].name} ${W.king}!`, ''); else if (up.length) this.banner(W.still, names(up.map((i) => S.players[i].name))); else this.banner(W.gone, best.length < l.on.length ? `${names(best.map((i) => S.players[i].name))} did best` : ''); if (up.some((i) => this.own.includes(i)) || !this.own.length) sfx.tada(); else sfx.lock(); this.layout();
   }
   finishUp() {
     const S = this.S; if (!S) return; if (this.closed === 'card') return this.showCard(); if (this.closed !== 'over') return; this.closed = 'done'; const best = Math.max(...S.scores), top = S.players.filter((_, i) => S.scores[i] === best); this.banner(top.length > 1 ? 'A tie!' : `${top[0].name} wins!`, many(best, 'point')); if (!this.demo) sfx.win(); this.view.party(); setTimeout(() => { if (this.S === S) this.on.over(); }, 1700);
@@ -188,15 +205,16 @@ export class Bump extends Play {
   showCard() {
     if (this.demo) return; $('banner').hidden = true; $('toasts').replaceChildren(); const S = this.S, l = S.last, sheet = el('div', 'sheet'), t = el('table', ''), order = S.players.map((_, i) => i).sort((a, b) => S.scores[b] - S.scores[a] || a - b), up = l.on.filter((i) => !l.fell[i]), most = Math.max(...l.on.map((i) => S.got[i])), best = up.length === 1 ? up : l.on.filter((i) => S.got[i] === most); this.status();
     for (const i of order) { const p = S.players[i], r = el('tr', this.seats.has(p.id) ? 'mine' : ''), th = el('th', '', p.name), was = l.on.includes(i); r.style.setProperty('--c', css(COLORS[p.color % 8].hex)); r.append(th, el('td', 'why', !was ? '' : (l.ko[i] ? '💥'.repeat(Math.min(3, l.ko[i])) + (l.ko[i] > 3 ? l.ko[i] : '') : '') + (l.fell[i] ? '' : '👑')), el('td', 'got', was && S.got[i] ? `+${S.got[i]}` : ''), el('td', 'sum', String(S.scores[i]))); t.append(r); }
-    sheet.append(el('h2', '', best.length === l.on.length ? 'All at once!' : best.length === 1 ? `${S.players[best[0]].name} ${l.fell[best[0]] ? 'did best' : 'is king of the hill'}` : `${names(best.map((i) => S.players[i].name))} share it`), t); this.footEl = el('div', 'sl-foot'); sheet.append(this.footEl); this.cardEl.replaceChildren(sheet); if (this.cardEl.hidden) this.cardAt = performance.now(); this.cardEl.hidden = false; this.footed = ''; this.foot();
+    sheet.append(el('h2', '', best.length === l.on.length ? 'All at once!' : best.length === 1 ? `${S.players[best[0]].name} ${l.fell[best[0]] ? 'did best' : this.constructor.words.king}` : `${names(best.map((i) => S.players[i].name))} share it`), t); this.footEl = el('div', 'sl-foot'); sheet.append(this.footEl); this.cardEl.replaceChildren(sheet); if (this.cardEl.hidden) this.cardAt = performance.now(); this.cardEl.hidden = false; this.footed = ''; this.foot();
   }
   foot(tick) {
     if (this.cardEl.hidden || !this.footEl) return; const S = this.S, ids = S.players.filter((p) => this.seats.has(p.id)).map((p) => p.id), left1 = this.until ? Math.max(0, Math.ceil((this.until - performance.now()) / 1000)) : 0, done = ids.length > 0 && ids.every((id) => this.ready.has(id)), last = S.h + 1 >= S.groups.length, next = last ? (S.groups.length > 1 ? `Round ${S.r + 2}` : 'Next round') : `Next: ${names(S.groups[S.h + 1].filter((i) => !S.players[i].bot).map((i) => S.players[i].name))}`, key = `${done}${ids.length}${next}`;
     if (key !== this.footed) { this.footed = key; this.secs = el('small', ''); if (!ids.length) this.footEl.replaceChildren(this.secs); else if (done) this.footEl.replaceChildren(el('p', '', 'Waiting for the others…'), this.secs); else { const b = el('button', 'big green', next); b.type = 'button'; b.onclick = (e) => { if (e.timeStamp - this.cardAt < 400) return; /* that was still meant for the sled */ sfx.tap(); for (const id of ids) this.send(id, { t: 'ready', n: S.n }); this.ready = new Set([...this.ready, ...ids]); this.foot(); }; this.footEl.replaceChildren(b, this.secs); } } else if (!tick) return; this.secs.textContent = left1 ? `goes on in ${left1} s` : '';
   }
+  /** For the results: who got the most of what. */
+  awards(k, t, h) { const aw = []; if (k) aw.push(['Best bumper', k[1], `bumped off ${k[0]}`]); if (t) aw.push(['Longest on top', t[1], `${Math.round(t[0] / TPS)} seconds`]); if (h && h[0] > 9) aw.push(['Bumper car', h[1], many(h[0], 'bump')]); return aw; }
   summary() {
-    const S = this.S, l = S.players.map((p, i) => ({ p, i, score: S.scores[i], note: S.wins[i] ? `${many(S.wins[i], 'round')} won` : '' })).sort((a, b) => b.score - a.score), top = l.filter((r) => r.score === l[0].score), aw = [], most = (key) => { const q = S.players.map((p, i) => [S[key][i], p]).sort((a, b) => b[0] - a[0]); return q[0][0] > 0 && (!q[1] || q[0][0] > q[1][0]) ? q[0] : null; }, k = most('kos'), t = most('time'), h = most('hits');
-    if (k) aw.push(['Best bumper', k[1], `bumped off ${k[0]}`]); if (t) aw.push(['Longest on top', t[1], `${Math.round(t[0] / TPS)} seconds`]); if (h && h[0] > 9) aw.push(['Bumper car', h[1], many(h[0], 'bump')]);
-    return { title: top.length > 1 ? (top.length === l.length ? 'A tie!' : `${names(top.map((r) => r.p.name))} share it!`) : `${top[0].p.name} wins!`, rows: l.map(({ p, note, score }) => ({ p, note, score })), awards: aw, again: null };
+    const S = this.S, l = S.players.map((p, i) => ({ p, i, score: S.scores[i], note: S.wins[i] ? `${many(S.wins[i], 'round')} won` : '' })).sort((a, b) => b.score - a.score), top = l.filter((r) => r.score === l[0].score), most = (key) => { const q = S.players.map((p, i) => [S[key][i], p]).sort((a, b) => b[0] - a[0]); return q[0][0] > 0 && (!q[1] || q[0][0] > q[1][0]) ? q[0] : null; };
+    return { title: top.length > 1 ? (top.length === l.length ? 'A tie!' : `${names(top.map((r) => r.p.name))} share it!`) : `${top[0].p.name} wins!`, rows: l.map(({ p, note, score }) => ({ p, note, score })), awards: this.awards(most('kos'), most('time'), most('hits')), again: null };
   }
 }

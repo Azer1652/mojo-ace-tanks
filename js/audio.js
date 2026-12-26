@@ -38,7 +38,7 @@ export function setSound(on) { sound.on = on; if (ctx) { out.gain.setTargetAtTim
 function wake() { if (ctx.state !== 'running' && document.visibilityState !== 'hidden') { const p = ctx.resume(); if (p) p.catch(() => {}); } }
 
 // ---------- which files ----------
-const FILES = { tanks: 'tanks', race: 'race', kart: 'race', rally: 'race', golf: 'golf', box: 'box', yule: 'yule', curl: 'curl', ice: 'ice', drop: 'drop', sled: 'sled', stack: 'stack', snow: 'snow' };
+const FILES = { tanks: 'tanks', race: 'race', kart: 'race', rally: 'race', golf: 'golf', box: 'box', yule: 'yule', curl: 'curl', ice: 'ice', drop: 'drop', sled: 'sled', bomb: 'bomb', stack: 'stack', snow: 'snow' };
 let game = null, also = null;
 /** Which game is up: fetches its sounds and lets go of those of the others. */
 export function pack(kind) { if (FILES[kind] === game) return; game = FILES[kind] || null; also = null; keep(files()); fetchAll(); }

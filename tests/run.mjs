@@ -37,7 +37,7 @@ const NODE = process.execPath, LIVE = 'chromium chromium firefox', LAB = ['--exp
 function command({ name, kind }, lane) {
   const [what, ...rest] = name.split(' '), screen = (cmd) => (process.platform === 'linux' ? ['xvfb-run', '-a', '-n', String(100 + lane * 10), ...cmd] : cmd), port = 4450 + lane * 10;
   if (what === 'rules') return { cmd: ['npm', 'test'] }; if (what === 'engines') return { cmd: [NODE, 'tests/engines.mjs', rest[0]] };
-  if (what === 'evening') return { cmd: [NODE, ...LAB, String(+rest[2] + (process.env.GITHUB_RUN_NUMBER || 0) * 1000), rest[1] === 'yule' ? '6' : '12', rest[0], rest[1]] }; // other evenings every time
+  if (what === 'evening') return { cmd: [NODE, ...LAB, String(+rest[2] + (process.env.GITHUB_RUN_NUMBER || 0) * 1000), { yule: '6', bomb: '4' }[rest[1]] || '12', rest[0], rest[1]] }; // other evenings every time
   if (what === 'webkit') return { cmd: screen([NODE, 'tests/webkit.e2e.cjs', rest[0], String(port)]) };
   if (what === 'relay') return { cmd: screen([NODE, 'tests/live.e2e.cjs', BASE, ...rest[0].split(',')]), env: { RELAY: '1', GAMES: rest[1], DRIVER: String(port) } };
   if (what === 'live') return { cmd: screen([NODE, 'tests/live.e2e.cjs', BASE, ...LIVE.split(' ')]), env: { GAMES: rest[0] } };
