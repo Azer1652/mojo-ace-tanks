@@ -292,7 +292,7 @@ export const GAMES = {
       ['ghosts', 'If you are out', [[1, 'Throw baubles'], [0, 'Watch']]],
     ],
     tips: ['Everybody walks around on a board full of presents. The last one standing wins the round.',
-      ['Walk', 'by dragging a thumb, anywhere on the screen.'],
+      ['Walk', 'with the four arrows. You can slide your thumb from one to the next, and between two of them you turn at the first corner. On a shared phone everybody drags a thumb in their own corner.'],
       ['Lay a bauble', 'with the button, a second finger or a quick tap. After two seconds it bursts, in four directions. Get around a corner before it does!'],
       ['Presents burst open,', 'and more than half of them have something in them. Walk over it to pick it up.'],
       ['Make it bigger:', 'every golden bauble you find makes yours bigger, and the blast reaches one square further. Another one lets you lay more baubles at once.'],

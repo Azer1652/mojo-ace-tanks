@@ -90,7 +90,7 @@ export class Bump extends Play {
     const cv = this.view.canvas, live = () => this.active && !this.demo && this.S && !this.closed, up = (e, off) => { const q = this.fingers.get(e.pointerId); if (!q) return; this.fingers.delete(e.pointerId); if (off || q.done || q.far >= SLOP || e.timeStamp - q.t > TAP) return; let to = null; if (this.own.length === 1) { const a = this.view.pick(e.clientX, e.clientY), m = this.men[q.i]; if (a && m && Math.hypot(a.x - m.x, a.z - m.z) > 0.8) to = [a.x - m.x, a.z - m.z]; } this.dash(q.i, to); };
     cv.addEventListener('pointerdown', (e) => {
       if (!live()) return; $('emotes').hidden = true; try { cv.setPointerCapture(e.pointerId); } catch { /* it has already gone */ } const i = this.zone(e.clientX, e.clientY); if (i === undefined) return; if (this.outs.has(i) && this.lobs(i)) return this.lob(e.clientX, e.clientY, i);
-      const second = [...this.fingers.values()].some((q) => q.i === i && !q.done); this.fingers.set(e.pointerId, { i, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, at: performance.now(), far: 0, done: second }); if (second) this.dash(i); // one thumb steers already: the other one dashes at once
+      const q = { i, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, at: performance.now(), far: 0, done: false }; q.done = this.second(q); this.fingers.set(e.pointerId, q); if (q.done) this.dash(i);
     });
     cv.addEventListener('pointermove', (e) => { const q = this.fingers.get(e.pointerId); if (!q || q.done) return; q.x = e.clientX; q.y = e.clientY; const dx = q.x - q.ox, dy = q.y - q.oy, d = Math.hypot(dx, dy); q.far = Math.max(q.far, d); this.trail(q, dx, dy, d); });
     cv.addEventListener('pointerup', (e) => up(e)); for (const n of ['pointercancel', 'lostpointercapture']) cv.addEventListener(n, (e) => up(e, true));
@@ -99,6 +99,8 @@ export class Bump extends Play {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code)); window.addEventListener('blur', () => { this.keys.clear(); this.fingers.clear(); });
     window.addEventListener('resize', () => { if (this.active && this.S) { this.view.face(this.L); this.layout(); } });
   }
+  /** A finger comes down: does one thumb steer already? Then this one dashes at once. */
+  second(q) { return [...this.fingers.values()].some((f) => f.i === q.i && !f.done); }
   /** Whoever is out throws something at the place that is tapped, unless the phone is shared: then everybody taps everywhere. */
   lobs() { return this.own.length === 1; }
   /** The middle of the thumb comes along when the thumb goes far. */

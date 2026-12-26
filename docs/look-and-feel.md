@@ -5,6 +5,7 @@
 These come from people who played, and complained.
 
 - **One finger, anywhere.** To steer or to look around, a finger works anywhere on the screen. Only a finger that starts on a thing itself pulls that thing, such as the ball in Mini golf.
+- **Except where you can only go four ways.** In Bauble Bombers a thumb that you drag had to guess the way, and went wrong at corners. So the owner asked for four arrows (`js/bomb/pad.js`): the place of the thumb counts, not how far it moved. Only on a shared phone, where there is no room for them, everybody still drags.
 - **Turning and zooming stay apart.** One finger turns the view, and a pinch only zooms. (Only in the tanks, the first game, do two fingers do both.)
 - **One sign for one thing.** Two arrows that mean different things confuse everybody. One line that shows the real way is enough.
 - **Nothing special unless asked.** A curling stone goes straight on until you choose a bend. Help for beginners is a choice in the lobby (`assist`), and so is the handicap (`boost`).
