@@ -21,6 +21,7 @@ import { wish, memory, SKILL } from '../js/ice/bot.js';
 import { mind, steer, SKILL as FLYING } from '../js/drop/bot.js';
 import { inSack } from '../js/drop/sim.js';
 import * as sledBot from '../js/sled/bot.js';
+import * as bombBot from '../js/bomb/bot.js';
 
 const NAMES = ['Host', 'Gran', 'Tom', 'Lotte', 'Wim', 'Sofie', 'Bob', 'Ann'];
 const LEVEL = { calm: 0, rough: 1, storm: 2.5 };
@@ -94,6 +95,16 @@ const drop = {
   },
 };
 
+const bomb = {
+  name: 'Bauble Bombers', id: (M) => M.id, step: (h) => `${h.M.n}:${h.phase}:${h.T ? h.T.base.s.map((p) => (p ? (p.fell ? 1 : 0) : '')).join('') + ':' + Math.floor(h.T.base.t / 240) : ''}:${[...h.ready]}`, state: (h) => h.M,
+  set: (set, pick) => { set('Rounds', pick(['3', '3', '5'])); set('Snow falls after', pick(['1 min', '1½ min', '2½ min'])); set('Board', pick(['Another one every round', 'Town Square', 'Frozen Pond', 'Toy Workshop', 'Rooftops'])); },
+  /** Everybody on this phone walks and lays baubles like a sleepy elf, and those who are out throw one onto the board now and then. */
+  play: (g, R) => {
+    const S = g.S; if (!S || !g.cardEl) return; if (!g.cardEl.hidden) { const b = g.cardEl.querySelectorAll('button')[0]; if (b && R() < 0.05) b.click(); return; }
+    if (!g.tame) { g.tame = new Map(); g.want = (i, at) => { const key = g.S.n + ':' + i; if (!g.tame.has(key)) g.tame.set(key, bombBot.memory()); return bombBot.wish(g.L, g.F.T.now, i, g.tame.get(key), bombBot.SKILL.easy, at, R, g.F.T.balls, false); }; }
+    if (g.own.some((i) => g.outs.has(i)) && R() < 0.02) g.lob(R() * 300, R() * 500, g.own.find((i) => g.outs.has(i)));
+  },
+};
 const sled = {
   name: 'Sled bumping', id: (M) => M.id, step: (h) => `${h.M.n}:${h.phase}:${h.T ? h.T.base.s.map((p) => (p ? (p.fell ? 1 : 0) : '')).join('') + ':' + Math.floor(h.T.base.t / 240) : ''}:${[...h.ready]}`, state: (h) => h.M,
   set: (set, pick) => { set('Rounds', pick(['3', '3', '5'])); set('The ice is', pick(['Frosty', 'Slippery', 'Like soap'])); set('Mountain', pick(['Another one every round', 'The Doughnut', 'The Two Humps', 'The Merry-go-round'])); },
@@ -129,7 +140,7 @@ const snow = {
     }
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, drop, sled, stack, snow };
+const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, drop, bomb, sled, stack, snow };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);

@@ -18,7 +18,7 @@ test('no test is forgotten', () => {
 });
 
 test('a new game tells old tabs to refresh, because they do not know it', () => {
-  assert.deepEqual({ games: GAMES.length, PROTOCOL }, { games: 12, PROTOCOL: 19 }, 'one more game? Then add one to PROTOCOL in js/config.js, and to both numbers here');
+  assert.deepEqual({ games: GAMES.length, PROTOCOL }, { games: 13, PROTOCOL: 20 }, 'one more game? Then add one to PROTOCOL in js/config.js, and to both numbers here');
 });
 
 test('every game plays an evening before the site goes live, and all of them are counted', () => {

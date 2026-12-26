@@ -99,13 +99,15 @@ export class Scene3D {
   draw() { this.partMat.uniforms.px.value = this.dot(); this.r.render(this.scene, this.camera); }
   /** Waits until the graphics chip has really finished what it was asked to draw. */
   settle() { const gl = this.r.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+  /** Another resolution. That wipes the picture that was just made, so make it again at once: otherwise the screen would be black for a moment. */
+  redo() { this.resize(); this.draw(); }
   /** Lower the resolution if this phone cannot keep up. */
   adapt(dt) {
     this.jolts = dt > 0.09 ? (this.jolts || 0) + 1 : 0; if (this.jolts && this.jolts < 10) return; // one long wait says nothing, ten in a row do
     this.slow = lerp(this.slow, dt, this.jolts ? 0.3 : 0.03); this.settled = (this.settled || 0) + dt;
     const fine = this.slow < 0.027; if (this.settled < (this.jolts ? 1.2 : 3) || (fine && this.slow < (this.pace || 0.027))) return; // pace: a game that has to be quicker than that gives up sharpness and shadows sooner
     if (fine) this.thrift(gfx); else this.had = null;
-    if (gfx.ratio > 1) { gfx.ratio = Math.max(1, gfx.ratio - 0.35); this.resize(); } else if (gfx.shadows) this.sun.castShadow = gfx.shadows = false; else if (fine) return; else if (gfx.ratio > 0.7) { gfx.ratio = 0.7; this.resize(); } else if (!gfx.plain) { gfx.plain = true; this.scene.environment = null; this.hemi.intensity /= 0.62; } else if (gfx.ratio > 0.5 && this.slow > 0.06) { gfx.ratio = 0.5; this.resize(); }
+    if (gfx.ratio > 1) { gfx.ratio = Math.max(1, gfx.ratio - 0.35); this.redo(); } else if (gfx.shadows) this.sun.castShadow = gfx.shadows = false; else if (fine) return; else if (gfx.ratio > 0.7) { gfx.ratio = 0.7; this.redo(); } else if (!gfx.plain) { gfx.plain = true; this.scene.environment = null; this.hemi.intensity /= 0.62; } else if (gfx.ratio > 0.5 && this.slow > 0.06) { gfx.ratio = 0.5; this.redo(); }
     this.settled = 0;
   }
 

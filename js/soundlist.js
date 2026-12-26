@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38", "fort": "47a2105b"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38", "fort": "47a2105b", "bomb": "37edf595"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -417,5 +417,29 @@ export const SHEETS = {
     "elfdown": [0.316, 27.2091, 0.7062, 27.9853, 0.7062, 28.7615, 0.7042],
     "dugout": [0.374, 29.5357, 0.4563, 30.062, 0.4469],
     "rooster": [0.289, 30.579, 1.3868]
+  },
+  "bomb": {
+    "bombcount": [0.409, 0.25, 0.4861],
+    "bombgo": [0.597, 0.8061, 0.9795],
+    "bomblay": [0.465, 1.8556, 0.3666, 2.2922, 0.3621, 2.7243, 0.3619],
+    "bombgiant": [0.475, 3.1562, 1.3488],
+    "bombboom": [0.601, 4.575, 0.9538, 5.5988, 1.0219, 6.6907, 0.919],
+    "bombblast": [0.765, 7.6797, 1.8363],
+    "bombbox": [0.288, 9.586, 0.4977, 10.1537, 0.4612, 10.6849, 0.5039],
+    "bombshow": [0.131, 11.2588, 0.837],
+    "bombgot": [0.408, 12.1658, 0.9538, 13.1896, 0.9425],
+    "bombtreasure": [0.583, 14.202, 1.5124],
+    "bombyuck": [0.44, 15.7844, 0.9527],
+    "bombsave": [0.433, 16.8071, 1.2544],
+    "bombout": [0.307, 18.1315, 0.9695, 19.1711, 0.9905, 20.2315, 0.9792],
+    "bombkick": [0.75, 21.2807, 0.5702, 21.921, 0.5481, 22.539, 0.58],
+    "bombthud": [0.623, 23.189, 0.4336, 23.6926, 0.4313, 24.1939, 0.4031],
+    "bombhop": [0.334, 24.667, 0.8069],
+    "bombpop": [0.401, 25.5439, 0.6556],
+    "bombland": [0.949, 26.2695, 0.4892, 26.8287, 0.4948, 27.3935, 0.4501],
+    "bombtoss": [0.26, 27.9136, 0.8295],
+    "bombfizz": [0.257, 28.813, 0.4928, 29.3758, 0.4895],
+    "bombalarm": [0.515, 29.9353, 2.2776],
+    "bombfuse": [0.105, "loop", 32.3429, 1.4]
   }
 };

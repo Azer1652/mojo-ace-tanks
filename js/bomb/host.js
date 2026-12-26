@@ -9,11 +9,11 @@ export const THROW = 6 * TPS; // how often somebody who is out may throw a baubl
 
 export class BombHost extends SledHost {
   static kind = 'bomb'; static least = 2; static beat = 33;
-  static defaults = { waves: 3, board: 'random', secs: 90, ghosts: 1 };
+  static defaults = { waves: 3, board: 'random', bombSecs: 90, ghosts: 1 };
   static tops = BOARDS; static plain = 'square'; static icon = '💣'; static longest = 240 * TPS;
 
   plan() { return { rounds: this.set.waves, top: this.set.board }; }
-  extra() { return { secs: this.set.secs, ghosts: this.set.ghosts }; }
+  extra() { return { secs: this.set.bombSecs, ghosts: this.set.ghosts }; }
   make(M) { return board(M.top, M.on.length, M.seed, M.secs); }
   starts(L, n) { return places(L, n); }
   tape(L) { const M = this.M; return new Tape(L, M.spots, M.players.map((p) => ({ boost: p.boost, assist: p.assist })), 0, RULES); }

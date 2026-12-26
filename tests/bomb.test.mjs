@@ -128,7 +128,7 @@ test('rubbish from a phone does nothing, and only whoever is out throws, now and
   } finally { t.end(); }
 });
 test('late arrivals play from the next round, a reload starts the round again, and whoever comes when it is over sees the results', () => {
-  const t = table(['Ann', 'Bob'], { net: true, set: { secs: 60 } }); let s; try {
+  const t = table(['Ann', 'Bob'], { net: true, set: { bombSecs: 60 } }); let s; try {
     t.host.start(); t.on(9000); t.host.late(t.host.add({ id: 'Zoe', name: 'Zoe', color: 3, hat: 1 })); t.on(400000, () => { if (t.host.M.r === 1 && !s && t.host.phase === 'play') { const M = t.host.M; assert.equal(M.on.length, 3); assert.equal(M.players[2].name, 'Zoe'); s = saved(t.host); t.host.phase = 'over'; } }); assert.ok(s);
   } finally { t.end(); }
   let v; const u = table([], { net: true, saved: JSON.parse(JSON.stringify(s)) }); try { assert.equal(u.host.phase, 'grid'); assert.equal(u.host.M.r, 1); assert.notEqual(u.host.M.n, s.snap.M.n); assert.deepEqual(u.host.M.scores, s.snap.M.scores); assert.equal(u.host.M.top, s.snap.M.top); u.on(400000); assert.equal(u.host.phase, 'over'); const got = []; u.host.catchUp({ send: (m) => got.push(m) }); assert.equal(got[0].t, 'snap'); assert.equal(got[0].M.phase, 'over'); v = saved(u.host); } finally { u.end(); }
@@ -136,7 +136,7 @@ test('late arrivals play from the next round, a reload starts the round again, a
 });
 test('together on one phone everybody starts on the side where they sit, and six people play in two groups', () => {
   const side = { 2: [[-1, 1], [1, -1]], 4: [[-1, 1], [1, 1], [-1, -1], [1, -1]] }; for (const top of KEYS) for (const n of [2, 4]) { const t = table(['a', 'b', 'c', 'd'].slice(0, n), { set: { board: top } }), h = t.host; try { h.start(); const M = h.M, L = h.L; assert.equal(new Set(M.spots.map((p) => `${p.x},${p.z}`)).size, n); M.spots.forEach((p, i) => { const [x, z] = side[n][i]; assert.ok((p.x - (L.W - 1) / 2) * x + (p.z - (L.H - 1) / 2) * z > 0, `${top}: ${i} of ${n} at ${p.x}, ${p.z}`); }); } finally { t.end(); } }
-  const t = table(['a', 'b', 'c', 'd', 'e', 'f'], { set: { waves: 1, secs: 60 } }), h = t.host; try { h.start(); t.on(120000); assert.equal(h.phase, 'card'); assert.equal(h.M.on.length, 3); const on = h.M.on.slice(); h.hear('a', { t: 'ready', n: h.M.n }); t.on(1000); assert.equal(h.M.h, 1); assert.ok(!h.M.on.some((i) => on.includes(i))); t.on(120000); assert.equal(h.phase, 'over'); } finally { t.end(); }
+  const t = table(['a', 'b', 'c', 'd', 'e', 'f'], { set: { waves: 1, bombSecs: 60 } }), h = t.host; try { h.start(); t.on(120000); assert.equal(h.phase, 'card'); assert.equal(h.M.on.length, 3); const on = h.M.on.slice(); h.hear('a', { t: 'ready', n: h.M.n }); t.on(1000); assert.equal(h.M.h, 1); assert.ok(!h.M.on.some((i) => on.includes(i))); t.on(120000); assert.equal(h.phase, 'over'); } finally { t.end(); }
 });
 test('when only elves are left, nobody has to sit and watch until the end, and no phone stands still for it', () => {
   const t = table(['Ann'], { elves: 5, set: { waves: 1 } }), h = t.host; try { h.start(); let out = 0, card = 0, most = 0; t.on(400000, () => { const S = h.T.base, was = h.ran; if (!out && S.s[0].fell) out = Date.now(); if (!card && (h.phase === 'card' || h.phase === 'over')) card = Date.now(); most = Math.max(most, h.ran - (h.was || 0)); h.was = was; }); assert.equal(h.phase, 'over'); assert.ok(!out || !card || card - out < 14000, `${card - out} ms`); assert.ok(most <= 1300, `${most} ticks in one go`); } finally { t.end(); }

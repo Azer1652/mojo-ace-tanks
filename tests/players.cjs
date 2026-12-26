@@ -96,6 +96,17 @@ PLAYERS.drop = {
   hurry: () => { const { game: g, ses } = window.__game; for (const M of [g.S, ses.host && ses.host.M]) if (M) { M.flights = Math.min(M.flights, M.r + 1); M.groups.length = Math.min(M.groups.length, M.h + 1); } },
 };
 
+PLAYERS.bomb = {
+  set: { Rounds: '3', 'Snow falls after': '1 min', Board: 'Town Square' },
+  /** Walks and lays baubles like a clever elf, for everybody on this device at once, and goes on when the score has been seen. */
+  play: () => import(new URL('js/bomb/bot.js', location.href)).then((B) => { const g = window.__game.game, minds = new Map(); window.__hand = setInterval(() => { const b = [...document.querySelectorAll('.sl-card .big')].find((e) => e.offsetParent); if (b) b.click(); }, 300);
+    g.want = (i, at) => { const key = g.S.n + ':' + i; if (!minds.has(key)) minds.set(key, B.memory()); return B.wish(g.L, g.F.T.now, i, minds.get(key), B.SKILL.hard, at, Math.random, g.F.T.balls, false); }; }),
+  going: () => { const g = window.__game.game, S = g.S; return S.r > 0 || S.h > 0 || !!g.closed || g.now() > 240; },
+  who: () => { const g = window.__game.game, l = g.own.filter((i) => g.playing(i)); return l.length && g.now() > 0 && g.S.players[l[Math.floor(Math.random() * l.length)]].name; },
+  /** This round is the last one, and the snow starts falling at once. The same for everybody, or they would not see the same. */
+  hurry: () => { const { game: g, ses } = window.__game, h = ses && ses.host; for (const M of [g.S, h && h.M]) if (M) { M.rounds = Math.min(M.rounds, M.r + 1); M.groups.length = Math.min(M.groups.length, M.h + 1); } if (h && h.M && h.phase === 'play' && !h.endAt) h.hurry(); },
+};
+
 PLAYERS.sled = {
   set: { Rounds: '3', 'The ice is': 'Slippery', Mountain: 'The Pudding' },
   /** Leans and dashes like a clever elf, for everybody on this device at once, and goes on when the score has been seen. */

@@ -48,6 +48,10 @@ import { SledHost } from './sled/host.js';
 import { Bump } from './sled/play.js';
 import { View as SledView } from './sled/view.js';
 import { TOPS } from './sled/sim.js';
+import { BombHost } from './bomb/host.js';
+import { Bomber } from './bomb/play.js';
+import { View as BombView } from './bomb/view.js';
+import { BOARDS } from './bomb/sim.js';
 import { SnowHost } from './snow/host.js';
 import { SnowFight } from './snow/play.js';
 import { View as SnowView } from './snow/view.js';
@@ -254,6 +258,31 @@ export const GAMES = {
       ['Out of candy canes?', 'You are a cloud now. Once for every tower you may blow at it. If it falls that very turn, you can be back in the game.'],
       ['Alone?', 'Then it is all about how high you get. The flag on the candy cane shows your record.'],
       ['With a keyboard:', 'space lets go, the left and right arrow keys blow.']],
+  },
+
+  bomb: {
+    name: 'Bauble Bombers', icon: '💣', blurb: 'Blast presents open, make your baubles bigger, and catch the others.',
+    Referee: BombHost, Play: Bomber, View: BombView,
+    need: 'Need two players', boost: 'a head start: an extra bauble, and then a jumper that saves them once',
+    help: ['My own baubles do not hurt me (for beginners)', 'Their own baubles do not hurt them'],
+    options: () => [
+      ['waves', 'Rounds', [[3, '3'], [5, '5'], [7, '7']]],
+      ['board', 'Board', [['random', 'Another one every round'], ...Object.entries(BOARDS).map(([k, b]) => [k, b.name])]],
+      ['bombSecs', 'Snow falls after', [[60, '1 min'], [90, '1½ min'], [150, '2½ min']]],
+      ['ghosts', 'If you are out', [[1, 'Throw baubles'], [0, 'Watch']]],
+    ],
+    tips: ['Everybody walks around on a board full of presents. The last one standing wins the round.',
+      ['Walk', 'by dragging a thumb, anywhere on the screen.'],
+      ['Lay a bauble', 'with the button, a second finger or a quick tap. After two seconds it bursts, in four directions. Get around a corner before it does!'],
+      ['Presents burst open,', 'and more than half of them have something in them. Walk over it to pick it up.'],
+      ['Make it bigger:', 'every golden bauble you find makes yours bigger, and the blast reaches one square further. Another one lets you lay more baubles at once.'],
+      ['Also in the presents:', 'skates to go faster, boots to kick baubles away, a jumper that saves you once, a star that blasts right through presents, and one giant bauble that blows up everything around it.'],
+      ['Mind the Brussels sprouts.', 'They make you drop baubles all the time.'],
+      ['Points:', 'one for everybody who is out before you, and one for everybody you catch.'],
+      ['When time is up', 'blocks of snow fall down, from the edge to the middle. Where the floor turns red, do not stay.'],
+      ['Out?', 'Then you sit on the edge and throw small baubles back: tap the board.'],
+      ['Sharing one phone?', 'Up to four play at once, everybody with a thumb in their own corner. A quick tap there lays a bauble.'],
+      ['With a keyboard:', 'arrow keys or W A S D walk, and space lays a bauble. Two can share: arrow keys with enter, W A S D with space.']],
   },
 
   sled: {
