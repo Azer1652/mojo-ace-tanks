@@ -31,6 +31,9 @@ export function enjoy(c, kind) { if (kind === 'snow') c.balls = BALLS; else if (
 /** What a sleigh has besides what any car has. */
 export const fit = (c, hp = FULL) => Object.assign(c, { hp, balls: BALLS, more: 0, wait: 0, fuel: 1, out: 0, safe: 0, sore: 0, pushed: 0, by: -1 });
 
+/** Whoever is behind goes a bit faster, people and elves alike: a race in which everybody drives alone is no fun here. behind: metres to whoever is first. Returns a factor on the top speed. */
+export const chase = (behind) => 1 + 0.14 * Math.max(0, Math.min(1, (behind - 6) / 50));
+
 /** One tick. inp: { aim: the way to go, or null for straight on; boost }. o: { top: factor on the top speed, tough: how much less everything hurts }.
     Returns what happened. c.took is how much the last thing hurt. */
 export function step(c, inp, t, o = {}) {

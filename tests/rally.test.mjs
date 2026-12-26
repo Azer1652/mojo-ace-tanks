@@ -27,6 +27,10 @@ test('you go where you point, and straight on without a thumb', () => {
   // Somebody who never touches the screen, or only mashes it, goes nowhere strange.
   for (const hand of [() => ({ aim: null }), (c, k) => ({ aim: Math.floor(k / 20) % 7, boost: k % 50 < 25 })]) { const c = fresh(); drive(c, hand, 60 * 40); assert.ok(Number.isFinite(c.x + c.z + c.h) && Math.abs(c.d) < t.wide + VERGE, 'still inside the walls'); assert.equal(c.hp, R.FULL, 'and a wall by itself does not hurt'); }
 });
+test('whoever is behind catches up a little, and never overtakes because of it', () => {
+  assert.equal(R.chase(0), 1); assert.equal(R.chase(-50), 1); assert.ok(R.chase(30) > 1.03 && R.chase(500) === R.chase(100) && R.chase(500) < 1.2);
+  const gap = (help) => { const a = fresh(), b = fresh(), fast = calm('hard'), slow = calm('normal'); for (let k = 0; k < 60 * 70; k++) { R.step(a, fast(a, k), t, { top: C.skill('hard').top }); R.step(b, slow(b, k), t, { top: C.skill('normal').top * (help ? R.chase(a.dist - b.dist) : 1) }); } return a.dist - b.dist; }; const [without, helped] = [gap(false), gap(true)]; assert.ok(helped > 3 && helped < 45 && helped < without / 2, `${without.toFixed(0)} m behind without it, ${helped.toFixed(0)} with`);
+});
 test('ramming: whoever comes in hardest does the damage', () => {
   const s = 30, slow = on(s, 0, 6), fast = on(s - 2.5, 0, 26), was = { ...slow }, r = R.ram(slow, fast, 1), q = R.ram(fast, was, 0); assert.ok(r.took > 8 && q.took < r.took / 3, `${r.took} against ${q.took}`); assert.ok(C.speed(slow) > 12, 'and pushes the other one along'); assert.equal(slow.by, 1);
   const hp = slow.hp; R.ram(slow, on(s - 2, 0, 40), 1); assert.equal(slow.hp, hp, 'not again at once'); assert.equal(R.ram(on(s), on(s + 4), 1), null, 'nobody that far away');

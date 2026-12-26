@@ -4,7 +4,7 @@
 import { Race } from '../race/host.js';
 import { getTrack } from '../race/track.js';
 import { BITS, ahead } from '../race/car.js';
-import { BACK, MORE, fit, step, think, ram, toss, hits, splat, spent, treatAt, enjoy, kindOf, parcel, tough, OUT, AIMS } from './sim.js';
+import { BACK, MORE, fit, step, chase, think, ram, toss, hits, splat, spent, treatAt, enjoy, kindOf, parcel, tough, OUT, AIMS } from './sim.js';
 
 const START = 3500; // ms after "Go!" before the elves dare to throw
 
@@ -40,7 +40,7 @@ export class Rally extends Race {
     return (this.all = this.cars.map((k, i) => { const near = k.here || !k.news, q = near ? k.c : ahead(k.news, at); return { i, x: q.x, z: q.z, vx: q.vx, vz: q.vz, dist: q.dist, s: k.c.s, d: k.c.d, out: k.out || !!k.done || k.c.out > 0 || k.c.safe > 0 || (!near && !!(k.news[8] & (BITS.done | MORE.out | MORE.safe))) }; }));
   }
   wheel(k, i, t, sk, at) { const p = this.S.players[i], w = think(k.c, i, t, sk, p.bot || 'normal', k.own, at, this.field(at), this.K.boxes, this.far || k.done); if (at < START) w.fire = false; k.w = w; return w; }
-  move(c, inp, t, o) { return step(c, inp, t, o); }
+  move(c, inp, t, o) { return step(c, inp, t, { ...o, top: (o.top || 1) * chase(this.far ? 0 : Math.max(...this.cars.map((k) => k.c.dist)) - c.dist) }); }
   happen(i, ev, at) {
     const k = this.cars[i], c = k.c; if (k.done || this.far) return; const S = this.S, K = this.K, t = getTrack(S.track), hard = tough(S.players[i].boost); let gone = ev.includes('wreck');
     this.field(at).forEach((o) => { if (o.i === i || o.out || gone || Math.abs(o.x - c.x) > 3 || Math.abs(o.z - c.z) > 3) return; const r = ram(c, o, o.i, hard); if (r && r.wreck) gone = true; });

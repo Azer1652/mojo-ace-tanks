@@ -5,7 +5,7 @@ import { BITS, skill } from '../race/car.js';
 import { race as sfx } from '../race/sounds.js';
 import { COLORS, css } from '../models.js';
 import { wrap } from '../race/track.js';
-import { BACK, BALLS, FULL, MORE, OUT, fit, step, think, ram, toss, hits, splat, spent, treatAt, enjoy, kindOf, parcel, tough, TREATS } from './sim.js';
+import { BACK, BALLS, FULL, MORE, OUT, fit, step, chase, think, ram, toss, hits, splat, spent, treatAt, enjoy, kindOf, parcel, tough, TREATS } from './sim.js';
 
 const TRAIL = 54, SLOP = 9; // px: the stick comes along when the thumb goes further than this; less than that says nothing
 const HOLD = 700; // ms that a sleigh goes on turning after the thumb has gone
@@ -60,7 +60,7 @@ export class RallyDrive extends Drive {
   move(c, inp, t, o, help, much) {
     const S = this.S, p = S.players[S.me]; if (S.fin) return step(c, think(c, S.me, t, skill('normal'), 'normal', 0, o.at, [], null, true), t, o);
     let aim = inp.aim; if (help) { const road = think(c, S.me, t, skill('normal'), 'normal', 0, o.at, [], null, true).aim, off = aim === null ? 0 : wrap(aim - road); if (Math.abs(off) < 1.9) aim = road + off * (1 - 0.65 * much); }
-    this.want = aim; return step(c, { aim, boost: inp.boost }, t, { ...o, tough: tough(p.boost) });
+    this.want = aim; return step(c, { aim, boost: inp.boost }, t, { ...o, tough: tough(p.boost), top: (o.top || 1) * chase(Math.max(...this.cars.map((k) => k.c.dist)) - c.dist) });
   }
   parcel(c, at, bits) { return parcel(c, at, bits); }
   get patience() { return 280; }
