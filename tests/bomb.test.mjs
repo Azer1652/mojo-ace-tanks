@@ -5,7 +5,7 @@ import { BOARDS, GIFTS, KINDS, TPS, DASH, FUSE, LONG, FIRE, FLY, SHORT, HOP, SAF
 import { Tape, Phone, SURE } from '../js/sled/tape.js';
 import { SKILL } from '../js/bomb/bot.js';
 import { THROW } from '../js/bomb/host.js';
-import { PHONES, KEYS, plain, battle, table, hand, round, judge, pct, dice } from './bomb.kit.mjs';
+import { PHONES, KEYS, plain, battle, table, hand, round, judge, pct, dice, standstill } from './bomb.kit.mjs';
 
 const RIGHT = thumb(1), LEFT = thumb(2), DOWN = thumb(3), UP = thumb(4), G = (kind) => ITEM + GIFTS.indexOf(kind);
 /** A board without presents, on which nothing falls: for looking at one thing at a time. at: where everybody stands. */
@@ -142,3 +142,6 @@ test('when only elves are left, nobody has to sit and watch until the end, and n
   const t = table(['Ann'], { elves: 5, set: { waves: 1 } }), h = t.host; try { h.start(); let out = 0, card = 0, most = 0; t.on(400000, () => { const S = h.T.base, was = h.ran; if (!out && S.s[0].fell) out = Date.now(); if (!card && (h.phase === 'card' || h.phase === 'over')) card = Date.now(); most = Math.max(most, h.ran - (h.was || 0)); h.was = was; }); assert.equal(h.phase, 'over'); assert.ok(!out || !card || card - out < 14000, `${card - out} ms`); assert.ok(most <= 1300, `${most} ticks in one go`); } finally { t.end(); }
 });
 test('the names of the boards and presents are there for the lobby', () => { assert.equal(GIFTS.length, 8); for (const k of KEYS) assert.ok(BOARDS[k].name && BOARDS[k].text); });
+test('when a phone that plays by itself stands still for a moment, your thumb counts again in the very next picture', () => {
+  for (const ms of [300, 600, 950, 1500, 2600, 7000]) for (const pictures of [true, false]) { const t = table(['Ann'], { elves: 1, set: { board: 'square' } }); try { const r = standstill(t, PHONES, ms, pictures, RIGHT, LEFT), what = `${ms} ms, ${pictures ? 'picture' : 'referee'} first: ${JSON.stringify(r)}`; assert.equal(r.knew, RIGHT, what); assert.ok(r.seen >= 1 && r.seen <= 2, what); assert.ok(r.heard >= 1 && r.heard <= 6, what); assert.equal(r.kept, LEFT, what); assert.equal(r.auto, 0, what); assert.ok(r.apart < 0.4, what); if (ms > 900) assert.ok(r.back - r.was < 16, 'and what nobody saw has not happened. ' + what); } finally { t.end(); } }
+});

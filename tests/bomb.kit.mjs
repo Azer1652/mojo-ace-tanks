@@ -5,7 +5,7 @@ import { BOARDS, RULES, TPS, DASH, board, places, newRound, step, left, points }
 import { SKILL, wish, memory } from '../js/bomb/bot.js';
 import { dice } from './sled.kit.mjs';
 
-export { round, judge, pct, dice } from './sled.kit.mjs';
+export { round, judge, pct, dice, standstill } from './sled.kit.mjs';
 export const PHONES = { Host: BombHost, settings: (top) => ({ waves: 1, board: top }), mind: memory, wish: (F, i, m, level, k, rnd) => wish(F.T.L, F.T.now, i, m, SKILL[level], k, rnd, F.T.balls), tape: (M) => new Tape(board(M.top, M.on.length, M.seed, M.secs), M.spots, M.players.map((q) => ({ boost: q.boost, assist: q.assist })), 0, RULES) };
 export const KEYS = Object.keys(BOARDS), plain = (n) => Array.from({ length: n }, () => ({ boost: 0, assist: false }));
 /** Elves among themselves. lv: how good each of them is. */

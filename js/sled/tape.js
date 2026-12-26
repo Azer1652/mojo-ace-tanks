@@ -67,9 +67,14 @@ export class Phone {
   /** The round is over: this is how it ended. */
   close(b, at) { const T = this.T, shown = this.where(at); T.R.unpack(b, T.base); for (const l of T.ins) l.length = 0; T.R.copy(T.base, T.now); T.R.copy(T.base, T.was); T.stale = false; this.ran = T.now.t; this.ev.length = 0; this.mend(shown, at); }
   ease(dt) { const k = Math.exp(-dt * 11); for (const o of this.off) { o.x *= k; o.z *= k; if (Math.abs(o.x) + Math.abs(o.z) < 0.002) o.x = o.z = 0; } }
+  /** The referee turned back the clock, because his device had stood still: what we have seen after tick t has not happened. Without this the picture would wait until the clock is there again, and our thumbs with it. */
+  rewind(t) {
+    const T = this.T; for (const i of this.own) { const l = this.out[i]; for (const q of [l, T.ins[i]]) while (q.length && q[q.length - 1][0] > t) q.pop(); if (!l.length) l.push([t, T.at(i, t) & (DASH - 1)]); }
+    this.ran = t; this.woke = Math.min(this.woke, t); T.stale = true; T.to(t, this.ev);
+  }
   /** Winds on to the picture after now. thumb(i, t, late): what our own people want at that tick, and whether that is one of the ticks we are only catching up with. What happens on the way ends up in this.ev, sometimes more than once. */
   run(at, thumb) {
-    const T = this.T; let end = Math.floor(this.tick(at)) + 1; if (this.fresh >= 0) end = Math.min(end, this.fresh + AHEAD);
+    const T = this.T; let end = Math.floor(this.tick(at)) + 1; if (this.fresh >= 0) end = Math.min(end, this.fresh + AHEAD); const from = Math.max(end - 1, T.base.t); if (this.ran > end + 8 && this.ran > from) this.rewind(from);
     // Half a second or more without a picture: what our thumbs do now counts from now on, not from back then, and at once.
     const slept = at - this.drew > 500; this.drew = at; if (slept) { this.woke = end - 2; this.trust = at + 700; for (const i of this.own) if (this.auto & (1 << i)) { const l = this.out[i]; T.put(i, this.woke, l.length ? l[l.length - 1][1] & (DASH - 1) : 0); } }
     if (end > this.ran + 90) this.ran = end - 90; while (this.ran < end) { this.ran++; if (!slept || this.ran >= this.woke) for (const i of this.own) thumb(i, this.ran, end - this.ran > 3); } T.to(Math.max(this.ran, T.base.t), this.ev); return T.now;

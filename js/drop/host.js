@@ -59,7 +59,7 @@ export class DropHost extends Room {
     if (m.t === 'ready' && M.phase === 'card') { this.ready.add(id); this.send({ t: 'ready', n: M.n, ids: [...this.ready] }); return; }
     if (m.t === 'here') { if (this.busy.delete(id) && this.phase === 'grid' && this.clock() > -HOLD) { this.goAt = Date.now() + HOLD; this.tellTime(); } return; }
     const k = this.men[i]; if (!k || (this.phase !== 'play' && this.phase !== 'grid')) return;
-    if (m.t === 'pos' && sane(m.p)) { k.heard = Date.now(); if (k.here) { k.here = false; k.back = this.now() - 30; } if (m.p[0] >= k.at) { k.at = m.p[0]; unpack(k.p, m.p); k.sack = { n: Math.max(0, Math.min(5, m.p[4] | 0)), t: m.p[0] }; } }
+    if (m.t === 'pos' && sane(m.p)) { k.heard = Date.now(); if (k.here) { k.here = false; k.back = this.now() - 30; } if (m.p[0] >= k.at) { const at = this.now(); k.at = m.p[0] > at + 30 ? at : m.p[0]; /* a phone that far ahead has not heard yet that the clock was turned back */ unpack(k.p, m.p); k.sack = { n: Math.max(0, Math.min(5, m.p[4] | 0)), t: k.at }; } }
     else if (m.t === 'log') this.hearLog(i, m.l, link); else if (m.t === 'take') this.treat(i, m.id | 0, this.now());
   }
   /** What somebody says they dropped or bumped into. While the computer flew for them none of that happened, and then their phone should know. */
@@ -86,7 +86,7 @@ export class DropHost extends Room {
       if (this.clock() >= 0) this.phase = M.phase = 'play';
     }
     // A device that was asleep does not make up for more than a few seconds: nobody saw them.
-    const target = this.now(); if (target - this.ran > 4 * TPS) { this.goAt += ((target - this.ran - 6) * 1000) / TPS; for (const k of this.men) if (k) k.heard = now; this.tellTime(); }
+    const target = this.now(); if (target - this.ran > 4 * TPS) { this.goAt += ((target - this.ran - 6) * 1000) / TPS; for (const k of this.men) if (k) { k.heard = now; k.at = Math.min(k.at, this.now()); k.sack.t = Math.min(k.sack.t, k.at); } this.tellTime(); }
     for (const i of M.on) { const k = this.men[i]; if (!M.players[i].bot && !k.here && now - k.heard > (this.phase === 'play' ? SILENT : 2 * SILENT)) { k.here = true; k.left = this.now(); k.m = mind(); } }
     for (let to = Math.min(this.now(), LONG + AFTER); this.ran < to; ) this.step(++this.ran);
     this.tell(); if (this.ran >= LONG + AFTER) this.count();

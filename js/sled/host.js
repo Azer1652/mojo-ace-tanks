@@ -78,8 +78,8 @@ export class SledHost extends Room {
   /** The thumb of player i: the changes of the last while, most of which we know already. */
   thumb(i, k, m) {
     const t = Date.now(), now = (this.clock() * TPS) / 1000; k.heard = t; if (typeof m.at === 'number' && Number.isFinite(m.at) && (m.s === undefined || m.s === this.goAt)) { const l = now - m.at; k.late = k.late === null ? l : Math.min(k.late, l); } if (this.phase !== 'play' && this.phase !== 'grid') return;
-    if (!Array.isArray(m.l)) return; const T = this.T, sure = T.base.t + 1, back = k.here; let last = null; k.here = false;
-    for (const q of m.l.slice(-40)) { if (!Array.isArray(q) || !int(q[0], 0, 1e7) || !int(q[1], 0, 2047) || !this.fair(q[1])) continue; last = q; if (q[0] <= k.seen) continue; k.seen = q[0]; k.w = q[1] & 1023; T.put(i, Math.max(sure, Math.min(q[0], now + 30)), q[1]); }
+    if (!Array.isArray(m.l)) return; const T = this.T, sure = T.base.t + 1, back = k.here; let last = null, old = m.s !== undefined && m.s !== this.goAt; k.here = false; // old: the phone does not know yet that the clock has been turned back
+    for (const q of m.l.slice(-40)) { if (!Array.isArray(q) || !int(q[0], 0, 1e7) || !int(q[1], 0, 2047) || !this.fair(q[1])) continue; if (old && q[0] > now) continue; last = q; if (q[0] <= k.seen) continue; k.seen = q[0]; k.w = q[1] & 1023; T.put(i, Math.max(sure, Math.min(q[0], now + 30)), q[1]); }
     if (last && (back || k.let)) { k.let = false; k.w = last[1] & 1023; T.put(i, Math.max(sure, Math.floor(now) + (back ? LEAD + 1 : 1)), k.w); } // the elf lets go
     if (this.phase === 'play' && t - this.cast1 > 27) this.tell(); // straight on to the others: this is what makes a bump feel the same on both phones
   }
@@ -102,7 +102,7 @@ export class SledHost extends Room {
     if (this.rush) return this.hurry(); const T = this.T, stood = gap > 250; this.slept = stood ? (this.slept || 0) + 1 : 0; // (a page that is not looked at ticks once a second: that is no standstill)
     if (stood && this.slept < 4) { for (const k of this.men) if (k) k.heard = Math.min(now, k.heard + gap); if (!this.calm && now - (this.spoke || 0) > 200) this.calm = now + 150; }
     // The phones go on by themselves for less than two seconds. Whatever is longer has not happened: the clock goes back to where they stopped. On one phone nobody goes on: when it sleeps, or somebody looks at something else, the match waits.
-    const most = this.net ? T.base.t + AHEAD : gap > 900 ? this.ran + 2 : Infinity; if (this.now() > most) { this.goAt += Math.round(((this.now() - most + (this.net ? 12 : 0)) * 1000) / TPS); for (const k of this.men) if (k) { k.seen = Math.min(k.seen, this.now() + 30); k.late = null; } this.tellTime(); }
+    const most = this.net ? T.base.t + AHEAD : gap > 900 ? this.ran + 2 : Infinity; if (this.now() > most) { this.goAt += Math.round(((this.now() - most + (this.net ? 12 : 0)) * 1000) / TPS); this.men.forEach((k, i) => { if (!k) return; k.late = null; if (k.here) return; k.seen = Math.min(k.seen, T.base.t); const l = T.ins[i]; while (l.length && l[l.length - 1][0] > this.now()) l.pop(); k.w = T.at(i, this.now()) & 1023; }); this.tellTime(); } // and neither has what a thumb did after that
     const at = this.now(); for (const i of M.on) { const k = this.men[i]; if (M.players[i].bot || k.here || k.out) continue; if (now - k.heard > SILENT) k.here = true; else if (now - k.heard > QUIET && !k.let) { k.let = true; if (k.w) T.put(i, at + 1, 0); k.w = 0; } }
     while (this.ran < at) this.drive(++this.ran); if (now >= this.calm) { this.calm = 0; const ev = []; T.settle(at - SURE, ev); this.certain(ev); } if (now - this.cast1 > 14) this.tell(); if (this.endAt && now >= this.endAt) return this.count();
     // Nobody but elves left? Then nobody has to sit and watch until the end.

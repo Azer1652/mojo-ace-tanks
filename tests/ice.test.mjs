@@ -58,7 +58,7 @@ function table(people, o = {}) {
   const real = Date.now, wait = globalThis.setInterval; let now = 1e12; Date.now = () => now; globalThis.setInterval = () => 0; const heard = [], net = o.net ? { broadcast(m) { void m; }, close() {} } : null;
   const host = new IceHost({ net, deliver: (m) => heard.push(m), settings: { rounds: 2, ...o.set }, local: () => people.map((id) => ({ id, name: id })), saved: o.saved }); globalThis.setInterval = wait;
   if (!o.saved) { for (const id of people) host.add({ id, name: id, color: 0, hat: 0, local: !o.net }); for (let k = 0; k < (o.elves || 0); k++) host.addBot('normal'); }
-  return { host, heard, on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 50) { now += 50; if (fn) fn(now); host.tick(); } }, stall(ms) { now += ms; host.tick(); }, end() { Date.now = real; } };
+  return { host, heard, on(ms, fn) { for (let t = 0; t < ms && host.phase !== 'over'; t += 50) { now += 50; if (fn) fn(now); host.tick(); } }, sleep(ms) { now += ms; }, stall(ms) { now += ms; host.tick(); }, end() { Date.now = real; } };
 }
 /** A phone with an elf inside, that does everything over messages, as the real ones do. */
 function phone(host, id) {
@@ -88,6 +88,12 @@ test('when the phone of the referee stands still for a moment, no elf runs for t
   for (const ms of [1800, 2600, 3500, 6000]) { const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
     h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'); t.on(5400 + 1500, () => { a(); b(); }); assert.ok(!h.men[0].here && !h.men[1].here); t.stall(ms); assert.ok(!h.men[0].here && !h.men[1].here, `they still run themselves after ${ms} ms`);
     t.on(2500, b); assert.ok(h.men[0].here || h.men[0].wet, 'whoever is really silent does get help');
+  } finally { t.end(); } }
+});
+test('when the clock has been turned back after a standstill, the referee sees everybody run again at once', () => {
+  for (const ms of [6000, 60000]) for (const first of [true, false]) { const t = table(['Ann', 'Bob'], { net: true }), h = t.host; try {
+    h.start(); const a = phone(h, 'Ann'), b = phone(h, 'Bob'); t.on(5400 + 600, () => { a(); b(); }); const from = h.now(), q = { ...h.men[1].p }, say = (at, dx) => h.hear('Bob', { t: 'pos', n: h.M.n, p: pack({ ...q, x: q.x + dx }, at) }), late = () => say(from + Math.round((ms * TPS) / 1000), 0.1);
+    t.sleep(ms); if (first) late(); h.tick(); if (!first) late(); assert.ok(h.now() < from + 60, 'what nobody saw has not happened'); t.sleep(66); h.tick(); say(h.now(), 0.3); assert.ok(Math.abs(h.men[1].p.x - q.x - 0.3) < 0.02, `after ${ms} ms, ${first ? 'before' : 'after'} the referee's turn: ${h.men[1].p.x - q.x}`);
   } finally { t.end(); } }
 });
 test('whoever opens the page again when it is all over gets to see the results', () => {

@@ -6,7 +6,7 @@ import { mountain, massOf, DASH, TPS } from '../js/sled/sim.js';
 import { SKILL, wish, memory } from '../js/sled/bot.js';
 
 export const dice = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const SLED = { Host: SledHost, settings: (top) => ({ rounds: 1, top }), tape: (M) => new Tape(mountain(M.top, M.on.length, M.seed), M.spots, M.players.map((q) => ({ mass: massOf(q.boost), assist: q.assist })), M.slip / 1000), mind: memory, wish: (F, i, m, level, k, rnd) => wish(F.T.L, F.T.now, i, m, SKILL[level], k, rnd, F.T.balls) };
+export const SLED = { Host: SledHost, settings: (top) => ({ rounds: 1, top }), tape: (M) => new Tape(mountain(M.top, M.on.length, M.seed), M.spots, M.players.map((q) => ({ mass: massOf(q.boost), assist: q.assist })), M.slip / 1000), mind: memory, wish: (F, i, m, level, k, rnd) => wish(F.T.L, F.T.now, i, m, SKILL[level], k, rnd, F.T.balls) };
 /** lines: per phone { d: ms one way, j: how uneven, lose: part of the quick messages that never arrive } (the first one is the host's own, without a line). elves: how many.
  * Plays one round. seen: per phone per picture { t, at: [[x, z] or null], fell: [bool] }; truth: per tick the places that count; say: how many characters a second go to one phone. */
 export function round(lines, { seed = 1, elves = 0, top = 'dome', secs = 60, hz = 60, level = 'normal' } = {}, G = SLED) {
@@ -45,3 +45,12 @@ export function judge(r) {
   return { own, others, jumps, ghosts };
 }
 export const pct = (l, p) => { const s = l.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))] || 0; };
+/** Referee and player on one device, which stands still for ms. pictures: does the page draw before the referee gets his turn, or after? t: a referee on virtual time (table), G: which game, w: a thumb.
+ * Gives how many pictures it takes before a new thumb counts on the screen, how long before the referee has heard of it, and how far the film went back and forth. */
+export function standstill(t, G, ms, pictures, w, w2) {
+  const h = t.host; let F = null, i = 0, n = null, s = 0, sent = 0, want = 0, read = 0; const at = () => Date.now();
+  const listen = () => { for (; read < t.heard.length; read++) { const m = t.heard[read]; if (m.M) { if (n === m.M.n) continue; n = m.M.n; i = m.M.players.findIndex((q) => !q.bot); F = new Phone(G.tape(m.M), [i], { clock: m.clock, at: at() }); s = m.s; h.hear(m.M.players[i].id, { t: 'here', n }); } else if (m.n !== n) continue; else if (m.t === 'go' && m.s !== s) { s = m.s; Object.assign(F, { t0: at() - m.clock, down: [], late: [], synced: 0 }); } else if (m.t === 'go') F.time(m.clock, m.l && m.l[i], at()); else if (m.t === 'men') { if (m.s === s) F.time(m.at, m.l[i], at()); F.hear(m, at()); } } };
+  const picture = () => { listen(); F.sync(at(), F.tick(at()) < -30); if (F.tick(at()) < 0) return; F.run(at(), (j, k) => F.press(j, k, want)); if (at() - sent >= 28) { sent = at(); h.hear(h.M.players[i].id, { t: 'th', n, s, at: F.tick(at()), l: F.word(i, F.ran) }); } }, both = () => { if (pictures) picture(); h.tick(); listen(); if (!pictures) picture(); };
+  const go = (time) => { for (let k = 0; k < time; k += 16) { t.sleep(16); both(); } }; h.start(); listen(); go(5400); want = w; go(700); const was = F.T.now.t, knew = h.T.at(i, h.now()); t.sleep(ms); both(); t.sleep(16); both(); const back = F.T.now.t; want = w2;
+  let seen = 0, heard = 0; for (let k = 1; k < 200 && !(seen && heard); k++) { t.sleep(16); both(); if (!seen && F.T.at(i, F.T.now.t) === w2 && F.T.now.t <= F.tick(at()) + 2) seen = k; if (!heard && h.T.at(i, h.now()) === w2) heard = k; } go(400); const [a, b] = [F.T.now.s[i], h.T.now.s[i]]; return { knew, was, back, seen, heard, auto: h.auto() & (1 << i), kept: h.T.at(i, h.now()), apart: Math.hypot(a.x - b.x, a.z - b.z) };
+}

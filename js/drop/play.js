@@ -147,7 +147,8 @@ export class Sleighs extends Play {
   guide(i, now) { const S = this.S, q = S.players[i]; return now > -60 && now < LONG && !this.closed && (this.helper.has(q.id) || !!q.assist || (S.r === 0 && now < 11 * TPS)); }
   /** Our own sleighs, tick by tick, up to now. */
   move(now) {
-    const S = this.S, st = this.st, to = Math.floor(now); if (to - this.ran > 45) this.ran = to - 45; // the phone was busy with something else: the clock did not wait
+    const S = this.S, st = this.st, to = Math.floor(now), t = performance.now(); if (to - this.ran > 4 * TPS && t - (this.woke = this.woke || t) < 60) return; this.woke = 0; // after a sleep the referee turns back the clock, if this is his phone: wait for that
+    if (to - this.ran > 45) this.ran = to - 45; // the phone was busy with something else: the clock did not wait
     while (this.ran < to) {
       const at = ++this.ran; this.own.forEach((i, n) => {
         const k = this.men[i], p = k.p, q = S.players[i]; if (this.keys.size || Math.abs(k.kx || 0) + Math.abs(k.ky || 0) > 0.02) this.arrows(k, n); const e = fly(p, st, at, this.helper.has(q.id) || !!q.assist); if (e) this.felt(e, k, i, at);
