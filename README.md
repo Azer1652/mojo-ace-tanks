@@ -178,19 +178,6 @@ Everybody has a wall of snow on the village square, and somebody else to throw a
 
 What the special snowballs do is in `KINDS` in `js/snow/sim.js`, how clever the elves are in `LEVELS` in `js/snow/bot.js`, and the toys are modelled in `art/snow.py`. How strong the giant is, is in `LEVELS` in `js/snow/fort.js`, and he and his castle are modelled in `art/fort.py`: a phone fetches those only when somebody storms the fort.
 
-### Tips for hosts
-
-- Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
-- If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
-- If the host's browser closes, open the game again on that device and tap **Go back to hosting**. The others wait and reconnect by themselves. The same works for a match on one shared phone.
-- Carols are off until you switch them on, under **Menu** or in the lobby. Do that on one device only, such as the laptop or the TV.
-- Somebody cannot get in? After half a minute their screen says how far they got, with the details below it. A picture of that tells what is wrong. Until then, let somebody else host.
-- The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
-
-## Publish
-
-Every push to `main` runs `.github/workflows/pages.yml`, which tests the game rules, plays a few virtual evenings and only then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
-
 ### Thin ice
 
 You are a gingerbread man on a lake of three layers of ice, and gingerbread does not like water. Every tile you touch cracks and falls a moment later. Stay dry the longest.
@@ -253,7 +240,22 @@ Teddy bears on sleds, on top of an icy mountain above the clouds. Bump the other
 
 Everybody bumps into everybody at the same moment, on every phone. To make that feel immediate, each phone works out the whole round by itself, sixty times a second, from the thumbs of all players. Your own thumb counts at once. When somebody else's thumb arrives a little late, the phone goes back a few ticks and does them again, and the small difference glides away. The referee's phone does the same and decides who really fell. `tests/sled.kit.mjs` measures how far apart the pictures are on slow and shaky lines.
 
+### Tips for hosts
+
+- Keep the host's screen on and the game in front. The host's device runs the match, so if it sleeps, everyone waits. A laptop is the safest host.
+- If someone loses connection, they rejoin by themselves. An elf drives their tank meanwhile.
+- If the host's browser closes, open the game again on that device and tap **Go back to hosting**. The others wait and reconnect by themselves. The same works for a match on one shared phone.
+- Carols are off until you switch them on, under **Menu** or in the lobby. Do that on one device only, such as the laptop or the TV.
+- Somebody cannot get in? After half a minute their screen says how far they got, with the details below it. A picture of that tells what is wrong. Until then, let somebody else host.
+- The same Wi-Fi is the most reliable. Some mobile networks block direct phone-to-phone connections, and the free relay this game once used is gone; see `js/config.js` to add a TURN relay of your own. The **Check this phone** page tells you which kind of network you are on.
+
+## Publish
+
+Every push to `main` runs `.github/workflows/pages.yml`, which tests the game rules, plays a few virtual evenings and only then deploys to GitHub Pages. There is no build step. This needs **Settings → Pages → Source** set to *GitHub Actions* once.
+
 ## How it works
+
+Working on the code, by hand or with a coding agent? Start with [AGENTS.md](AGENTS.md): the rules that are easy to break, and where to find the rest.
 
 What every game shares:
 
