@@ -9,13 +9,13 @@ import { BACK, MORE, YARDS, REGROW, LIES, STAYS, WRECK, SPILL, fit, step, chase,
 
 const START = 3500; // ms after "Go!" before the elves dare to throw
 const LOOK = 14000, NEXT = 5000, CHOOSE = 14000, ALONE = 60000, SHUT = 2600; // how long the scores stay; when the next one may choose, too; how long the last one has; and whoever is there with only elves; a look at what everybody took
-const READING = 26000; // how long the start waits for somebody who reads how it works
+const READING = 26000, ENOUGH = 45000; // how long the start waits for somebody who reads how it works, and at most, however often they say so
 const none = (n) => Array(n).fill(0), near = (q, c, far) => Math.hypot(q.x - c.x, q.z - c.z) < far;
 
 export class Rally extends Race {
   static kind = 'rally'; static defaults = { yard: 'random', races: 3, yardLaps: 2 }; static last = 30000;
 
-  setUp() { super.setUp(); this.K = this.M = null; this.queue = []; this.bag = []; this.reading = new Set(); this.ready = new Set(); this.nextAt = 0; }
+  setUp() { super.setUp(); this.K = this.M = null; this.queue = []; this.bag = []; this.reading = new Map(); this.ready = new Set(); this.nextAt = 0; }
 
   // ---------- a few races in a row ----------
   start() {
@@ -53,7 +53,7 @@ export class Rally extends Race {
   }
   /** The person or elf in sleigh i. */
   who(i) { return this.M.men[this.S.players[i].id]; }
-  patience(id) { return this.reading.has(id) ? READING : super.patience(id); }
+  patience(id) { return this.reading.get(id) || super.patience(id); }
   word() { const { boxes, canes, balls, drops, spilt } = this.K; return { ...super.word(), M: this.M, rally: { boxes, canes, balls: balls.map(bare), drops, spilt } }; }
   /** Whatever comes after a race, for whoever just came in. */
   catchUp(link) { link.send(this.word()); if (this.phase === 'over') link.send(this.verdict()); else if (this.phase === 'card') link.send(this.cardWord()); else if (this.phase === 'shop') link.send(this.shopWord()); }
@@ -66,7 +66,7 @@ export class Rally extends Race {
     if (m.t === 'pick' && this.phase === 'shop') return this.take(id, String(m.k)); // also for whoever only came in now
     const i = S.players.findIndex((p) => p.id === id), k = this.cars[i]; if (!k) return;
     if (m.t === 'pos') { if (k.news === m.c && typeof m.c[9] === 'number') { k.c.hp = m.c[9]; k.c.out = m.c[8] & MORE.out ? OUT : 0; k.c.safe = 0; } return; }
-    if (m.t === 'read') { if (this.phase === 'grid' && this.clock() < -500) { this.busy.add(id); this.reading.add(id); } return; } // also when we had given up on that phone because it stood still
+    if (m.t === 'read') { if (this.phase === 'grid' && this.clock() < -500) { this.busy.add(id); this.reading.set(id, Math.min(ENOUGH, Date.now() - this.lined + READING)); } return; } // a phone says so at once, and again when the words are on the screen. Also when we had given up on it because it stood still
     if (this.phase !== 'race' || k.done) return;
     if (m.t === 'toss') { const e = m.e; if (e && ['x', 'z', 'h', 'far', 't0', 'id'].every((q) => Number.isFinite(e[q])) && e.far < 60) this.fly({ id: e.id, by: i, t0: e.t0, x: e.x, z: e.z, h: e.h, far: e.far, big: this.who(i).kit.gun || 0 }); }
     else if (m.t === 'drop') { const e = m.e; if (e && ['x', 'z', 'id'].every((q) => Number.isFinite(e[q])) && this.who(i).kit.drop) this.lay({ id: e.id, by: i, t0: Math.round(this.clock()), x: e.x, z: e.z, big: this.who(i).kit.drop }); }

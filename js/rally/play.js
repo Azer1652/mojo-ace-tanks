@@ -53,6 +53,7 @@ export class RallyDrive extends Drive {
   // ---------- what the host says ----------
   begin(m) {
     packToo('rally'); const old = this.S && this.S.id === m.race.id && m.t === 'snap' && this.cars[this.S.me], was = old && old.c, r = m.rally, note = this.note; this.know(m.M); this.K = { boxes: r.boxes.slice(), canes: r.canes.slice(), balls: r.balls.slice(), drops: r.drops.slice(), spilt: r.spilt.slice(), n: Math.floor(Math.random() * 9e5), sore: 0 }; this.cardEl.hidden = true; this.closeIntro();
+    const mine = m.race.players.find((p) => this.seats.has(p.id)); if (mine && m.clock < -800 && this.isNew()) this.send(mine.id, { t: 'read', n: m.race.id }); // before the landscape: on a slow phone that takes so long that the others would have left
     this.note = ''; super.begin(m); this.note = note; const S = this.S, kit = (i) => this.M.men[S.players[i].id].kit;
     this.cars.forEach((k, i) => { const l = m.cars[i], bits = l ? l[8] : 0; fit(k.c, l && l.length > 9 ? l[9] : FULL, kit(i)); k.bits = bits; if (bits & MORE.out || k.c.hp <= 0) k.c.out = OUT / 2; this.view.equip(i, kit(i)); }); if (was) for (const q of ['balls', 'mines', 'fuel', 'safe', 'out', 'hp']) this.cars[S.me].c[q] = was[q];
     this.last = this.stick = null; this.view.furnishRoad(this.t); this.buttons(); this.count(); const { r: k, of } = this.M; if (of > 1 && this.clock() < -3600 && !this.demo) this.banner(this.t.name, [k + 1 === of ? 'The last race' : `Race ${k + 1} of ${of}`, !k && note].filter(Boolean).join('. '));
@@ -137,9 +138,9 @@ export class RallyDrive extends Drive {
   // ---------- the first time on this phone ----------
   /** While somebody reads how it works, the start waits: for a while. */
   ready() {
-    const S = this.S, p = S.players[S.me]; let known = true; try { known = !!localStorage.getItem(KEY); } catch { /* then every time would be too much */ }
-    if (!p || known || this.demo || this.clock() > -800 || document.visibilityState === 'hidden') return super.ready(); this.fresh = 0; this.readAt = performance.now(); this.send(p.id, { t: 'read', n: S.id }); this.intro();
+    const S = this.S, p = S.players[S.me]; if (!p || !this.isNew() || this.clock() > -800) return super.ready(); this.fresh = 0; this.readAt = performance.now(); this.send(p.id, { t: 'read', n: S.id }); this.intro();
   }
+  isNew() { if (this.demo || document.visibilityState === 'hidden') return false; try { return !localStorage.getItem(KEY); } catch { return false; /* or it would come every time */ } }
   intro() {
     const mouse = matchMedia('(pointer: fine)').matches, sheet = el('div', 'sheet'), row = (icons, ...text) => { const r = el('p'), t = el('span'); r.append(icons, t); t.append(...text); return r; }, sign = (cls, icon) => el('i', 'ra-sign ' + cls, icon), b = (t) => el('b', '', t);
     const ways = el('div', 'ra-ways'), way = (k, name, cls) => { const w = el('button', k === (this.way || 'point') ? 'on' : ''); w.type = 'button'; w.append(el('i', cls), el('span', '', name)); w.onclick = () => { sfx.tap(); this.on.steer(k); for (const q of ways.children) q.classList.toggle('on', q === w); }; return w; }; ways.append(way('point', mouse ? 'Arrow keys point' : 'Drag to where you want to go', 'ra-w1'), way('turn', mouse ? 'Left and right arrow turn' : 'Buttons for left and right', 'ra-w2'));
