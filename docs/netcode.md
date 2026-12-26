@@ -45,6 +45,7 @@ The referee has the time: milliseconds since the start, below nought during the 
 
 - Count in ticks of the match, never in pictures. `frame(dt)` gets at most a tenth of a second, however long the phone stood still.
 - The countdown waits for phones that are still building the world: they say `{ t: 'here' }` when they have drawn it.
+- The host builds as well, and is silent meanwhile. In the race family the others then wait (`hush()` in `js/race/play.js`), and the host tells them that it begins before it starts building. `node tests/run.mjs "start race"` plays every order in which phones can stand still at the start. The referees of the other games still count their own standstill as time that they waited for the others (`lined`).
 
 ## Phones that stand still
 

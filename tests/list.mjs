@@ -18,6 +18,8 @@ for (const mood of ['calm', 'rough', 'storm']) {
   for (const g of ['race', 'kart', 'rally', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'bomb', 'sled', 'stack', 'snow']) add('rules', g, ({ yule: [1, 7], bomb: [1, 5] }[g] || [1]).map((s) => `evening ${mood} ${g} ${s}`)); // those of Yule Nukem and Bauble Bombers take longest: in two halves
 }
 
+for (const g of ['race', 'kart', 'rally']) add('rules', g, [`start ${g}`]);
+
 // The usual tests, see tests/game.e2e.cjs. A new game gets all three: alone, shared and phones. These four had tests of their own
 // before that, which do more: they only get what was missing, and a taste of each part.
 add('browser', 'tanks', ['game tanks alone', 'game tanks phones']);

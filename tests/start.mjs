@@ -1,0 +1,31 @@
+// The start of a race with phones that stand still while they build the landscape: the host's, a guest's, or both. When they wake up everything comes at once, first what the
+// others said or first their own pictures. Nobody may miss the countdown or the explanation, start early, or stay behind.
+// Run: node --experimental-vm-modules --no-warnings tests/start.mjs [race|kart|rally]
+import { World, Phone } from './lab.mjs';
+
+const NAME = { race: 'Race', kart: 'Kart race', rally: 'Sleigh Rally' };
+export async function start(game, { builds = [0, 0], settles = [0, 0], first = ['words', 'words'] }) {
+  const W = new World(7), bad = [], say = (t) => bad.push(t), phone = (name, k) => new Phone(W, name, { fps: 20, builds: 0, settles: 0, first: first[k], store: k === 2 ? { 'mat-rally': '1' } : {} }), all = ['Ann', 'Gran', 'Tom'].map(phone), [ann, gran, tom] = all;
+  const name = (p, sel) => { const i = p.doc.querySelector(sel); i.value = p.name; i.fire('input'); }, wait = async (what, ok, ms = 90000) => { const end = W.now + ms; while (!ok()) { if (W.now > end || W.errors.length) { say(`waited in vain for: ${what}`); return false; } await W.run(50); } return true; };
+  await ann.open(); await W.run(500); name(ann, '#home-me input'); ann.$('b-host').click(); if (!await wait('a room', () => ann.$('lobby').shown && ann.$('code').textContent.length > 3)) return bad;
+  for (const p of [gran, tom]) { await p.open('?room=' + ann.$('code').textContent); await W.run(500); name(p, '#join-me input'); p.$('join-go').click(); } if (!await wait('three people', () => ann.ses.host.roster.length === 3)) return bad;
+  [...ann.$('games-row').children].find((b) => b.textContent.endsWith(NAME[game])).click(); ann.store['mat-rally'] = '1'; await W.run(500); all.forEach((p, k) => { p.builds = builds[k] || 0; p.settles = settles[k] || 0; }); ann.$('b-start').click(); const h = ann.ses.host; if (h.set.game !== game || !h.S) { say(`the match does not start: ${h.set.game}, ${h.phase}, ${ann.$('b-start').disabled}, ${[...ann.$('games-row').children].map((b) => b.textContent)}, ${W.errors}`); return bad; }
+  if (process.env.LOG) { const t0 = W.now, t = () => ((W.now - t0) / 1000).toFixed(2), send = h.tellTime.bind(h); h.tellTime = () => { send(); console.log(t(), 'host says', Math.round(h.clock()), h.held ? 'waiting for ' + h.S.players.filter((p) => h.busy.has(p.id)).map((p) => p.name) : ''); }; const hear = h.hear.bind(h); h.hear = (id, m, l) => { if (m.t !== 'pos') console.log(t(), 'host hears', h.S.players.find((p) => p.id === id)?.name, m.t); hear(id, m, l); }; for (const p of [gran, tom]) { let was = null; const look = () => { const g = p.game; if (g !== was) { was = g; if (g && g.handle && !g.watched) { g.watched = true; const on = g.handle.bind(g); g.handle = (m) => { on(m); if (m.t !== 'cars') console.log(((p.clock() - t0) / 1000).toFixed(2), p.name, 'gets', m.t, Math.round(m.clock ?? m.race?.clock ?? 0), m.w ?? '', '->', g.S ? Math.round(g.clock()) : '', g.S && g.S.hold ? 'hold' : ''); }; } } W.after(10, look); }; look(); } let last = ''; const see = () => { const l = h.roster.map((r) => r.name + (r.on ? '' : ' away')).join(); if (l !== last) console.log(t(), l); last = l; W.after(20, see); }; see(); }
+  // What happens on each screen, looked at twenty times a second.
+  let seen = 0, tapped = false; const read = () => game === 'rally' && gran.game.introEl && !gran.game.introEl.hidden, end = W.now + 120000, from = {}, go = {};
+  while (W.now < end && !W.errors.length) {
+    await W.run(50); if (gran.until <= W.now && read()) { seen += 50; if (seen > 6000 && !tapped) { tapped = true; if (h.phase !== 'grid') say('they left while Gran was reading'); [...gran.game.introEl.querySelectorAll('button')].at(-1).click(); } }
+    for (const p of all) { const g = p.game, k = g && g.S && g.cars && g.cars[g.S.me]; if (!k || p.until > W.now || p.name in go) continue; from[p.name] ??= g.t.len ? k.c.dist : 0; if (h.phase === 'race' && h.clock() > 200) { go[p.name] = k.c.dist; if (k.c.dist - from[p.name] > 8) say(`${p.name} has a head start of ${Math.round(k.c.dist - from[p.name])} m`); } }
+    if (h.phase === 'race' && h.clock() > 5000) break;
+  }
+  if (h.phase !== 'race') say(`no race: ${h.phase}`); if (game === 'rally' && !tapped) say(`Gran saw the explanation for ${seen} ms`);
+  for (const p of all) { const g = p.game; if (!g || !g.S || !g.cars || !g.cars[g.S.me]) { say(`${p.name} is not in the race`); continue; } const d = g.cars[g.S.me].c.dist - (from[p.name] || 0), i = h.S.players.findIndex((q) => q.name === p.name), k = h.cars[i]; if (Math.abs(g.clock() - h.clock()) > 400) say(`${p.name}'s clock says ${Math.round(g.clock())} at ${Math.round(h.clock())}`); if (d < 12) say(`${p.name} is still at the start: ${d.toFixed(1)} m, driven up to ${Math.round(g.ran / 60)} s`); if (k.here) say(`an elf drives for ${p.name}`); else if (Math.abs(k.c.dist - g.cars[g.S.me].c.dist) > 12) say(`the host has lost sight of ${p.name}`); }
+  for (const e of W.errors) say(e); return bad;
+}
+
+if (process.argv[1] && process.argv[1].endsWith('start.mjs')) {
+  const games = process.argv[2] ? [process.argv[2]] : Object.keys(NAME), L = 14000; let n = 0, wrong = 0;
+  for (const game of games) for (const [what, o] of Object.entries({ 'nobody': {}, 'the host builds': { builds: [L] }, 'Gran builds': { builds: [0, L] }, 'all build': { builds: [L, L, L] }, 'the host draws': { settles: [L] }, 'Gran draws': { settles: [0, L] }, 'all draw': { settles: [L, L, L] }, 'all build, then draw': { builds: [6000, 6000, 6000], settles: [8000, 8000, 8000] }, 'Gran longer than the host': { builds: [5000, 9000, 2000], settles: [3000, 7000, 0] }, 'the host longer than Gran': { builds: [9000, 5000, 2000], settles: [7000, 3000, 0] } }))
+    for (const a of what === 'nobody' ? ['words'] : ['words', 'pictures']) for (const b of what === 'nobody' ? ['words'] : ['words', 'pictures']) { n++; const l = await start(game, { ...o, first: [a, b, b] }); if (l.length) { wrong++; console.log(`BAD ${game}, ${what}, first ${a} on the host's phone and ${b} on the others': ${l.join('; ')}`); } }
+  console.log(`${wrong ? 'FAILED' : 'ok'} ${n - wrong}/${n} starts`); process.exitCode = wrong ? 1 : 0;
+}

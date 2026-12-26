@@ -23,10 +23,10 @@ export class Drive extends Play {
     if (m.t === 'start' || m.t === 'snap') return this.begin(m);
     const S = this.S; if (!S) return; if (m.t === 'emote') { const i = S.players.findIndex((p) => p.id === m.id); if (i >= 0) { sfx.pop(); this.view.say(i, EMOTES[m.k] || ''); } return; }
     if (m.n !== S.id) return;
-    if (m.t === 'cars') { this.heard(m.at); for (let k = 0; k < m.l.length; k++) this.news(m.l[k][0], m.l[k].slice(1)); }
+    if (m.t === 'cars') { if (!this.going) { this.going = true; S.hold = null; } this.heard(m.at); for (let k = 0; k < m.l.length; k++) this.news(m.l[k][0], m.l[k].slice(1)); }
     else if (m.t === 'go') {
       if (S.wait || m.s !== this.start) { this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.beeps = Math.max(this.beeps, Math.ceil(-m.clock / 1000)); } else this.heard(m.clock);
-      S.hold = m.w ? { at: m.clock, who: m.w } : null; S.wait = false; $('pass').hidden = true;
+      S.hold = m.w ? { at: m.clock, who: m.w } : null; this.said = m.clock; S.wait = false; $('pass').hidden = true;
     }
     else if (m.t === 'home') this.arrived(m); else if (m.t === 'last') S.close = performance.now() + m.left;
     else if (m.t === 'over') { S.over = m; S.close = 0; if (S.wait) $('pass').hidden = true; this.on.over(); }
@@ -34,12 +34,12 @@ export class Drive extends Play {
   begin(m) {
     const same = this.S && this.S.id === m.race.id && this.S.heat === m.heat && m.t === 'snap', old = this.S;
     const S = (this.S = { ...m.race, heat: m.heat, turn: m.turn, wait: m.wait, done: m.done.slice(), close: m.left === null ? 0 : performance.now() + m.left, over: null });
-    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.seen = this.synced = 0;
+    const t = (this.t = getTrack(S.track)); this.t0 = this.best = performance.now() - m.clock; this.start = m.s; this.seen = this.synced = 0; this.said = m.clock; this.going = m.clock >= 0;
     S.me = S.players.findIndex((p) => (S.turn ? p.id === S.turn : true) && this.seats.has(p.id));
     this.cars = S.players.map((p, i) => { const c = newCar(t, i), l = m.cars[i]; if (l) unpack(c, l, t); return { c, on: !!l, news: l, off: { x: 0, z: 0, h: 0 }, steer: 0, bits: 0 }; });
     if (!same || this.view.built !== S.track || this.view.cars.length !== S.players.length) this.view.build(S); else this.view.snap = true; // also when it went wrong the last time
     // My own car. After a hiccup in the connection only the place of the car is taken over.
-    const c = this.cars[S.me], k = c && c.c, now = this.clock(); this.ran = Math.max(0, Math.floor(now / TICK)); this.sent = 0; this.lost = 0; this.beeps = now < 0 ? Math.ceil(-now / 1000) : 0;
+    this.hush(); const c = this.cars[S.me], k = c && c.c, now = this.clock(); this.ran = Math.max(0, Math.floor(now / TICK)); this.sent = 0; this.lost = 0; this.beeps = now < 0 ? Math.ceil(-now / 1000) : 0;
     this.lap = same && this.lap && old.me === S.me ? this.lap : { n: k ? Math.max(0, Math.floor(k.dist / t.len)) : 0, at: k && k.dist < t.len && now < 0 ? 0 : null, best: null };
     if (same && old.fin && !S.done[S.me]) { S.fin = old.fin; this.tell(); } else if (same) S.fin = old.fin;
     this.touches.clear(); this.hud(true); setHurry(this.lap.n === S.laps - 1 && S.laps > 1 && !S.fin && S.me >= 0 ? undefined : 1);
@@ -49,6 +49,8 @@ export class Drive extends Play {
     if (now < -3600 && !S.wait && !this.demo) this.banner(t.name, [`${S.laps} laps`, this.note].filter(Boolean).join('. '));
   }
   clock() { const S = this.S; return S.wait ? -6000 : S.hold ? S.hold.at : performance.now() - this.t0; }
+  /** Before the start the host says twice a second how long it still takes. When it says nothing it stands still, or this phone just did and has yet to hear it all: then nobody leaves. */
+  hush() { const S = this.S, at = performance.now() - this.t0; if (!S.wait && !S.hold && !this.going && at > -3100 && this.said < -2000 && at - this.said > 1600) S.hold = { at: -3100, who: [] }; }
   /** The host starts the countdown once everybody sees the road. A phone in a pocket is not worth waiting for. */
   ready() { const p = this.S.players[this.S.me]; this.fresh = 0; if (p && !this.demo && !this.S.wait) this.send(p.id, { t: 'here', n: this.S.id }); }
   /** The host says what time it is in the race. Whatever arrives has been on its way for a while, so the quickest message ever is the best one. */
@@ -92,7 +94,7 @@ export class Drive extends Play {
 
   // ---------- every frame ----------
   frame(dt) {
-    const S = this.S; if (!S) return; if (this.fresh && !--this.fresh) { this.view.settle(); this.ready(); } this.sync(); const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
+    const S = this.S; if (!S) return; if (this.fresh && !--this.fresh) { this.view.settle(); this.hush(); this.ready(); } this.hush(); this.sync(); const t = this.t, now = this.clock(), me = S.me, own = this.cars[me];
     if (this.beeps && now < 0 && Math.ceil(-now / 1000) < this.beeps) { this.beeps = Math.ceil(-now / 1000); if (this.beeps <= 3 && this.beeps > 0) { this.banner(String(this.beeps), ''); sfx.count(); } }
     if (this.beeps && now >= 0 && !this.fresh) { this.beeps = 0; if (now < 1500) { this.banner('Go!', ''); sfx.go(); } }
     const inp = own ? this.hands() : null;
@@ -115,6 +117,7 @@ export class Drive extends Play {
   /** My own car, tick by tick, up to now. */
   drive(own, inp, now) {
     const S = this.S, t = this.t, c = own.c, p = S.players[S.me], target = Math.floor(now / TICK), much = this.helper.has(p.id) ? 1 : guided(p.boost), help = much > 0 || S.fin;
+    if (this.ran > target + 30) { this.ran = target; this.sent = 0; } // the clock was turned back: do not stand still until it is there again
     if (target - this.ran > 45) this.ran = target - 45; // the phone was busy with something else: the clock did not wait
     const rest = this.cars.filter((k) => k !== own && k.on && !S.heats).map((k) => k.c), lead = S.heats ? 0 : Math.max(0, ...rest.map((q) => q.dist)), top = () => (S.fin ? 0.6 : this.pace(c) * faster(p.boost) * mercy(lead - c.dist));
     while (this.ran < target) {
@@ -161,7 +164,7 @@ export class Drive extends Play {
     const key = l.join() + S.done.map((d) => (d ? 1 : 0)).join(''); if (fresh || key !== this.listed) { this.listed = key; $('chips').replaceChildren(...l.map((i, k) => { const p = S.players[i], d = el('div', 'chip' + (i === S.me ? ' me' : '') + (!S.heats && S.done[i] ? ' locked' : '')); d.style.setProperty('--c', css(COLORS[p.color % 8].hex)); d.style.setProperty('--hp', '100%'); d.append(el('span', '', k + 1), el('b', '', p.name)); return d; })); }
     const own = l.indexOf(S.me); $('r-pos').hidden = own < 0 || now < 0 || l.length < 2; if (own >= 0) { $('r-pos').children[0].textContent = own + 1; $('r-pos').children[1].textContent = NTH[own + 1].slice(1); }
     $('r-left').hidden = $('r-right').hidden = S.me < 0 || !!S.fin || !!S.over;
-    const left = S.close ? Math.ceil((S.close - t) / 1000) : 0, tip = S.over ? '' : S.hold ? `Waiting for ${S.hold.who.map((i) => S.players[i].name).join(' and ')}` : left > 0 && S.me >= 0 && !S.fin ? `${left} seconds left` : S.me >= 0 && !S.fin && !this.touched && now > -3400 && !S.wait ? this.hint : S.fin && !S.heats && S.players.some((p, i) => !p.bot && i !== S.me && !S.done[i]) ? `Waiting for the others${left > 0 ? `, ${left} s` : ''}` : S.me < 0 && !S.players.some((p) => this.seats.has(p.id)) && this.seats.size ? 'You are in the next race' : '';
+    const left = S.close ? Math.ceil((S.close - t) / 1000) : 0, tip = S.over ? '' : S.hold ? `Waiting for ${S.hold.who.map((i) => S.players[i].name).join(' and ') || 'the host'}` : left > 0 && S.me >= 0 && !S.fin ? `${left} seconds left` : S.me >= 0 && !S.fin && !this.touched && now > -3400 && !S.wait ? this.hint : S.fin && !S.heats && S.players.some((p, i) => !p.bot && i !== S.me && !S.done[i]) ? `Waiting for the others${left > 0 ? `, ${left} s` : ''}` : S.me < 0 && !S.players.some((p) => this.seats.has(p.id)) && this.seats.size ? 'You are in the next race' : '';
     $('status').hidden = !tip; $('status').textContent = tip; this.map();
   }
   /** The track from above, with everyone on it. */

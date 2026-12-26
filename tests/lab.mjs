@@ -65,7 +65,10 @@ export class World {
   note(...a) { this.log.push(((this.now - 1.8e12) / 1000).toFixed(1) + ' ' + a.join(' ')); }
   between(a, b) { return a + this.rnd() * (b - a); }
   after(ms, fn, phone) {
-    const e = { t: this.now + Math.max(0, ms), s: this.seq++, fn, phone, life: phone && phone.life, off: false }, h = this.heap; let i = h.push(e) - 1;
+    return this.put({ t: (phone ? phone.clock() : this.now) + Math.max(0, ms), s: this.seq++, fn, phone, life: phone && phone.life, off: false, said: false });
+  }
+  put(e) {
+    const h = this.heap; let i = h.push(e) - 1;
     while (i) { const p = (i - 1) >> 1; if (h[p].t < e.t || (h[p].t === e.t && h[p].s < e.s)) break; h[i] = h[p]; i = p; } h[i] = e; return e;
   }
   pop() {
@@ -73,7 +76,7 @@ export class World {
     for (;;) { let c = 2 * i + 1; if (c >= h.length) break; if (c + 1 < h.length && (h[c + 1].t < h[c].t || (h[c + 1].t === h[c].t && h[c + 1].s < h[c].s))) c++; if (e.t < h[c].t || (e.t === h[c].t && e.s < h[c].s)) break; h[i] = h[c]; i = c; }
     h[i] = e; return top;
   }
-  exec(e) { const p = e.phone; if (e.off || (p && p.life !== e.life)) return; if (p && p.frozen) { p.held.push(e); return; } try { e.fn(); } catch (err) { this.errors.push(`${p ? p.name : 'world'}: ${err && err.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : err}`); } }
+  exec(e) { const p = e.phone; if (e.off || (p && p.life !== e.life)) return; if (p && p.frozen) { p.held.push(e); return; } if (p && p.until > this.now) { e.t = p.until; if (e.said === (p.first === 'words')) e.s -= 1e12; this.put(e); return; } try { e.fn(); } catch (err) { this.errors.push(`${p ? p.name : 'world'}: ${err && err.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : err}`); } }
   async run(ms) { const end = this.now + ms; while (this.heap.length && this.heap[0].t <= end) { const e = this.pop(); this.now = e.t; this.exec(e); await null; if (this.errors.length > 5) break; } this.now = end; }
 }
 
@@ -87,8 +90,8 @@ function peerClass(W, phone) {
       if (!this.open || !this.mate) return;
       if (typeof d !== 'string') throw new Error('only strings');
       const o = this.mate, wait = Math.max(phone.offline, o.owner.offline) - W.now; // a reliable channel holds on to messages for a while
-      this.next = Math.max(this.next, W.now + Math.max(0, wait) + W.between(...W.lag) + d.length / 400); // about 400 kB/s
-      W.after(this.next - W.now, () => { if (o.open) o.emit('data', d); else if (!o.shut) o.early.push(d); }, o.owner);
+      this.next = Math.max(this.next, phone.clock() + Math.max(0, wait) + W.between(...W.lag) + d.length / 400); // about 400 kB/s
+      W.put({ t: this.next, s: W.seq++, fn: () => { if (o.open) o.emit('data', d); else if (!o.shut) o.early.push(d); }, phone: o.owner, life: o.owner.life, off: false, said: true });
     }
     drop(tell) { if (!this.open && this.shut) return; this.open = false; this.shut = true; this.peerObj.conns.delete(this); const o = this.mate; if (tell && o && !o.shut) W.after(W.between(...W.lag), () => o.drop(false), o.owner); this.later(0, 'close'); }
     close() { this.drop(true); }
@@ -140,16 +143,20 @@ function peerClass(W, phone) {
 // Drawing needs a real screen. Only a game's view.js may use three.js; the lab has one stand-in for all of them.
 const fake = (p) => FAKES[p.endsWith('/view.js') ? 'js/view.js' : p];
 const FAKES = {
-  'js/view.js': `const quiet = () => {}; export class View { constructor(canvas) { const own = { canvas, time: 0, w: 400, h: 700, zoom: 1, orbit: { yaw: 0, pitch: 20, zoom: 1 }, leaders: new Set(), tanks: [], floaters: [], hideTags: false, update(dt, p, f, real = dt) { own.time += dt; own.frames = (own.frames || 0) + 1; }, heading: () => 0, rise: (at) => at.y + 6, world: { add: quiet, remove: quiet } }; return new Proxy(own, { get: (t, k) => (k in t ? t[k] : FIELDS.has(k) ? undefined : quiet) }); } }
+  'js/view.js': `const quiet = () => {}; export class View { constructor(canvas) { const own = { canvas, time: 0, w: 400, h: 700, zoom: 1, orbit: { yaw: 0, pitch: 20, zoom: 1 }, leaders: new Set(), tanks: [], floaters: [], hideTags: false, update(dt, p, f, real = dt) { own.time += dt; own.frames = (own.frames || 0) + 1; }, heading: () => 0, rise: (at) => at.y + 6, world: { add: quiet, remove: quiet } }; let raw = false; own.settle = () => { if (raw) __settle(); raw = false; }; own.build = (S) => { if (own.built === S.track) return; __build(); own.built = S.track; raw = true; }; /* the first picture of a new world takes long, the next ones do not */ return new Proxy(own, { get: (t, k) => (k in t ? t[k] : FIELDS.has(k) ? undefined : quiet) }); } }
     const FIELDS = new Set(['mine', 'cam', 'from', 'lined', 'side', 'lift', 'shrink', 'hudBottom', 'H0', 'S', 'cut', 'frac', 'calm', 'rate', 'then']);`,
   'js/models.js': `export const COLORS = Array.from({ length: 8 }, (_, k) => ({ name: 'c' + k, hex: k * 999 })), HATS = Array(8).fill('hat'), css = (h) => '#' + h; export const makePodium = () => ({ position: {}, traverse() {} });`,
 };
 // In a world of its own every look at something global takes a detour, and that made sums some thirty times slower. So every file gets the usual ones as its own.
 const OWN = 'const { Math, Object, Array, Number, JSON, Map, Set, Date } = globalThis; ';
 export class Phone {
-  constructor(W, name, o = {}) { Object.assign(this, { W, name, fps: 12, store: {}, tab: {}, search: '', life: 0, offline: 0, frozen: false, held: [], peers: new Set(), ...o }); W.phones.push(this); }
+  constructor(W, name, o = {}) { Object.assign(this, { W, name, fps: 12, store: {}, tab: {}, search: '', life: 0, offline: 0, frozen: false, held: [], peers: new Set(), until: 0, first: 'words', builds: 0, settles: 0, ...o }); W.phones.push(this); }
   get app() { return this.win && this.win.__game; } get game() { return this.app.game; } get ses() { return this.app && this.app.ses; }
   $(id) { return this.doc.getElementById(id); }
+  /** What time this phone thinks it is, also in the middle of something that takes long. */
+  clock() { return Math.max(this.W.now, this.until); }
+  /** Busy: the screen stays on, but nothing else happens. After that everything comes at once: first what the others said, or first its own pictures and timers. */
+  busy(ms) { if (ms) this.until = this.clock() + ms; }
   /** Loads the page, as after a tap on the link. */
   async open(search = this.search) {
     const W = this.W, me = this; this.life++; this.frozen = false; this.held = []; this.search = search; this.warned = 0;
@@ -160,8 +167,8 @@ export class Phone {
       document: doc, navigator: {}, location: new URL('https://tanks.test/' + search), history: { state: null, pushState() {}, replaceState(s, t, u) { if (u) { const n = new URL(u, 'https://tanks.test/'); me.search = n.search; win.location.href = n.href; } } },
       sessionStorage: { getItem: (k) => (k in me.tab ? me.tab[k] : null), setItem: (k, v) => { me.tab[k] = String(v); }, removeItem: (k) => { delete me.tab[k]; } }, devicePixelRatio: 2, innerWidth: 400, innerHeight: 700, URL, URLSearchParams, btoa, atob,
       localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
-      performance: { now: () => W.now - start }, setTimeout: (f, ms) => timer(f, ms), setInterval: (f, ms) => timer(f, ms, true), clearTimeout: clear, clearInterval: clear,
-      requestAnimationFrame: (f) => W.after(1000 / me.fps, () => f(W.now - start), me), console: { log() {}, info() {}, warn: con('warn'), error: con('error') }, matchMedia: () => ({ matches: true }), Path2D: class { constructor() { return ctx2d; } }, __rnd: rnd, __now: () => W.now, on: {},
+      performance: { now: () => me.clock() - start }, setTimeout: (f, ms) => timer(f, ms), setInterval: (f, ms) => timer(f, ms, true), clearTimeout: clear, clearInterval: clear,
+      requestAnimationFrame: (f) => W.after(1000 / me.fps, () => f(me.clock() - start), me), console: { log() {}, info() {}, warn: con('warn'), error: con('error') }, matchMedia: () => ({ matches: true }), Path2D: class { constructor() { return ctx2d; } }, __rnd: rnd, __now: () => me.clock(), __build: () => me.busy(me.builds), __settle: () => me.busy(me.settles), on: {},
     });
     win.window = win; win.addEventListener = (t, f) => { (win.on[t] = win.on[t] || []).push(f); }; win.Peer = peerClass(W, me);
     vm.runInContext('Math.random = __rnd; Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(__now()); } static now() { return __now(); } };', win);

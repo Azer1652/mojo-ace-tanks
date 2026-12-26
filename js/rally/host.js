@@ -53,6 +53,8 @@ export class Rally extends Race {
   }
   /** The person or elf in sleigh i. */
   who(i) { return this.M.men[this.S.players[i].id]; }
+  /** Somebody new whose phone was busy for so long that the line broke comes back in a moment. */
+  present(id) { return super.present(id) || (this.phase === 'grid' && this.reading.has(id) && this.roster.some((r) => r.id === id && Date.now() - r.left < 8000)); }
   patience(id) { return this.reading.get(id) || super.patience(id); }
   word() { const { boxes, canes, balls, drops, spilt } = this.K; return { ...super.word(), M: this.M, rally: { boxes, canes, balls: balls.map(bare), drops, spilt } }; }
   /** Whatever comes after a race, for whoever just came in. */

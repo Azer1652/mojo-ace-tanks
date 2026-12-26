@@ -36,6 +36,7 @@ export NODE_PATH=~/mat-tools/node_modules
 - An error in the console of any page fails the test, and so do the words "resync" and "out of step".
 - `window.__game` gives the test `game` (the Play), `view` and `ses` (with `ses.host`, the referee).
 - To let a phone stand still: `const t = performance.now(); while (performance.now() - t < 5000);` inside the page. Call `game.frame(0.016)` right after it to get the picture before the referee's turn. `standstill()` in `tests/sled.kit.mjs` does this without a browser.
+- In the lab with virtual phones: `phone.busy(ms)`, or `builds` and `settles` for how long a phone needs for a new world and for its first picture. `first` says what it does when it wakes up: listen (`'words'`), or draw (`'pictures'`). See `tests/start.mjs`.
 - `tests/light.cjs` keeps drawing to a small share of the time, by replacing `draw()` of the view. A new kind of drawing that goes past `draw()` makes every test with several phones slow.
 - A new test needs a line in `tests/list.mjs`.
 

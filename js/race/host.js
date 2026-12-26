@@ -42,8 +42,10 @@ export class Race extends Room {
     this.cars = S.players.map((p, i) => ({ c: newCar(t, i), own: (p.id.length * 0.37 + i * 1.71) % 7, heard: Date.now(), done: this.cars[i] && S.heats ? this.cars[i].done : null, lap: 0, best: null, here: !!p.bot, tape: this.tapes[p.id] || null, out: !!turn && !p.bot && p.id !== turn && !this.tapes[p.id], put: 0 }));
     if (turn) this.cars.forEach((k, i) => { if (S.players[i].id === turn) k.done = null; });
     this.rec = {}; this.ran = 0; this.closeAt = this.endAt = 0; this.phase = turn ? 'pass' : 'grid'; this.goAt = Date.now() + COUNT;
-    this.busy = new Set(turn || this.demo ? [] : S.players.filter((p) => !p.bot && this.present(p.id)).map((p) => p.id)); this.lined = Date.now(); this.held = false; // whoever does not see the road yet
+    this.busy = new Set(turn || this.demo ? [] : S.players.filter((p) => !p.bot && this.present(p.id)).map((p) => p.id)); this.lined = this.ticked = Date.now(); this.held = false; // whoever does not see the road yet
   }
+  /** First the others and then our own screen: that one builds the landscape at once, and until it is done nobody would hear that we begin. */
+  send(m) { if (this.net) this.net.broadcast(m); this.deliver(m); }
   present(id) { return this.roster.some((r) => r.id === id && r.on); }
   clock() { return this.phase === 'pass' ? -COUNT : Date.now() - this.goAt; }
   /** The race as it stands, for a phone that knows nothing yet. */
@@ -58,6 +60,7 @@ export class Race extends Room {
     if (m.t === 'ready' && this.phase === 'pass') { this.phase = 'grid'; this.goAt = Date.now() + 3600; this.tellTime(); return; }
     if (m.t === 'here') { if (this.busy.delete(id) && this.phase === 'grid' && this.clock() > -HOLD) { this.goAt = Date.now() + HOLD; this.held = this.held && this.busy.size > 0; this.tellTime(); } return; } // while this phone draws a landscape for the first time it cannot move the start along: do that now, or the countdown is over before anyone saw it
     const i = S.players.findIndex((p) => p.id === id), k = this.cars[i]; if (!k || k.tape || k.out) return;
+    if (m.t === 'pos' && this.phase === 'grid') return; // somebody left while we stood still. They are on their way back
     if (m.t === 'pos' && sane(m.c)) {
       // The computer may have driven on for them. Then the phone has to come to us, not the other way round.
       if (k.here && m.c[7] < k.c.dist - 8) { if (Date.now() - k.put > 1500) { k.put = Date.now(); const w = this.word(); if (link) link.send(w); else this.deliver(w); } return; }
@@ -81,7 +84,8 @@ export class Race extends Room {
   tick() {
     if (this.phase === 'grid') {
       // Nobody is left behind at the start because their phone needs longer.
-      const now = Date.now(), was = this.held; for (const id of this.busy) if (now - this.lined > this.patience(id) || !this.present(id)) this.busy.delete(id);
+      const now = Date.now(), was = this.held, gap = now - this.ticked; this.ticked = now; if (gap > 1200) this.lined += gap; // this device stood still itself, building the landscape: that is not waiting for the others, and what they said meanwhile is still to come
+      for (const id of this.busy) if (now - this.lined > this.patience(id) || !this.present(id)) this.busy.delete(id);
       this.held = this.busy.size > 0 && (was || this.clock() > -HOLD); if (this.held) this.goAt = now + HOLD;
       // Until the start, keep telling everyone how long it is. A phone that was slow to get ready can then set its clock right.
       if (this.held !== was || (this.clock() < -300 && now - (this.told || 0) > 450)) this.tellTime();

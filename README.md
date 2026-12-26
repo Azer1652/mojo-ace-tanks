@@ -447,6 +447,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
 | `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `rally`, `golf`, `box`, `yule`, `curl`, `ice`, `drop`, `bomb`, `sled`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `node tests/run.mjs "start race"` (or `kart`, `rally`) | The start of a race on virtual phones that stand still while they build the landscape: the host's, a guest's or all of them, for up to 14 seconds. Nobody starts early, stays behind or misses the countdown. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
