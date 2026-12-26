@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, GIFTS, KINDS, TPS, DASH, FUSE, LONG, FIRE, FLY, SHORT, HOP, SAFE, STINK, START, MOST, EMPTY, BOX, WALL, ITEM, DX, DZ, RULES, board, places, falling, newRound, step, left, points, copy, pack, unpack, thumb, first, other, fair, cell, blast, bombAt } from '../js/bomb/sim.js';
+import { wide, newThumb, feel } from '../js/bomb/pad.js';
 import { Tape, Phone, SURE } from '../js/sled/tape.js';
 import { SKILL } from '../js/bomb/bot.js';
 import { THROW } from '../js/bomb/host.js';
@@ -25,6 +26,21 @@ test('every board is the same for everybody, fair, and has room to begin with', 
     const seen = new Set([0]), q = [0]; for (const c of q) for (let d = 1; d < 5; d++) { const x = (c % L.W) + DX[d], z = Math.floor(c / L.W) + DZ[d], e = z * L.W + x; if (x >= 0 && z >= 0 && x < L.W && z < L.H && !L.pillar[e] && !seen.has(e)) { seen.add(e); q.push(e); } } assert.equal(seen.size, L.N - L.pillar.reduce((a, b) => a + b, 0)); assert.equal(new Set(L.falls).size, seen.size, 'in the end every square is filled');
   }
 });
+// ---------- the arrows ----------
+/** A thumb that goes from place to place in a straight line, in steps of 2 px on arrows of 146 px. Gives every way it has asked for: first choice, and second choice behind a point. */
+const roll = (...at) => { const q = newThumb(), said = []; let [x, y] = at[0]; const on = () => { feel(q, x / 146, y / 146); const w = q.a + (q.b ? '.' + q.b : ''); if (said[said.length - 1] !== w) said.push(w); }; on(); for (const [u, v] of at.slice(1)) { const n = Math.ceil(Math.hypot(u - x, v - y) / 2), dx = (u - x) / n, dy = (v - y) / n; for (let k = 0; k < n; k++) { x += dx; y += dy; on(); } } return said.join(' '); };
+test('an arrow counts at once, wherever on it the thumb comes down', () => {
+  for (const [w, x, y] of [['1', 1, 0], ['2', -1, 0], ['3', 0, 1], ['4', 0, -1]]) for (let out = 10; out < 160; out += 5) for (let off = -0.36; off < 0.37; off += 0.12) assert.equal(roll([x * out + y * off * out, y * out + x * off * out]), w, `${out} px out, ${off} beside the middle`); assert.equal(roll([0, 0]), '0', 'right in the middle: nowhere yet');
+});
+test('between two arrows the one you came to last goes first, and the other one second', () => {
+  assert.equal(roll([50, 0], [50, -50]), '1 1.4 4.1'); assert.equal(roll([0, -50], [50, -50]), '4 4.1 1.4'); assert.equal(roll([-50, 0], [-40, 40]), '2 2.3 3.2'); assert.equal(roll([50, 0], [50, -50], [0, -50]), '1 1.4 4.1 4', 'and on to the next arrow'); assert.equal(roll([50, 0], [50, -40], [50, 0]), '1 1.4 4.1 1', 'and back again');
+  assert.equal(roll([50, -30]), '1.4', 'somebody who comes down there means the arrow that is closest'); assert.equal(roll([30, -50]), '4.1');
+});
+test('a thumb that trembles does not change its mind', () => { for (const [x, y] of [[50, 0], [50, -16], [46, -40], [44, -44], [0, 45], [14, 45]]) { const rnd = dice(7), q = newThumb(); feel(q, x / 146, y / 146); const a = q.a; for (let k = 0; k < 500; k++) feel(q, (x + rnd() * 6 - 3) / 146, (y + rnd() * 6 - 3) / 146); assert.equal(q.a, a, `at ${x}, ${y}`); } });
+test('straight back over the middle, also a little askew, is no turn', () => { for (const [x, y] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) for (const off of [-40, -25, -10, 0, 10, 25, 40]) { const q = roll([x, y], [-x + (x ? 0 : off), -y + (y ? 0 : off)]).split(' '), way = x > 0 ? [1, 2] : x < 0 ? [2, 1] : y > 0 ? [3, 4] : [4, 3]; assert.deepEqual(q.map((w) => +w[0]).filter((w, k, l) => w !== l[k - 1]), way, `${x},${y} and ${off} askew`); } });
+test('a thumb that lies in the middle and only rolls a little gets there too', () => { assert.equal(roll([0, 0], [14, 0], [2, -16], [-14, -2], [0, 15]).split(' ').map((w) => +w[0]).filter((w, k, l) => w !== l[k - 1]).join(), '0,1,4,2,3'); });
+test('the arrows fit on every phone, and a thumb fits on each of them', () => { for (const [w, h] of [[320, 568], [360, 640], [390, 664], [430, 932], [568, 320], [667, 375], [844, 390], [1280, 800], [820, 1180]]) { const s = wide(w, h); assert.ok(s / 3 >= 37 && s < (w < h ? w * 0.41 : w * 0.21) && s < h * 0.43, `${s} on ${w} by ${h}`); } });
+
 test('a thumb is one number: where to, and where to if that way is closed', () => { for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) { const w = thumb(a, b); assert.ok(fair(w) && fair(w + DASH)); assert.equal(first(w), a); assert.equal(other(w), a && a !== b ? b : 0); } for (const w of [25, 5, 10, 700]) assert.ok(!fair(w)); });
 test('you walk at once, stop where it is closed, and slip around the corner of a pillar', () => {
   const g = quiet(); go(g, 1, [RIGHT]); assert.ok(g.S.s[0].x > 0.05, 'in the very first tick'); go(g, 400, [RIGHT]); assert.equal(g.S.s[0].x, 8, 'up to the edge'); assert.equal(g.S.s[0].z, 0); go(g, 60, [0]); assert.equal(g.S.s[0].x, 8, 'and you stand still when you let go');
