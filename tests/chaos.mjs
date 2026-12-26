@@ -224,7 +224,10 @@ export async function evening(seed, mood = 'rough', o = {}) {
   const watch = () => {
     if (stop) return; W.after(1000, watch);
     const h = host.phone.win && host.phone.ses && host.phone.ses.host, k = h ? h.phase + (!state(h) ? '' : K ? K.step(h) : h.S.n + h.S.cfg.seed) + (h.cup ? h.cup.played : '') + (h.phase === 'over' ? host.phone.$('results').hidden : '') : 'gone';
-    if (k !== key || host.phone.frozen) { key = k; moved = W.now; } else if (W.now - moved > LIMIT) fail(`stuck for ${LIMIT / 1000}s at "${key}"`);
+    // In the lobby the host waits until everybody is in. That takes as long as a phone is in a pocket, or without Wi-Fi or a server. But whoever could be in has to get in.
+    const outside = h && h.phase === 'lobby' && !one ? people.filter((q) => !q.host && !h.roster.some((r) => r.name === q.name)) : []; for (const q of people) if (!outside.includes(q)) q.knocks = 0;
+    for (const q of outside) if (W.serverUp && !host.phone.frozen && q.phone.win && !q.phone.frozen && W.now > Math.max(q.phone.offline, host.phone.offline) && ++q.knocks > LIMIT / 1000) fail(`${q.name} could be in the lobby for ${LIMIT / 1000}s, but does not get in`);
+    if (k !== key || host.phone.frozen) { key = k; moved = W.now; } else if (outside.length) moved += 1000; else if (W.now - moved > LIMIT) fail(`stuck for ${LIMIT / 1000}s at "${key}"`);
     // Whoever's turn it is must have the controls in their hands.
     if (!K) for (const q of people) {
       const p = q.phone, g = p.win && !p.frozen && p.ses && p.game, id = g && !one && (q.host ? !tv || !q.tvOn : true) && h && h.S && (h.roster.find((r) => r.name === q.name) || {}).id;

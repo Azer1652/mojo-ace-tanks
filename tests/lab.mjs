@@ -144,6 +144,8 @@ const FAKES = {
     const FIELDS = new Set(['mine', 'cam', 'from', 'lined', 'side', 'lift', 'shrink', 'hudBottom', 'H0', 'S', 'cut', 'frac', 'calm', 'rate', 'then']);`,
   'js/models.js': `export const COLORS = Array.from({ length: 8 }, (_, k) => ({ name: 'c' + k, hex: k * 999 })), HATS = Array(8).fill('hat'), css = (h) => '#' + h; export const makePodium = () => ({ position: {}, traverse() {} });`,
 };
+// In a world of its own every look at something global takes a detour, and that made sums some thirty times slower. So every file gets the usual ones as its own.
+const OWN = 'const { Math, Object, Array, Number, JSON, Map, Set, Date } = globalThis; ';
 export class Phone {
   constructor(W, name, o = {}) { Object.assign(this, { W, name, fps: 12, store: {}, tab: {}, search: '', life: 0, offline: 0, frozen: false, held: [], peers: new Set(), ...o }); W.phones.push(this); }
   get app() { return this.win && this.win.__game; } get game() { return this.app.game; } get ses() { return this.app && this.app.ses; }
@@ -163,7 +165,7 @@ export class Phone {
     });
     win.window = win; win.addEventListener = (t, f) => { (win.on[t] = win.on[t] || []).push(f); }; win.Peer = peerClass(W, me);
     vm.runInContext('Math.random = __rnd; Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(__now()); } static now() { return __now(); } };', win);
-    const mods = new Map(), load = (p) => { if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(fake(p) || read(p), { context: win, identifier: p })); return mods.get(p); };
+    const mods = new Map(), load = (p) => { if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(OWN + (fake(p) || read(p)), { context: win, identifier: p })); return mods.get(p); };
     const main = load('js/main.js'); await main.link((spec, from) => load(new URL(spec, new URL(from.identifier, ROOT)).href.slice(ROOT.href.length)));
     await main.evaluate(); this.win = win;
   }
