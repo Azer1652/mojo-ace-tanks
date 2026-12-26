@@ -72,11 +72,15 @@ Your own phone decides whether something hits you, so you are never hit by somet
 
 ### Sleigh Rally
 
-A race seen from above, in which nearly everything is allowed. The sleigh goes by itself: put your left thumb anywhere and drag it to where you want to go. Up on the screen is always up on the track. Would you rather have two buttons that turn the sleigh left and right? Choose that in the lobby or in the in-game menu; everybody does so on their own phone. The big button throws snowballs, the rocket is a boost. On a computer: arrow keys, space and shift.
+A few short races in a row, seen from above, and nearly everything is allowed. The sleigh drives by itself; you say where to. Drag a thumb to where you want to go, or choose a button for left and one for right in the lobby. The first time on a phone, the game explains itself before the start.
 
-Ram the others: whoever comes in hardest does the damage, and somebody who is pushed into the snow wall gets hurt twice. A sleigh that has had too much bursts into wrapping paper and is back two seconds later, as good as new, so nobody ever has to sit and watch. On the road lie snowballs, cocoa that mends your sleigh, and candy that fills your boost. Whoever is behind goes a little faster, so that there is always somebody to ram. First over the line wins; in the Family Cup whoever wrecks the most sleighs earns 2 extra points.
+Whoever has the most **candy canes** after the last race wins. You get them for your place, for wrecking others and by picking them up along the road. Hold *Throw* for snowballs and *Boost* to go faster: when that is empty, let go and it fills up again. Ramming hurts too, most of all into the snow wall. Whoever falls to pieces is back two seconds later, but leaves some canes on the road for anybody to pick up.
 
-Everybody needs a phone of their own, so it is not in the list when one phone goes round. There is one track so far, Toy Yard, and 2, 3 or 5 laps.
+What lies on the road looks like the button it is good for: a snowflake fills your pile of snowballs, a rocket fills your boost, and a heart mends your sleigh.
+
+Between two races everybody takes one thing from the **workshop**: a better engine, runners, armour, big snowballs, a big rocket, or baubles to drop behind you. There is not enough for everybody to take the same, and whoever has the fewest canes chooses first.
+
+Choose 1, 3 or 5 races of 1 to 3 laps, on one of four tracks or on a different one each time. Whoever is behind goes a little faster, so that there is always somebody to ram. In the Family Cup, whoever wrecks the most sleighs earns 2 extra points. On a computer: arrow keys, space, shift, and E for baubles. Everybody needs a phone of their own, so it is not in the list when one phone goes round.
 
 ### Mini golf
 
@@ -310,9 +314,9 @@ Sleigh Rally, in `js/rally/`, also builds on the race:
 
 | File | Job |
 | --- | --- |
-| `sim.js` | The track, how a sleigh drives, rams, throws and falls to pieces, and how the elves do that. |
-| `host.js` | The referee: who hit and wrecked whom, what lies on the road, and the elves. |
-| `play.js`, `view.js` | The thumb and the buttons, your own sleigh, and the picture from above. |
+| `sim.js` | The tracks, how a sleigh drives, rams, throws and falls to pieces, what lies on the road and in the workshop, and how the elves do all that. |
+| `host.js` | The referee: the races and the workshop in between, who has how many canes, who hit and wrecked whom, and the elves. |
+| `play.js`, `view.js`, `sounds.js` | The thumb and the buttons, your own sleigh, the scores and the workshop, the picture from above, and the sounds. |
 
 Mini golf:
 
@@ -445,7 +449,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
-| `tests/rally.e2e.cjs` | Sleigh Rally with real fingers, and between a TV and two phones: thrown, hit, wrecked and back. |
+| `tests/rally.e2e.cjs` | Sleigh Rally with real fingers, and between a TV and two phones: how it works, thrown, hit, wrecked and back, the scores, the workshop and the next race. |
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |

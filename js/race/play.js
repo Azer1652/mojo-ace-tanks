@@ -108,7 +108,7 @@ export class Drive extends Play {
     let at = me, how = 'chase'; if (!own || (S.fin && now - S.fin.time > 2600)) { const l = this.standing(); at = own && !S.over ? me : l.find((i) => !S.done[i]) ?? l[0]; how = own ? 'win' : now < 0 ? 'grid' : 'side'; } else if (now < 0) how = 'grid';
     this.view.update(dt, at, how, clamp((now + 6000) / 3000, 0, 1));
     const c = this.cars[at] && this.cars[at].c, v = c ? Math.max(0, speed(c)) / TOP : 0;
-    if (S.over || S.wait) hushEngine(); else engine(v, own ? 1 : 0.6, { turbo: this.cars[at] && this.cars[at].bits & BITS.turbo ? 1 : 0, slide: c && Math.abs(c.hold) > 0.35 ? 1 : 0, rough: this.cars[at] && this.cars[at].bits & BITS.off ? 1 : 0 });
+    if (S.over || S.wait) hushEngine(); else this.hum(v, own ? 1 : 0.6, { turbo: this.cars[at] && this.cars[at].bits & BITS.turbo ? 1 : 0, slide: c && Math.abs(c.hold) > 0.35 ? 1 : 0, rough: this.cars[at] && this.cars[at].bits & BITS.off ? 1 : 0 });
     if (inp) { $('r-left').classList.toggle('on', inp.brake || inp.steer < 0); $('r-right').classList.toggle('on', inp.brake || inp.steer > 0); }
     this.hud();
   }
@@ -133,6 +133,8 @@ export class Drive extends Play {
   /** Ticks that somebody may drive the wrong way, and what to tell a beginner. */
   get patience() { return 100; }
   get hint() { return 'Hold left or right to steer'; }
+  /** What a car sounds like. */
+  hum(v, volume, o) { engine(v, volume, o); }
   /** For other kinds of races: extra speed, what else happens to my car each tick, and what else there is to draw. */
   pace() { return 1; }
   extra() {}

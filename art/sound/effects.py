@@ -995,3 +995,56 @@ def bombfizz(k): return fade(moving(hp(white(0.5), 1500), [(0, 7000), (0.1, 4500
 def bombalarm(k): return fade(room(mix((inst(TUBULAR, [(0, 69, 0.6, 1), (0.34, 65, 0.6, 1), (0.68, 69, 0.6, 1), (1.02, 65, 0.9, 1)], 2.0), 0, 1), (inst(TIMPANI, [(0, 41, 0.4, 0.8), (0.34, 41, 0.4, 0.8), (0.68, 41, 0.4, 0.9), (1.02, 41, 0.6, 1)], 1.8), 0, 0.7)), 0.28, 0.9), 0.5)
 @sound('bomb', 'bombfuse', -30, 1, loop=1.4)
 def bombfuse(P): return texture(P, 91, lambda x: hp(x, 3600)) * (0.6 + 0.8 * np.abs(texture(P, 92, lambda x: bp(x, 6, 40))).clip(0, 1)) + 0.4 * texture(P, 93, lambda x: bp(x, 1800, 3600))
+
+
+# ============================================================ sleigh rally
+# Wood, tin and bells, on a road of snow. Nothing here is an engine: what you hear all the time are the runners.
+def _jingle(times, d, v=0.8): return mix((sleigh(times, d, v), 0, 1), *[(glass(pick(3100, 4300), 0.25, 0.05), t, 0.12) for t in times if t < d - 0.25])
+@sound('rally', 'rallyglide', -31, 1, loop=1.6)
+def rallyglide(P):
+    """Two wooden runners over packed snow: soft, and a little crunchy."""
+    return texture(P, 101, lambda x: bp(x, 700, 2600)) * (0.8 + 0.5 * np.abs(texture(P, 102, lambda x: bp(x, 5, 24))) / 0.05).clip(0, 2) + 0.8 * texture(P, 103, lambda x: bp(x, 160, 520)) + 0.25 * texture(P, 104, lambda x: bp(x, 3600, 7000))
+@sound('rally', 'rallybells', -33, 1, loop=1.2)
+def rallybells(P):
+    """The bells on the harness, four to the round."""
+    n = secs(P); out = np.zeros(n)
+    for j in range(8):
+        x = _jingle([0.0], 0.55, 0.95 if j % 2 == 0 else 0.55); i = secs(j * P / 8)
+        for q in range(0, len(x), n): c = x[q:q + n]; out[(i + np.arange(len(c))) % n] += c
+    return out
+@sound('rally', 'rallytoss', -24, 3)
+def rallytoss(k): return fade(mix((whoosh(0.3, 600, [2300, 2700, 2050][k], 1000, 1.3, 0.3), 0, 1), (pop(k), 0, 0.5), (sweep([(0, 240), (0.15, 500)], 0.2) * decay(0.2, 0.06, 0.008), 0, 0.3)), 0.07)
+@sound('rally', 'rallysplat', -21, 4)
+def rallysplat(k): return fade(mix((snow(0.3 + 0.03 * k, 1.3), 0, 1), (lp(white(0.1), 2600) * decay(0.1, 0.012), 0, 0.8), (sweep([(0, 260 + 25 * k), (0.08, 90)], 0.14) * decay(0.14, 0.03), 0, 0.7)), 0.08)
+@sound('rally', 'rallygot', -23)
+def rallygot(k): return fade(room(mix((inst(GLOCK, [(0, 79, 0.25, 0.9), (0.075, 86, 0.5, 1)], 0.7), 0, 1), (sleigh([0, 0.075], 0.6), 0, 0.35)), 0.12, 0.5), 0.2)
+@sound('rally', 'rallyram', -20, 4)
+def rallyram(k): f = [150, 178, 132, 165][k]; return fade(mix((wood(f * 1.8, 0.3, 0.045, 1900), 0, 1), (sweep([(0, f), (0.1, f * 0.45)], 0.2) * decay(0.2, 0.045), 0, 0.9), (tin(f * 4.6, 0.3, 0.035), 0.006, 0.28), (_jingle([0.02, 0.09], 0.5, 0.9), 0, 0.4), (lp(white(0.1), 1800) * decay(0.1, 0.014), 0, 0.5)), 0.12)
+@sound('rally', 'rallywreck', -17, 2)
+def rallywreck(k): return fade(room(mix((sweep([(0, 170), (0.08, 72), (0.4, 44)], 0.4) * decay(0.4, 0.09, 0.002), 0, 1), (tear(0.5 + 0.08 * k), 0.02, 0.8), *[(wood(pick(260, 620), 0.25, 0.035, 2600), 0.03 + j * 0.075 + pick(0, 0.03), 0.6 * 0.85 ** j) for j in range(7)], (snow(0.5, 1.5), 0.05, 0.6), (_jingle([0.12, 0.27, 0.41, 0.6, 0.72], 1.2, 0.95), 0, 0.5), (tin(620, 0.6, 0.12), 0.34, 0.25)), 0.2, 0.7), 0.3)
+@sound('rally', 'rallydrop', -25, 2)
+def rallydrop(k): return fade(mix((glass(1250 + 170 * k, 0.4, 0.08), 0.02, 0.6), (sweep([(0, 520), (0.12, 210)], 0.16) * decay(0.16, 0.05, 0.005), 0, 0.8), (snow(0.16, 0.6), 0.05, 0.4)), 0.1)
+@sound('rally', 'rallybang', -17, 3)
+def rallybang(k): return fade(room(mix((sweep([(0, 190), (0.05, 80), (0.4, 40)], 0.42) * decay(0.42, 0.1, 0.002), 0, 1.1), (lp(white(0.4), [2600, 3100, 2300][k]) * decay(0.4, 0.06), 0, 0.9), (shards(0.7, 90), 0.01, 0.6), (glass(1700 + 240 * k, 0.5, 0.09), 0, 0.4), (snow(0.4, 1.2), 0.08, 0.4)), 0.18, 0.7), 0.25)
+@sound('rally', 'rallycane', -27)
+def rallycane(k): return fade(mix((inst(CELESTA, [(0, 79, 0.2, 0.95)], 0.4), 0, 1), (wood(2500, 0.05, 0.006, 9000), 0, 0.35), (glass(3136, 0.2, 0.04), 0, 0.2)), 0.12)
+@sound('rally', 'rallysnow', -22)
+def rallysnow(k): return fade(mix(*[(snow(0.2, 0.7), j * 0.085, 0.5 + 0.12 * j) for j in range(4)], (inst(MARIMBA, [(j * 0.085, n, 0.2, 0.85) for j, n in enumerate([67, 71, 74, 79])], 0.75), 0, 1)), 0.15)
+@sound('rally', 'rallyheal', -22)
+def rallyheal(k): return fade(room(mix((inst(HARP, [(j * 0.05, n, 0.7, 0.85) for j, n in enumerate([60, 64, 67, 72, 76, 79])], 1.1), 0, 1), (inst(CELESTA, [(0.3, 84, 0.6, 0.8), (0.3, 88, 0.6, 0.6)], 1.1), 0, 0.6), (wood(520, 0.1, 0.014), 0, 0.4), (wood(560, 0.1, 0.014), 0.11, 0.4)), 0.16, 0.7), 0.35)
+@sound('rally', 'rallyfuel', -22)
+def rallyfuel(k): return fade(mix((slide(240, 1250, 0.4), 0, 0.5), (moving(white(0.42), [(0, 500), (0.42, 4200)], 'band', 2.0) * points(0.42, [(0, 0), (0.36, 1), (0.42, 0)]), 0, 0.7), (inst(GLOCK, [(0.36, 88, 0.3, 0.95), (0.42, 95, 0.4, 0.8)], 0.8), 0, 0.9)), 0.2)
+@sound('rally', 'rallyboost', -19, 2)
+def rallyboost(k):
+    d = 1.0; e = points(d, [(0, 0), (0.03, 1), (0.4, 0.7), (d, 0)])
+    return fade(mix((moving(white(d), [(0, 700), (0.18, 3000 + 300 * k), (d, 1100)], 'band', 0.8) * e, 0, 1.1), (sweep([(0, 200), (0.14, 60)], 0.28) * decay(0.28, 0.08), 0, 1), (_jingle([0, 0.07, 0.14, 0.21, 0.3, 0.42], 0.9, 0.95), 0, 0.55), (grains(d * 0.8, 70, lambda: glass(pick(2600, 5600), 0.1, 0.02) * 0.4, lambda u: 1 - u), 0, 0.2)), 0.25)
+@sound('rally', 'rallyempty', -25)
+def rallyempty(k): return fade(mix((moving(white(0.34), [(0, 1500), (0.34, 260)], 'band', 1.6) * points(0.34, [(0, 0), (0.02, 1), (0.2, 0.4), (0.34, 0)]), 0, 1), (sweep([(0, 300), (0.16, 130)], 0.2) * decay(0.2, 0.06, 0.005), 0, 0.8), (sweep([(0, 230), (0.14, 105)], 0.18) * decay(0.18, 0.05, 0.005), 0.17, 0.6)), 0.08)
+@sound('rally', 'rallyback', -23)
+def rallyback(k): return fade(room(mix((slide(260, 900, 0.25), 0, 0.35), (inst(GLOCK, [(0.12, 76, 0.3, 0.8), (0.2, 83, 0.5, 0.9)], 0.8), 0, 0.9), (_jingle([0.12, 0.24], 0.7), 0, 0.5)), 0.12, 0.5), 0.2)
+@sound('rally', 'rallybuy', -20)
+def rallybuy(k): return fade(room(mix((modal(0.3, [(980, 1, 0.05), (2350, 0.6, 0.035), (3900, 0.35, 0.02)], 7000), 0, 0.8), (modal(0.3, [(980, 1, 0.05), (2350, 0.6, 0.035)], 7000), 0.14, 0.7), (inst(CELESTA, [(0.27 + j * 0.06, n, 0.5, 0.9) for j, n in enumerate([72, 79, 84])], 1.2), 0, 1), (inst(GLOCK, [(0.39, 91, 0.6, 0.8)], 1.2), 0, 0.5)), 0.14, 0.6), 0.3)
+@sound('rally', 'rallyother', -28, 2)
+def rallyother(k): return fade(mix((modal(0.25, [(880 + 90 * k, 1, 0.04), (2150, 0.5, 0.03)], 6000), 0, 1), (wood(420, 0.1, 0.014), 0, 0.4)), 0.08)
+@sound('rally', 'rallycard', -18)
+def rallycard(k): return fade(band([(TRUMPET, tune([(67, 1), (72, 1), (76, 1), ((72, 79), 3)], 0.13)), (HORNS, tune([((60, 64), 3), ((60, 67), 3)], 0.13, v=0.7)), (GLOCK, tune([(0, 3), (91, 3)], 0.13)), (TIMPANI, [(0, 48, 0.3, 0.8), (0.39, 48, 0.6, 1)]), ('drums', [(j * 0.13, SLEIGH, 0.2, 0.7) for j in range(6)])], 1.7), 0.45)

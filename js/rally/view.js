@@ -9,23 +9,31 @@ import { spot, VERGE } from '../race/track.js';
 import { toy } from '../toys.js';
 import '../toys/ice.js';
 import '../toys/snow.js';
-import { TOP, ballAt, kindOf } from './sim.js';
+import '../toys/bomb.js';
+import { TOP, TREATS, ballAt, canesOf, kindOf } from './sim.js';
 
 SIGHTS.yard = [['xmas', 2.6, 6, 0.06], ['biscuit', 1, 7, 0.5], ['icecastle', 0.9, 9, 0.68], ['sleigh', 1.4, 8, 0.9]];
 const FOV = 38, TILT = 0.24; // degrees; how far the camera leans over, in radians: enough to see that things stand up
 const SHORT = [35, 7]; // metres that fit on the short side of the screen: standing still, and what is added at full speed
 const PAPER = ['#e0342f', '#2fa35a', '#ffd23f', '#3f9ff0', '#ffffff', '#b17cff'];
-const KIND = { snow: { ring: 0x5cc8ff, toy: 'sn-stash', size: 2.9 }, cocoa: { ring: 0x5cff9a, toy: 'cocoa', size: 2.4 }, candy: { ring: 0xffd23f, toy: 'lolly', size: 1.35, flat: 3.1 } };
+const RING = { snow: 0x5cc8ff, heal: 0xff6a7c, boost: 0xffb23f }, DISC = { snow: '#2a6fb4', heal: '#c9302b', boost: '#e8742a' }; // as on the buttons
+Object.assign(SIGHTS, { harbour: [['icecastle', 1.1, 10, 0.12], ['xmas', 3, 7, 0.4], ['icecastle', 0.8, 9, 0.62], ['sleigh', 1.3, 8, 0.86]], street: [['sleigh', 1.4, 8, 0.16], ['biscuit', 1, 7, 0.42], ['xmas', 3.4, 8, 0.6], ['biscuit', 0.8, 6, 0.8]], ridge: [['xmas', 3.4, 8, 0.1], ['sleigh', 1.4, 8, 0.33], ['biscuit', 1, 7, 0.5], ['xmas', 2.8, 7, 0.84]] });
+/** What can lie on the road looks like the button it is good for: the same picture on the same colour. */
+function badge(kind) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), R = 128; cv.width = cv.height = 2 * R; const disc = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(R, R, r, 0, 7); g.fill(); }; disc(R - 1, '#ffffff'); disc(R - 15, DISC[kind]); g.font = '138px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(TREATS[kind].icon, R, R + 8);
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 
 export class View extends RaceView {
   constructor(canvas, tags) {
     super(canvas, tags); this.fov = [FOV, FOV]; this.camera.near = 8; this.camera.far = 700; this.snow.visible = false; this.wheels.visible = false; const s = this.sun.shadow.camera; s.left = s.bottom = -52; s.right = s.top = 52; s.far = 260; s.updateProjectionMatrix();
     // flat: it lies down, with what is this high up in the middle
     const lots = (name, n, flat) => { const g = flat ? toy(name).clone().translate(0, -flat, 0).rotateX(-Math.PI / 2) : toy(name), m = tinted(new T.InstancedMesh(g, many, n)); m.geometry.setAttribute('hidden', new T.InstancedBufferAttribute(new Float32Array(n), 1)); m.castShadow = true; m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(T.DynamicDrawUsage); this.scene.add(m); return m; };
-    this.shots = lots('snowball', 48); this.lot = Object.fromEntries(Object.entries(KIND).map(([k, o]) => [k, lots(o.toy, 24, o.flat)])); this.v2 = new T.Vector3();
+this.shots = lots('snowball', 48); this.canes = lots('cane', 96, 1.35); this.bombs = lots('bb-bauble', 40); this.caps = lots('bb-cap', 40); this.canes.castShadow = false; /* they lie on the road */
+    this.lot = Object.fromEntries(Object.keys(TREATS).map((k) => { const m = new T.InstancedMesh(new T.CircleGeometry(1.75, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: badge(k), transparent: true, alphaTest: 0.5, fog: false }), 24); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.scene.add(m); return [k, m]; })); this.v2 = new T.Vector3();
     const flat = (g, color, o = {}) => { g.rotateX(-Math.PI / 2); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, ...o })); m.renderOrder = 2; m.frustumCulled = false; this.scene.add(m); return m; };
     this.ring = flat(new T.RingGeometry(2.25, 2.6, 40), 0xffffff, { opacity: 0.9 }); const tip = new T.Shape([[0, 5.1], [-0.85, 3.7], [0, 4.05], [0.85, 3.7]].map(([x, y]) => new T.Vector2(x, y))); this.tip = flat(new T.ShapeGeometry(tip), 0xffffff); this.ring.visible = this.tip.visible = false;
-    this.plates = new T.InstancedMesh(new T.RingGeometry(1.25, 1.75, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 24); this.plates.frustumCulled = false; this.plates.count = 0; this.scene.add(this.plates);
+    this.plates = new T.InstancedMesh(new T.RingGeometry(1.25, 1.75, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 64); this.plates.frustumCulled = false; this.plates.count = 0; this.scene.add(this.plates); this.lying = 0; this.fresh1 = new Map();
     this.eye = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, position: { x: 0, z: 0 }, fov: 100, aspect: 1.4 }; this.lead = { x: 0, z: 0 }; this.size = 0; this.want = null;
   }
   /** Particles are made for a camera close by, with a wide view. */
@@ -44,22 +52,54 @@ export class View extends RaceView {
   leave() { super.leave(); this.ring.visible = this.tip.visible = false; }
 
   // ---------- on the road ----------
-  furnishRoad(t) { this.places = t.gifts.map((g, k) => ({ ...spot(t, g.s, g.d), kind: kindOf(k), pop: 1 })); this.places.forEach((p, k) => this.plates.setColorAt(k, C(KIND[p.kind].ring))); this.plates.count = this.places.length; if (this.plates.instanceColor) this.plates.instanceColor.needsUpdate = true; }
+  furnishRoad(t) {
+    this.places = t.gifts.map((g, k) => ({ ...spot(t, g.s, g.d), kind: kindOf(k), pop: 1 })); this.rows = canesOf(t).map((q) => ({ ...spot(t, q.s, q.d), pop: 1 })); this.places.forEach((p, k) => this.plates.setColorAt(k, C(RING[p.kind]))); this.fresh1.clear(); this.lying = 0; this.plates.count = this.places.length; if (this.plates.instanceColor) this.plates.instanceColor.needsUpdate = true;
+  }
   treats(backs, at) {
-    const n = { snow: 0, cocoa: 0, candy: 0 }; if (!this.places) return;
+    const n = { snow: 0, heal: 0, boost: 0 }; if (!this.places) return;
     this.places.forEach((p, k) => {
-      p.pop = backs[k] <= at ? Math.min(1, p.pop + 0.07) : 0; const o = KIND[p.kind], s = p.pop * o.size * (1 + Math.sin(this.time * 3 + k) * 0.05), m = this.lot[p.kind], beat = 0.55 + 0.45 * p.pop;
-      this.m4.compose(this.v.set(p.x, p.y + 0.12, p.z), this.q.identity(), this.v2.set(beat, 1, beat)); this.plates.setMatrixAt(k, this.m4); if (p.pop > 0.02) { this.m4.compose(this.v.set(p.x, p.y + (o.flat ? 0.9 : 0.35), p.z), this.q.setFromEuler(this.e.set(o.flat ? 0.1 : 0.3, this.time * 1.2 + k, 0)), this.v2.set(s, s, s)); m.setMatrixAt(n[p.kind]++, this.m4); }
+      p.pop = backs[k] <= at ? Math.min(1, p.pop + 0.07) : 0; const s = p.pop * (1 + Math.sin(this.time * 3 + k) * 0.05), beat = 0.55 + 0.45 * p.pop;
+      this.m4.compose(this.v.set(p.x, p.y + 0.12, p.z), this.q.identity(), this.v2.set(beat, 1, beat)); this.plates.setMatrixAt(k, this.m4); if (p.pop > 0.02) { this.m4.compose(this.v.set(p.x, p.y + 0.9 + Math.sin(this.time * 2.2 + k) * 0.12, p.z), this.q.setFromEuler(this.e.set(TILT, 0, 0)), this.v2.set(s, s, s)); this.lot[p.kind].setMatrixAt(n[p.kind]++, this.m4); }
     });
     for (const [k, m] of Object.entries(this.lot)) { m.count = n[k]; m.instanceMatrix.needsUpdate = true; } this.plates.instanceMatrix.needsUpdate = true;
   }
-  taken(k) { const p = this.places && this.places[k]; if (!p || p.pop < 0.5) return; p.pop = 0; this.burst(p.x, p.y + 1, p.z, 16, 7, ['#ffffff', '#ffd23f', css(KIND[p.kind].ring)], { g: 8, size: 0.4, life: 0.6, up: 2 }); }
+  taken(k) { const p = this.places && this.places[k]; if (!p || p.pop < 0.5) return; p.pop = 0; this.burst(p.x, p.y + 1, p.z, 16, 7, ['#ffffff', '#ffd23f', css(RING[p.kind])], { g: 8, size: 0.4, life: 0.6, up: 2 }); }
+  /** Candy canes: those that always lie there, and the spilt ones, which twinkle before they go. */
+  sweets(t, backs, spilt, at) {
+    let n = 0; if (!this.rows) return; const lay = (x, y, z, turn, s) => { if (n >= 96) return; this.m4.compose(this.v.set(x, y + 0.35, z), this.q.setFromEuler(this.e.set(0, turn, 0)), this.v2.set(s, s, s)); this.canes.setMatrixAt(n++, this.m4); };
+    this.rows.forEach((p, k) => { p.pop = backs[k] <= at ? Math.min(1, p.pop + 0.08) : 0; if (p.pop > 0.02) lay(p.x, p.y, p.z, 0.35 + Math.sin(this.time * 2.4 + k * 0.7) * 0.3, 0.86 * p.pop); });
+    for (const e of spilt) { const f = this.fresh1.get(e.id), old = f ? this.time - f.t : 9, u = Math.min(1, old / 0.5), left = e.till - at; if (left < 3000 && Math.floor(this.time * 8) % 2) continue; const x = f ? lerp(f.x, e.x, u) : e.x, z = f ? lerp(f.z, e.z, u) : e.z; lay(x, Math.sin(u * Math.PI) * 2.6, z, e.id + (1 - u) * 9 + Math.sin(this.time * 2.4 + e.id) * 0.3, 0.95); }
+    this.canes.count = n; this.canes.instanceMatrix.needsUpdate = true;
+  }
+  /** A few words that go along with sleigh i: what is said on the road is far behind you before you have read it. */
+  tell(i, text) { const k = this.cars[i]; if (!k) return; if (k.words) k.words.remove(); const e = (k.words = document.createElement('q')); e.className = 'ra-got'; e.textContent = text; k.tag.append(e); setTimeout(() => e.remove(), 1600); }
+  sweet(x, z) { this.burst(x, 1, z, 7, 5, ['#ff5a5a', '#ffffff', '#ffd23f'], { g: 9, size: 0.3, life: 0.45, up: 3 }); }
+  /** Canes fly out of a wreck. */
+  scatter(l) { if (!l.length) return; const x = l.reduce((a, e) => a + e.x, 0) / l.length, z = l.reduce((a, e) => a + e.z, 0) / l.length; for (const e of l) this.fresh1.set(e.id, { x, z, t: this.time }); if (this.fresh1.size > 80) for (const [k, f] of this.fresh1) if (this.time - f.t > 2) this.fresh1.delete(k); }
+  /** Baubles on the road. Round yours is a white ring, for they do nothing to you; round those of others a red one that throbs. */
+  mines(l, me) {
+    const base = this.places ? this.places.length : 0; let n = 0; for (const e of l) {
+      if (n >= 40) break; const s = 1.25 + 0.22 * ((e.big || 1) - 1), own = e.by === me, beat = own ? 0.62 : 0.82 + Math.sin(this.time * 9 + n) * 0.1, w = this.cars[e.by]; this.m4.compose(this.v.set(e.x, 0.1, e.z), this.q.identity(), this.v2.set(s, s, s)); this.bombs.setMatrixAt(n, this.m4); this.caps.setMatrixAt(n, this.m4); this.bombs.setColorAt(n, C(w ? COLORS[this.colors[e.by]].hex : 0xe0342f));
+      if (base + n < 64) { this.m4.compose(this.v.set(e.x, 0.14, e.z), this.q.identity(), this.v2.set(beat, 1, beat)); this.plates.setMatrixAt(base + n, this.m4); this.plates.setColorAt(base + n, C(own ? 0xffffff : 0xff2a2a)); } n++;
+    }
+    if (n || this.lying) { this.bombs.instanceColor.needsUpdate = this.plates.instanceMatrix.needsUpdate = true; if (this.plates.instanceColor) this.plates.instanceColor.needsUpdate = true; } this.lying = this.bombs.count = this.caps.count = n; this.bombs.instanceMatrix.needsUpdate = this.caps.instanceMatrix.needsUpdate = true; this.plates.count = Math.min(64, base + n);
+  }
+  bang(x, z) { this.fireball(x, 1, z, 3, '#ff9a2e', 0.35); this.burst(x, 1, z, 26, 11, ['#ffd23f', '#ff5a3a', '#ffffff', '#dfe9ff'], { g: 9, size: 0.45, life: 0.8, up: 4, glow: true }); this.burst(x, 0.6, z, 18, 7, ['#ffffff', '#dfe9ff'], { g: 7, size: 0.8, life: 0.7, up: 3 }); }
+  /** What somebody took from the workshop can be seen on their sleigh. */
+  equip(i, kit) {
+    const k = this.cars[i]; if (!k) return; if (k.extra) { k.body.remove(k.extra); k.extra.geometry.dispose(); k.extra = null; } const l = [], at = (g, c, ...p) => l.push([g.translate(...p), c]), box = (...a) => new T.BoxGeometry(...a), tube = (r, h, r2 = r) => new T.CylinderGeometry(r2, r, h, 10), ball = (r) => new T.SphereGeometry(r, 10, 8), GOLD = 0xffc62e, IRON = 0x9fb0c8, DARK = 0x5a6478;
+    const { engine: e, runners: r, armour: a, gun: g, tank: t, drop: d } = kit; for (let n = 0; n < (e || 0); n++) for (const s of [-1, 1]) { at(tube(0.17, 1.1, 0.22).rotateX(Math.PI / 2 - 0.5), GOLD, s * (0.45 + n * 0.42), 1.15, 2.15); } // pipes
+    if (r) for (const s of [-1, 1]) at(box(0.2 + 0.1 * r, 0.1, 4), 0x7fdcff, s * (1.35 + 0.05 * r), 0.1, 0); // wider and blue, like ice
+    if (a) { at(box(2.5, 0.3 + 0.12 * a, 0.3 + 0.1 * a), IRON, 0, 0.7, -2.45); for (const s of [-1, 1]) { at(box(0.22, 0.4 + 0.12 * a, 1.4 + 0.5 * a), IRON, s * 1.35, 0.75, 0); if (a > 1) at(tube(0.24, 0.6, 0).rotateX(-Math.PI / 2), DARK, s * 0.8, 0.7, -2.85); } if (a > 2) at(tube(0.28, 0.7, 0).rotateX(-Math.PI / 2), DARK, 0, 0.7, -2.9); }
+    if (g) for (let n = 0; n < 1 + g; n++) at(ball(0.36 + 0.06 * g), 0xffffff, (n - g / 2) * 0.62, 1.42 + (n % 2) * 0.16, 1.62); if (t) for (const s of [-1, 1]) { const w = 0.2 + 0.06 * t, h = 1.1 + 0.25 * t; at(tube(w, h).rotateX(-Math.PI / 2), 0xe0342f, s * 1.45, 1.15, 0.7); at(tube(w * 1.05, 0.45, 0).rotateX(-Math.PI / 2), 0xffffff, s * 1.45, 1.15, 0.7 - h / 2 - 0.2); at(tube(w * 0.8, 0.2, w).rotateX(-Math.PI / 2), DARK, s * 1.45, 1.15, 0.75 + h / 2); }
+    if (d) for (let n = 0; n < 1 + d; n++) at(ball(0.34), [0x2fa35a, 0xe0342f, 0xffd23f, 0xb17cff][n], (n - d / 2) * 0.72, 0.62, 2.55); if (!l.length) return; k.extra = new T.Mesh(bake(l), shared); k.extra.castShadow = true; k.body.add(k.extra);
+  }
   /** Snowballs in the air. foes: whoever could be hit; a ball that reaches one of them is not drawn any further, whatever that phone says about it in a moment. */
   flying(list, at, foes) {
     let n = 0; for (const e of list) {
       const p = ballAt(e, at); if (!p || e.shut || n >= 48) { if (!p && !e.shut) { e.shut = true; const m = e.far; this.puffs(e.x + Math.sin(e.h) * m, e.z - Math.cos(e.h) * m); } continue; }
       if (foes.some((o) => o.i !== e.by && Math.hypot(o.x - p.x, o.z - p.z) < 1.5)) { e.shut = true; this.puffs(p.x, p.z); continue; }
-      const y = 1.1 + Math.sin((p.m / 36) * Math.PI) * 0.7; this.m4.compose(this.v.set(p.x, y, p.z), this.q.setFromEuler(this.e.set(-p.m, -e.h, 0)), this.v2.set(0.62, 0.62, 0.62)); this.shots.setMatrixAt(n++, this.m4); if (Math.random() < 0.7) this.puff(p.x, y, p.z, 0, 0.4, 0, 0.22, 0.4, '#ffffff', { a: 0.7, grow: -1 });
+      const y = 1.1 + Math.sin((p.m / 36) * Math.PI) * 0.7; this.m4.compose(this.v.set(p.x, y, p.z), this.q.setFromEuler(this.e.set(-p.m, -e.h, 0)), this.v2.setScalar(0.62 * (1 + 0.35 * (e.big || 0)))); this.shots.setMatrixAt(n++, this.m4); if (Math.random() < 0.7) this.puff(p.x, y, p.z, 0, 0.4, 0, 0.22, 0.4, '#ffffff', { a: 0.7, grow: -1 });
     }
     this.shots.count = n; this.shots.instanceMatrix.needsUpdate = true;
   }

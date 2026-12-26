@@ -25,7 +25,7 @@ const measure = (p) => p.evaluate(async () => { const { SHEETS } = await import(
 
 /** What each game has to be heard to play. The first list is over soon after the start: who misses it does not get another chance. */
 const SOUNDS = {
-  race: [['count', 'go'], ['motor1', 'motor2']], kart: [['count', 'go'], ['box', 'drum']], rally: [[], ['toss', 'turbo', 'bump']], golf: [[], ['turn', 'stretch', 'rolling']], box: [[], ['gong', 'jab', 'windup', 'swing']], yule: [['retrobeep', 'retrogo'], ['snowgun', 'footstep']], curl: [[], ['turn', 'push', 'granite', 'brush']],
+  race: [['count', 'go'], ['motor1', 'motor2']], kart: [['count', 'go'], ['box', 'drum']], rally: [['count', 'go'], ['rallyglide', 'rallytoss', 'rallyboost', 'rallycane']], golf: [[], ['turn', 'stretch', 'rolling']], box: [[], ['gong', 'jab', 'windup', 'swing']], yule: [['retrobeep', 'retrogo'], ['snowgun', 'footstep']], curl: [[], ['turn', 'push', 'granite', 'brush']],
   ice: [['icecount', 'icego'], ['icecrack', 'icesnap']], drop: [['dropcount', 'hohoho'], ['parcelgo', 'chimney', 'sleighbells']], bomb: [['bombcount', 'bombgo'], ['bomblay', 'bombboom', 'bombfuse', 'bombbox']], sled: [['sledcount', 'sledgo'], ['sledbump', 'sleddash']], stack: [[], ['burner', 'letgo', 'parcel']], snow: [['countdown'], ['comeup', 'throwball', 'wallhit']],
 };
 /** Stays put and shoots straight ahead. */

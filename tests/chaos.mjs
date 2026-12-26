@@ -35,8 +35,11 @@ const cars = {
   play: (g, R) => { const k = g.S && g.cars && g.cars[g.S.me]; if (!k) return; const a = autopilot(k.c, g.t).steer + (R() - 0.5) * 0.3; g.touches.clear(); if (Math.abs(a) > 0.35) g.touches.set(1, { s: Math.sign(a), t: 0 }); },
 };
 const karts = { ...cars, name: 'Kart race', play: (g, R) => { cars.play(g, R); if (g.K && g.K.item && R() < 0.12) g.use(); } };
-/** A thumb that points about right, and one that hammers on the buttons. */
-const rally = { ...cars, name: 'Sleigh Rally', apart: true, set: (set) => set('Laps', '2'), play: (g, R) => { const k = g.S && g.cars && g.cars[g.S.me]; if (!k || !g.K) return; g.last = { aim: race(k.c, g.S.me, g.t, {}, 'normal', 1, 0, [], null, true).aim + (R() - 0.5) * 0.3, t: Infinity }; g.firing = R() < 0.4; g.boosting = R() < 0.15; } };
+/** A thumb that points about right, one that hammers on the buttons, and between the races something from the workshop. */
+const rally = {
+  ...cars, name: 'Sleigh Rally', apart: true, id: (M) => M.id, state: (h) => h.M, step: (h) => `${h.M.r}:${h.S ? cars.step(h) : ''}:${h.M.shop ? h.M.shop.open + ':' + Object.keys(h.M.shop.picks).length : [...h.ready]}`, set: (set, pick) => { set('Races', pick(['1', '3', '3'])); set('Laps', pick(['1', '2'])); },
+  play: (g, R) => { const k = g.S && g.cars && g.cars[g.S.me], sheet = [g.introEl, g.cardEl].find((e) => e && !e.hidden); if (sheet) { const l = [...sheet.querySelectorAll('button')].filter((b) => !b.disabled), b = l[Math.floor(R() * l.length)]; if (b && R() < 0.06) b.click(); return; } if (!k || !g.K) return; g.laying = R() < 0.1; g.last = { aim: race(k.c, g.S.me, g.t, {}, 'normal', 1, 0, [], null, true).aim + (R() - 0.5) * 0.3, t: Infinity }; g.firing = R() < 0.4; g.boosting = R() < 0.15; },
+};
 const golf = {
   name: 'Mini golf', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.h}:${Object.values(h.M.balls).map((b) => b.n)}:${[...h.ready]}`, state: (h) => h.M,
   set: (set, pick) => { set('Holes', '3'); set('Time for', pick(['1 min', '1½ min', 'No limit'])); },

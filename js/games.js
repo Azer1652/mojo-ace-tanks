@@ -25,7 +25,7 @@ import { ITEMS } from './kart/items.js';
 import { Rally } from './rally/host.js';
 import { RallyDrive } from './rally/play.js';
 import { View as RallyView } from './rally/view.js';
-import { TREATS } from './rally/sim.js';
+import { PARTS, SPILL, TREATS, WRECK, YARDS } from './rally/sim.js';
 import { GolfHost } from './golf/host.js';
 import { Golf } from './golf/play.js';
 import { View as GolfView } from './golf/view.js';
@@ -111,19 +111,18 @@ export const GAMES = {
       ['Sharing one phone?', 'Everyone drives in turn. Watch out for the puddings the others left behind.']],
   },
   rally: {
-    name: 'Sleigh Rally', icon: '🚀', blurb: 'Ram, throw and wreck your way to the front, seen from above. Everybody needs their own phone.',
+    name: 'Sleigh Rally', icon: '🚀', blurb: 'A few short races, seen from above. Ram, throw and wreck, and build a better sleigh in between. Everybody needs their own phone.',
     Referee: Rally, Play: RallyDrive, View: RallyView, need: 'Need a driver', apart: true, steer: [['point', 'Drag a thumb'], ['turn', 'Left and right']],
     boost: 'a faster and sturdier sleigh that helps them steer', help: ['Help me steer (for beginners)', 'Help them steer'],
-    options: () => [laps],
-    tips: ['First over the line after the last lap wins, and nearly everything is allowed on the way there. The sleigh goes by itself.',
-      ['Point.', 'Put your left thumb anywhere, drag it to where you want to go and hold it there. Up on the screen is always up on the track.'],
-      ['Or left and right.', 'Would you rather have two buttons that turn your sleigh? Choose that in the lobby or in the menu. It only counts for your own phone.'],
-      ['Ram!', 'Whoever comes in hardest does the damage. Push somebody into the snow wall and it hurts twice.'],
-      ['Throw', 'snowballs with the big button. They fly straight ahead, and new ones come by themselves.'],
-      ['Boost', 'with the rocket button, to get away or to hit harder. The button fills up again.'],
-      ['In pieces?', 'Your sleigh bursts into wrapping paper and is back two seconds later, as good as new. For a moment nobody can touch you.'],
-      ['On the road:', `${TREATS.snow.name.toLowerCase()} fill your pile, ${TREATS.cocoa.name.toLowerCase()} mends your sleigh and ${TREATS.candy.name.toLowerCase()} fills your boost.`],
-      ['With a keyboard:', 'arrow keys or W A S D steer, space throws, and shift is the boost.']],
+    options: () => [['races', 'Races', [[1, '1'], [3, '3'], [5, '5']]], ['yard', 'Track', [['random', 'Surprise'], ...Object.entries(YARDS).map(([k, t]) => [k, t.name])]], ['yardLaps', 'Laps', [[1, '1'], [2, '2'], [3, '3']]]],
+    tips: ['Whoever has the most candy canes after the last race wins. You get them for your place, for wrecking others, and by picking them up. The sleigh goes by itself.',
+      ['Drag your thumb', 'to where you want to go, anywhere on the screen. On a computer, use the arrow keys.'],
+      ['Rather have two buttons?', 'Choose Left and right in the lobby, just for your own phone. Hold an arrow to turn. You always drive forward, so left is your left, wherever you are going.'],
+      ['Hold Boost', 'to go faster. When it is empty, let go: it fills up again by itself.'], ['Hold Throw', 'to throw snowballs at whoever is in front of you.'],
+      ...Object.values(TREATS).map((t) => [`${t.icon} ${t.name}:`, t.does + '.']),
+      ['Wreck somebody', `and you get ${WRECK} canes, while up to ${SPILL} of theirs roll over the road for anybody to pick up. Ramming works best from the side, and best of all into the snow wall. Whoever is wrecked is back in two seconds.`],
+      ['In the workshop', 'everybody takes one thing after each race. Whoever has the fewest canes goes first.'], ...Object.values(PARTS).map((p) => [`${p.icon} ${p.name}:`, p.does + '.']),
+      ['With a keyboard:', 'arrow keys or W A S D steer, space throws, shift is the boost, and E drops a bauble.']],
   },
   golf: {
     name: 'Mini golf', icon: '⛳', blurb: 'Fewest strokes wins. New holes every match.',

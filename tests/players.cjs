@@ -64,9 +64,14 @@ PLAYERS.yule = {
 };
 PLAYERS.kart = PLAYERS.race;
 PLAYERS.rally = {
-  ...PLAYERS.race, set: { Laps: '2' },
-  /** A thumb that points as an elf would, and two buttons. */
-  play: () => import(new URL('js/rally/sim.js', location.href)).then((R) => { const g = window.__game.game; g.hands = () => { const k = g.S && g.cars[g.S.me]; if (!k || !g.K) return { aim: null, steer: 0 }; const w = R.think(k.c, g.S.me, g.t, {}, 'hard', 1, g.clock(), g.cars.map((q, i) => ({ i, x: q.c.x, z: q.c.z, vx: q.c.vx, vz: q.c.vz, s: q.c.s, d: q.c.d, dist: q.c.dist, out: !!(q.bits & 3072) || !!g.S.done[i] })), g.K.boxes); g.last = { aim: w.aim, t: performance.now() }; return { ...w, steer: 0, brake: false }; }; }),
+  ...PLAYERS.race, set: { Races: '3', Laps: '1' },
+  /** A thumb that points as an elf would, three buttons, and whatever there is to tap in between: how it works, the scores, and something from the workshop. */
+  play: () => import(new URL('js/rally/sim.js', location.href)).then((R) => {
+    const g = window.__game.game; window.__hand = setInterval(() => { const l = [...document.querySelectorAll('.ra-card .big, .ra-shelf button:enabled')].filter((e) => e.offsetParent); if (l.length) l[Math.floor(Math.random() * l.length)].click(); }, 500);
+    g.hands = () => { const k = g.S && g.cars[g.S.me]; if (!k || !g.K) return { aim: null, steer: 0 }; const w = R.think(k.c, g.S.me, g.t, {}, 'hard', 1, g.clock(), g.cars.map((q, i) => ({ i, x: q.c.x, z: q.c.z, vx: q.c.vx, vz: q.c.vz, s: q.c.s, d: q.c.d, dist: q.c.dist, out: !!(q.bits & 3072) || !!g.S.done[i] })), g.K); g.last = { aim: w.aim, t: performance.now() }; return { ...w, steer: 0, brake: false }; }; }),
+  going: () => { const g = window.__game.game; return g.M.r > 0 || !!g.S.over || g.clock() > 3000; },
+  /** This race is the last one, for everybody, and it goes to this lap. */
+  hurry: () => { const { game: g, ses } = window.__game, h = ses && ses.host; for (const o of [g, h]) if (o && o.S && o.M) { if (!o.S.over && (!h || !/card|shop/.test(h.phase))) o.M.of = Math.min(o.M.of, o.M.r + 1); else o.M.of = Math.min(o.M.of, o.M.r + 2); o.S.laps = 1; } },
 };
 PLAYERS.curl = {
   set: { Play: 'Santas v Elves', Ends: '2', 'Time for each': 'No limit' },

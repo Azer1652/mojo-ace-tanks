@@ -9,12 +9,12 @@ import { DT, newCar, stepCar, slipstream, autopilot, skill, faster, mercy, pack,
 const COUNT = 6000; // from the start message to GO, in ms
 const HOLD = 4000, PATIENCE = 12000; // a phone that is still building the landscape holds the countdown here, but not for ever
 const SILENT = 3000; // after this long without news, the computer takes the wheel
-const LAST = 40000; // how long the others may still drive once the first person is home
 const TICK = DT * 1000;
 
 export class Race extends Room {
   static kind = 'race'; static least = 1; static beat = 50;
   static defaults = { track: 'random', laps: 3 };
+  static last = 40000; // how long the others may still drive once the first person is home
 
   setUp() { this.S = null; this.cars = []; this.ran = 0; this.closeAt = this.endAt = 0; }
 
@@ -72,7 +72,7 @@ export class Race extends Room {
     const S = this.S, k = this.cars[i], first = !this.cars.some((q, j) => q.done && !S.players[j].bot);
     k.done = { time: Math.round(time), best: best && Math.round(best) };
     this.send({ t: 'home', n: S.id, i, ...k.done });
-    if (first && !S.players[i].bot && !S.heats && this.racing().length) { this.closeAt = Date.now() + LAST; this.send({ t: 'last', n: S.id, left: LAST }); }
+    if (first && !S.players[i].bot && !S.heats && this.racing().length) { const left = this.constructor.last; this.closeAt = Date.now() + left; this.send({ t: 'last', n: S.id, left }); }
     this.save();
   }
   /** People still on their way, or elves if there is nobody else. */
@@ -81,7 +81,7 @@ export class Race extends Room {
   tick() {
     if (this.phase === 'grid') {
       // Nobody is left behind at the start because their phone needs longer.
-      const now = Date.now(), was = this.held; for (const id of this.busy) if (now - this.lined > PATIENCE || !this.present(id)) this.busy.delete(id);
+      const now = Date.now(), was = this.held; for (const id of this.busy) if (now - this.lined > this.patience(id) || !this.present(id)) this.busy.delete(id);
       this.held = this.busy.size > 0 && (was || this.clock() > -HOLD); if (this.held) this.goAt = now + HOLD;
       // Until the start, keep telling everyone how long it is. A phone that was slow to get ready can then set its clock right.
       if (this.held !== was || (this.clock() < -300 && now - (this.told || 0) > 450)) this.tellTime();
@@ -100,6 +100,8 @@ export class Race extends Room {
     if (!this.endAt) { if (!this.racing().length) this.endAt = now + 3000; else if (this.closeAt && now > this.closeAt + 700) this.endAt = now; }
     if (this.endAt && now >= this.endAt) this.finish();
   }
+  /** How long the start waits for somebody's phone, in ms. */
+  patience() { return PATIENCE; }
   tellTime() { this.told = Date.now(); this.send({ t: 'go', n: this.S.id, clock: this.clock(), s: this.goAt, w: this.held ? this.S.players.map((p, i) => (this.busy.has(p.id) ? i : -1)).filter((i) => i >= 0) : null }); }
   film(i, p) { const id = this.S.players[i].id; (this.rec[id] = this.rec[id] || []).push(p); }
   /** One tick for every car that is driven here. */
@@ -138,9 +140,15 @@ export class Race extends Room {
       Object.assign(this.tapes, this.rec); const next = this.heat + 1;
       if (next < S.heats.length) { this.heat = next; return this.line(); }
     }
-    this.phase = 'over'; this.send(this.verdict()); this.save();
-    this.settle({ rows: this.order().map((i) => { const p = S.players[i], k = this.cars[i]; return { id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, team: 0, key: k.done ? -k.done.time : -1e9 + k.c.dist }; }), star: this.star() });
+    this.decide();
   }
+  /** Everybody has raced: who won? */
+  decide() {
+    this.phase = 'over'; this.send(this.verdict()); this.save();
+    this.settle({ rows: this.order().map((i) => { const p = this.S.players[i]; return { id: p.id, name: p.name, color: p.color, hat: p.hat, bot: p.bot, team: 0, key: this.worth(i) }; }), star: this.star() });
+  }
+  /** What counts for the Family Cup: more is better. */
+  worth(i) { const k = this.cars[i]; return k.done ? -k.done.time : -1e9 + k.c.dist; }
   /** Two extra points in the Family Cup for the fastest lap. */
   star() { const fast = this.cars.map((k, i) => ({ id: this.S.players[i].id, best: k.done && k.done.best, bot: this.S.players[i].bot })).filter((q) => q.best && !q.bot).sort((a, b) => a.best - b.best)[0]; return fast ? { id: fast.id, icon: '⏱️' } : null; }
   order() { return this.cars.map((_, i) => i).sort((a, b) => { const p = this.cars[a], q = this.cars[b]; return p.done && q.done ? p.done.time - q.done.time : p.done ? -1 : q.done ? 1 : q.c.dist - p.c.dist; }); }

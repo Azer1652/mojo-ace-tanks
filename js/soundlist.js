@@ -1,6 +1,6 @@
 // Made by art/sound/build.py. MADE: a mark that changes with the file, so that no phone plays an old one from
 // this list. SHEETS: per file: name: [how loud, ("loop",) start, seconds, and again for every other version].
-export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38", "fort": "47a2105b", "bomb": "37edf595"};
+export const MADE = {"common": "4ee3ee05", "tanks": "f821fa92", "race": "b09792ec", "golf": "cba4511e", "orchestra": "3158202c", "box": "a0a6cf9f", "yule": "1c154f63", "curl": "4b09e244", "ice": "f0acf0a4", "stack": "ac622be7", "snow": "ce468036", "drop": "ba832022", "sled": "29214b38", "fort": "47a2105b", "bomb": "37edf595", "rally": "2fc59732"};
 export const SHEETS = {
   "common": {
     "tap": [0.266, 0.25, 0.16, 0.48, 0.16, 0.71, 0.16],
@@ -441,5 +441,26 @@ export const SHEETS = {
     "bombfizz": [0.257, 28.813, 0.4928, 29.3758, 0.4895],
     "bombalarm": [0.515, 29.9353, 2.2776],
     "bombfuse": [0.105, "loop", 32.3429, 1.4]
+  },
+  "rally": {
+    "rallyglide": [0.12, "loop", 0.31, 1.6],
+    "rallybells": [0.077, "loop", 2.16, 1.2],
+    "rallytoss": [0.318, 3.55, 0.3, 3.92, 0.3, 4.29, 0.3],
+    "rallysplat": [1.069, 4.66, 0.3345, 5.0645, 0.3643, 5.4989, 0.3898, 5.9587, 0.4218],
+    "rallygot": [0.289, 6.4504, 0.7525],
+    "rallyram": [0.817, 7.2729, 0.468, 7.8109, 0.4663, 8.3472, 0.4651, 8.8824, 0.4608],
+    "rallywreck": [0.748, 9.4132, 1.1915, 10.6747, 1.1941],
+    "rallydrop": [0.36, 11.9388, 0.4451, 12.4539, 0.4004],
+    "rallybang": [0.901, 12.9243, 0.7968, 13.7911, 0.7758, 14.637, 0.7285],
+    "rallycane": [0.173, 15.4354, 0.4],
+    "rallysnow": [0.326, 15.9054, 0.7202],
+    "rallyheal": [0.294, 16.6956, 1.2464],
+    "rallyfuel": [0.307, 18.012, 0.789],
+    "rallyboost": [0.404, 18.8711, 1.0224, 19.9635, 1.0238],
+    "rallyempty": [0.335, 21.0573, 0.35],
+    "rallyback": [0.242, 21.4773, 0.8605],
+    "rallybuy": [0.472, 22.4078, 1.2958],
+    "rallyother": [0.341, 23.7736, 0.2413, 24.0849, 0.2403],
+    "rallycard": [0.592, 24.3952, 1.5726]
   }
 };

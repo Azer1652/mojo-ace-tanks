@@ -29,6 +29,7 @@ const hooks = {
   over: () => { const G = game, S = G.S; clearTimeout(ending); if (!G.demo) ending = setTimeout(() => { if (ses && !G.demo && game === G && G.S && (G.S === S || (S.id !== undefined && G.S.id === S.id))) ceremony(); }, 1400); }, // whoever wakes up just then gets everything afresh, but it is still the same match
   skip: () => { if (ses && ses.host && !ses.net) ses.host.skip(); },
   sync: () => { if (ses && ses.net && !ses.host) ses.net.send({ t: 'sync' }); else if (ses && ses.host && ses.host.phase !== 'lobby') ses.host.catchUp({ send: (m) => game.handle(m) }); },
+  steer: (v) => { me.steer = v; keep(); if (game.setWay) game.setWay(v); }, // chosen inside a game
 };
 // ---------- which game has the screen ----------
 const made = {}; // each game's picture and controls are built when first needed, then kept
@@ -182,7 +183,7 @@ const seg = (label, opts, cur, pick, off) => { const w = el('div', 'opt'); w.app
 /** How to steer, for games in which you can choose. That is about this phone only, so everybody has it, not just the host. */
 function steerUI(box, kind, on) {
   const ways = GAMES[kind].steer; box.hidden = !ways || !on; if (box.hidden) return;
-  box.replaceChildren(seg('How do you steer? (only on this phone)', ways, ways.some(([k]) => k === me.steer) ? me.steer : ways[0][0], (v) => { me.steer = v; keep(); if (game.setWay) game.setWay(v); steerUI(box, kind, on); }));
+  box.replaceChildren(seg('How do you steer? (only on this phone)', ways, ways.some(([k]) => k === me.steer) ? me.steer : ways[0][0], (v) => { hooks.steer(v); steerUI(box, kind, on); }));
 }
 function settingsUI(box, set, change, off, local, cup) {
   const list = GAMES[set.game].options(set, !!local).filter(Boolean).map(([key, label, choices]) => seg(label, choices, set[key], (v) => change({ [key]: v }), off));
