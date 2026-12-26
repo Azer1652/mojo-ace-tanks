@@ -26,7 +26,7 @@ const off = (p) => until(`${p.nick} may walk`, async () => { const s = await st(
 const way = (p, dx, dz) => p.evaluate(([dx, dz]) => { const g = window.__game.game, d = dx > 0 ? 1 : dx < 0 ? 2 : dz > 0 ? 3 : 4; return [1, 2, 3, 4].find((s) => g.way(s) === d); }, [dx, dz]);
 const letGo = (p) => T(p, 'touchEnd', []), man = async (p, i) => (await st(p)).men[i], still = (p, i) => until('standing still', async () => { const a = await man(p, i); await p.waitForTimeout(250); const c = await man(p, i); return Math.hypot(a.x - c.x, a.z - c.z) < 0.02 ? c : null; }, 15000);
 /** The middle of the four arrows. */
-const arrows = async (p) => { const r = await p.locator('.bb-pad').boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; }, lit = (p) => p.evaluate(() => [...document.querySelectorAll('.bb-pad g')].map((g, k) => (g.classList.contains('go') ? k + 1 : 0)).filter(Boolean).join());
+const arrows = async (p) => { const r = await p.locator('.bb-pad').boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; }, lit = (p) => p.evaluate(() => [...document.querySelectorAll('.bb-pad .arm')].map((e, k) => (getComputedStyle(e).fill === 'rgb(255, 255, 255)' ? k + 1 : 0)).filter(Boolean).join()); // as it looks on the screen
 /** A thumb that starts here and goes that way, and stays there. */
 const drag = async (p, x, y, s, far = 44) => { await T(p, 'touchStart', [[x, y]]); for (let k = 1; k <= 4; k++) await T(p, 'touchMove', [[x + (GO[s][0] * far * k) / 4, y + (GO[s][1] * far * k) / 4]]); return [x + GO[s][0] * far, y + GO[s][1] * far]; };
 const set = (more = {}) => ({ Rounds: '3', Board: 'Town Square', 'Snow falls after': '1 min', ...more }), there = (p) => until('the board is there', async () => (await st(p)).n && inside(p, 'bomb'));

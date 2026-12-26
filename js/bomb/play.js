@@ -127,7 +127,7 @@ export class Bomber extends Bump {
   /** The arrows light up: the way you go, and a little the one next to it that you will take when you can. */
   sticks() {
     super.sticks(); const c = this.cross; if (c.hidden) return; const on = this.playing(this.own[0]), [a, b] = on ? this.asks(this.own[0]) : [0, 0], key = `${on},${a},${b},${this.slid || this.now() < -170}`; if (key === this.lit) return; this.lit = key;
-    c.classList.toggle('off', !on); c.classList.toggle('try', on && !this.slid && this.now() > -170 && !matchMedia('(pointer: fine)').matches); [...c.firstChild.children].forEach((g, k) => { g.classList.toggle('go', a === k + 1); g.classList.toggle('next', b === k + 1); });
+    c.className = ['bb-pad', !on && 'off', on && !this.slid && this.now() > -170 && !matchMedia('(pointer: fine)').matches && 'try', a && 'go' + a, b && 'next' + b].filter(Boolean).join(' ');
   }
   /** How many baubles you still have, and whether the next one is a giant. */
   gauge() {
