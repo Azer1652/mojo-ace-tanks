@@ -1,6 +1,6 @@
 // Something goes wrong while a game is being built, once. It has to start all the same.
-// Run: node tests/mishap.e2e.cjs [tanks|race|kart|golf|box|yule|curl|ice|drop|sled|stack|snow]
-const { assert, BASE, room, test, phone } = require('./kit.cjs'), kinds = process.argv[2] ? [process.argv[2]] : ['tanks', 'race', 'kart', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow', 'spoilt'], NAMES = { tanks: 'Tanks', race: 'Race', kart: 'Kart race', golf: 'Mini golf', box: 'Silent Fight', yule: 'Yule Nukem', curl: 'Curling', ice: 'Thin ice', drop: 'Chimney drop', sled: 'Sled bumping', stack: 'Gift Tower', snow: 'Snowball Fight' };
+// Run: node tests/mishap.e2e.cjs [tanks|race|kart|rally|golf|box|yule|curl|ice|drop|sled|stack|snow]
+const { assert, BASE, room, test, phone } = require('./kit.cjs'), kinds = process.argv[2] ? [process.argv[2]] : ['tanks', 'race', 'kart', 'rally', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow', 'spoilt'], NAMES = { tanks: 'Tanks', race: 'Race', kart: 'Kart race', rally: 'Sleigh Rally', golf: 'Mini golf', box: 'Silent Fight', yule: 'Yule Nukem', curl: 'Curling', ice: 'Thin ice', drop: 'Chimney drop', sled: 'Sled bumping', stack: 'Gift Tower', snow: 'Snowball Fight' };
 test(async (b) => {
   // A guest's page is spoilt for good: nothing can be built on it any more. It has to get itself a fresh page and be back in the race, without a tap.
   if (kinds.includes('spoilt')) {

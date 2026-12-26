@@ -63,6 +63,11 @@ PLAYERS.yule = {
   }),
 };
 PLAYERS.kart = PLAYERS.race;
+PLAYERS.rally = {
+  ...PLAYERS.race, set: { Laps: '2' },
+  /** A thumb that points as an elf would, and two buttons. */
+  play: () => import(new URL('js/rally/sim.js', location.href)).then((R) => { const g = window.__game.game; g.hands = () => { const k = g.S && g.cars[g.S.me]; if (!k || !g.K) return { aim: null, steer: 0 }; const w = R.think(k.c, g.S.me, g.t, {}, 'hard', 1, g.clock(), g.cars.map((q, i) => ({ i, x: q.c.x, z: q.c.z, vx: q.c.vx, vz: q.c.vz, s: q.c.s, d: q.c.d, dist: q.c.dist, out: !!(q.bits & 3072) || !!g.S.done[i] })), g.K.boxes); g.last = { aim: w.aim, t: performance.now() }; return { ...w, steer: 0, brake: false }; }; }),
+};
 PLAYERS.curl = {
   set: { Play: 'Santas v Elves', Ends: '2', 'Time for each': 'No limit' },
   /** Throws like a clever elf, sweeps for its own team, and goes on when the score has been seen. */

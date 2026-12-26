@@ -48,11 +48,13 @@ export const VERGE = 4.5; // deep snow beside the road, then the snow wall
 export const WALL = 1; // how far a car's middle stays from the wall
 
 const spline = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-const made = {};
+const made = {}, more = {};
+/** A track that belongs to another game, and that the race itself does not offer. */
+export const addTrack = (key, T) => { more[key] = T; };
 /** The track as samples at equal distances: { n, len, step, x, z, y, h (heading), k (curve, right is positive), wide, pads, ice }. */
 export function getTrack(key) {
   if (made[key]) return made[key];
-  const T = TRACKS[key] || TRACKS.ring, P = T.at, fine = [];
+  const T = TRACKS[key] || more[key] || TRACKS.ring, P = T.at, fine = [];
   P.forEach((_, i) => { const q = [0, 1, 2, 3].map((o) => P[(i + o + P.length - 1) % P.length]); for (let k = 0; k < 60; k++) fine.push([0, 1, 2].map((c) => spline(q[0][c], q[1][c], q[2][c], q[3][c], k / 60))); });
   const far = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
   const len = far[fine.length], n = Math.round(len / STEP), step = len / n, t = { key, name: T.name, look: T.look, wide: T.wide, len, n, step, x: [], z: [], y: [], h: [], k: [] };

@@ -68,10 +68,11 @@ export class View extends Scene3D {
     const t = (this.track = getTrack(key)), look = (this.look = LOOKS[t.look]); this.mood(look);
     this.world.traverse((o) => { if (o.geometry && o !== this.world) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.material !== shared && o.material !== many) { if (o.material.map && o.material.map !== this.glow) o.material.map.dispose(); o.material.dispose(); } }); this.world.clear(); this.spin = this.lift = null;
     let seed = key.length * 977 + 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    this.road(t, look, rnd); this.hills(t, look, rnd); this.dress(t, look, rnd); this.world.add(this.horizon = makeHorizon(look));
+    this.road(t, look, rnd); this.hills(t, look, rnd); this.dress(t, look, rnd); this.horizon = this.skyline(look); if (this.horizon) this.world.add(this.horizon);
     this.walkers = t.movers.map((m) => { const deer = m.kind === 'deer', o = new T.Mesh(toy(deer ? 'deer0' : m.kind), shared); if (deer) o.poses = [toy('deer0'), toy('deer1')]; o.scale.setScalar(deer ? 1.15 : 1.7); o.castShadow = true; o.hit = -9; this.world.add(o); return o; }); this.walk(0, 0);
     const gate = makeGate(t.wide + 2.4), p = spot(t, 0); gate.position.set(p.x, p.y, p.z); gate.rotation.y = -p.h; this.world.add(gate);
   }
+  skyline(look) { return makeHorizon(look); }
   /** Height of the land beside the road. */
   land(x, z) {
     const t = this.track, edge = t.wide + VERGE; let near = 1e9; for (let i = 0; i < t.n; i += 2) { const a = x - t.x[i], b = z - t.z[i], d = a * a + b * b; if (d < near) near = d; }
@@ -208,9 +209,11 @@ export class View extends Scene3D {
     const w = k.body.material.sway; w.lean.value = lerp(w.lean.value, c.steer * go * 0.2 + (c.bits & BITS.spin ? Math.sin(this.time * 17) * 0.16 : 0), smooth); w.nod.value = lerp(w.nod.value, push * 0.16 + (c.bits & BITS.turbo ? 0.1 : 0), smooth * 0.7); w.wag.value += dt * (3 + Math.max(0, c.v) * 0.8);
     this.trail(k);
   }
+  /** How far car k is from the camera. */
+  away(k) { return Math.hypot(k.x - this.camera.position.x, k.z - this.camera.position.z); }
   /** Sparks, flames, flying snow and tyre marks behind a car. */
   trail(k) {
-    const off = k.bits & BITS.off, far = Math.hypot(k.x - this.camera.position.x, k.z - this.camera.position.z); if (!k.on || far > 70 || (k.air && !(k.bits & BITS.turbo))) { k.prints = null; return; }
+    const off = k.bits & BITS.off, far = this.away(k); if (!k.on || far > 70 || (k.air && !(k.bits & BITS.turbo))) { k.prints = null; return; }
     const fx = Math.sin(k.h), fz = -Math.cos(k.h), r = () => Math.random() - 0.5, back = (s, o) => [k.x - fx * 1.5 - fz * s * o, k.y + 0.25, k.z - fz * 1.5 + fx * s * o];
     // Wheels write on the road when they slide, and always in deep snow.
     if (k.v > 3 && !k.air && (off || k.bits & (BITS.sparks | BITS.gold | BITS.brake | BITS.spin | BITS.turbo))) {

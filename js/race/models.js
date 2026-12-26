@@ -33,15 +33,17 @@ const crowdly = (jump) => {
 export const many = crowdly(0); const fans = crowdly(1);
 /** Gives every copy a colour, white to begin with, also where none is needed: then they all share one shader. */
 export const tinted = (o) => { o.instanceColor = new T.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 3).fill(1), 3); o.instanceColor.setUsage(T.DynamicDrawUsage); return o; };
+/** How much of a baked shape there is to draw. What comes after that is a simple copy, for shapes that take care of their own shadow: these do not. */
+const whole = (g) => (g.userData.far ? g.userData.far[0] : g.index.count);
 /** One shape in two versions, [simple, detailed]: the simple one is what casts the shadow, so that it costs next to nothing. */
 export function twofold(mesh, simple) {
-  const g = mesh.geometry, all = g.index.count; g.setDrawRange(simple, all - simple); mesh.onBeforeShadow = () => g.setDrawRange(0, simple); mesh.onAfterShadow = () => g.setDrawRange(simple, all - simple); return mesh;
+  const g = mesh.geometry, all = whole(g); g.setDrawRange(simple, all - simple); mesh.onBeforeShadow = () => g.setDrawRange(0, simple); mesh.onAfterShadow = () => g.setDrawRange(simple, all - simple); return mesh;
 }
 /** A wind-up car in the player's colour, with a gingerbread driver wearing their hat. Faces -z. */
 export function makeCar(color, hat) {
   const c = COLORS[color % COLORS.length].hex, top = hatOn(hat, 0, 2.42, 0.24), g = bake([['car-far', null], ...top, ['car', c], ['driver', c]]), size = (n) => { const q = bake(n); return [q.attributes.position.count, q.index.count]; }, low = size([['car-far', null]]), h = size(top), car = size([['car', null]]), w = g.attributes.surf.array;
   g.attributes.surf.array.forEach((_, k) => { const i = k >> 2; if (k % 4 === 3) w[k] = (i >= low[0] && i < low[0] + h[0]) || i >= low[0] + h[0] + car[0] ? 255 : 0; }); // everything that is driver or hat
-  const m = new T.Mesh(g, carPaint()), all = g.index.count; m.castShadow = true; g.setDrawRange(low[1], all - low[1]); m.onBeforeShadow = () => g.setDrawRange(0, low[1] + h[1]); m.onAfterShadow = () => g.setDrawRange(low[1], all - low[1]); // the hat belongs to both
+  const m = new T.Mesh(g, carPaint()), all = whole(g); m.castShadow = true; g.setDrawRange(low[1], all - low[1]); m.onBeforeShadow = () => g.setDrawRange(0, low[1] + h[1]); m.onAfterShadow = () => g.setDrawRange(low[1], all - low[1]); // the hat belongs to both
   const root = new T.Group(); root.add(m); return { root, body: m };
 }
 export const wheel = () => bake([['tyre-far', null], ['tyre', null]]);

@@ -22,8 +22,7 @@ export class Race extends Room {
   start() {
     const people = this.roster.filter((r) => !r.bot);
     if (this.roster.length < this.constructor.least) return;
-    const keys = Object.keys(TRACKS), last = this.S && this.S.track;
-    const track = TRACKS[this.set.track] ? this.set.track : keys.filter((k) => k !== last)[Math.floor(Math.random() * (keys.length - (last ? 1 : 0)))];
+    const track = this.pick(this.S && this.S.track);
     this.openCup();
     const field = this.roster.slice().sort(() => Math.random() - 0.5); // a new grid every race
     this.S = {
@@ -34,6 +33,8 @@ export class Race extends Room {
     };
     this.heat = 0; this.tapes = {}; this.lobby(); this.line();
   }
+  /** Which track is next. last: the one before. */
+  pick(last) { const keys = Object.keys(TRACKS); return TRACKS[this.set.track] ? this.set.track : keys.filter((k) => k !== last)[Math.floor(Math.random() * (keys.length - (last ? 1 : 0)))]; }
   /** Everyone to the grid. */
   line() { this.grid(); this.send({ ...this.word(), t: 'start' }); this.save(); }
   grid() {
@@ -48,7 +49,7 @@ export class Race extends Room {
   /** The race as it stands, for a phone that knows nothing yet. */
   word() {
     const S = this.S, at = this.clock();
-    return { t: 'snap', game: this.constructor.kind, race: S, heat: this.heat, turn: S.heats ? S.heats[this.heat] : null, wait: this.phase === 'pass', clock: at, s: this.goAt, cars: this.cars.map((k) => (k.out ? null : pack(k.c, at))), done: this.cars.map((k) => k.done), left: this.closeAt ? Math.max(0, this.closeAt - Date.now()) : null };
+    return { t: 'snap', game: this.constructor.kind, race: S, heat: this.heat, turn: S.heats ? S.heats[this.heat] : null, wait: this.phase === 'pass', clock: at, s: this.goAt, cars: this.cars.map((k) => (k.out ? null : this.parcel(k.c, at, 0))), done: this.cars.map((k) => k.done), left: this.closeAt ? Math.max(0, this.closeAt - Date.now()) : null };
   }
   catchUp(link) { link.send(this.word()); if (this.phase === 'over') link.send(this.verdict()); }
 
@@ -92,7 +93,7 @@ export class Race extends Room {
     // A device that was asleep makes up for lost time, up to a point.
     if (target - this.ran > 60 * 60) this.ran = target - 60 * 60;
     while (this.ran < target) this.step(++this.ran * TICK);
-    const l = this.cars.map((k, i) => (k.out ? null : k.tape ? play(k.tape, at) : k.here || !k.news ? pack(k.c, this.ran * TICK, bitsOf(k.c, k.done)) : k.news)).map((p, i) => p && [i, ...p]).filter(Boolean);
+    const l = this.cars.map((k, i) => (k.out ? null : k.tape ? play(k.tape, at) : k.here || !k.news ? this.parcel(k.c, this.ran * TICK, bitsOf(k.c, k.done)) : k.news)).map((p, i) => p && [i, ...p]).filter(Boolean);
     const m = { t: 'cars', n: S.id, at: Math.round(at), l }; this.cast(m); this.deliver(m);
     if (S.heats) for (const q of l) if (!this.cars[q[0]].tape) this.film(q[0], q.slice(1));
     if (now - (this.kept || 0) > 2000) { this.kept = now; this.save(); }
@@ -110,11 +111,14 @@ export class Race extends Room {
       const p = S.players[i], sk = skill(p.bot || 'normal'), was = k.c.dist, inp = this.wheel(k, i, t, sk, at);
       // Elves ease off a little when far ahead of everyone, and hurry when left behind.
       const pace = p.bot ? sk.top * (1 + Math.max(-0.08, Math.min(0.06, (ref - was) / 700))) : 0.97 * mercy(lead - was);
-      this.happen(i, stepCar(k.c, inp, t, { top: k.done ? 0.6 : pace * this.pace(k.c) * faster(p.boost) * slipstream(k.c, this.cars.filter((q) => q !== k && !q.out).map((q) => q.c)), at }), at);
+      this.happen(i, this.move(k.c, inp, t, { top: k.done ? 0.6 : pace * this.pace(k.c) * faster(p.boost) * slipstream(k.c, this.cars.filter((q) => q !== k && !q.out).map((q) => q.c)), at }), at);
       this.laps(i, was, at, t);
     });
   }
   wheel(k, i, t, sk, at) { return autopilot(k.c, t, sk, k.own, at / 1000); }
+  /** For other kinds of races: how a car moves, and what the others need to know about it. */
+  move(c, inp, t, o) { return stepCar(c, inp, t, o); }
+  parcel(c, at, bits) { return pack(c, at, bits); }
   /** For other kinds of races: extra speed, and whatever else happens to a car that is driven here. */
   pace() { return 1; }
   happen() {}

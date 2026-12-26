@@ -1,6 +1,6 @@
 // Safari's engine on Linux: every game on one phone, from the lobby to the results and back. No Mac needed.
 // Usage: apt install webkit2gtk-driver xvfb, serve this folder on port 8123, then
-//   xvfb-run -a node tests/webkit.e2e.cjs [tanks|race|kart|golf|box|yule|curl|ice|drop|sled|stack|snow] [port for the driver]     how to play them: tests/players.cjs
+//   xvfb-run -a node tests/webkit.e2e.cjs [tanks|race|kart|rally|golf|box|yule|curl|ice|drop|sled|stack|snow] [port for the driver]     how to play them: tests/players.cjs
 const assert = require('node:assert/strict'), safari = require('./safari.cjs'), { PLAYERS, choose, inside, play, going, hurry, stop, results } = require('./players.cjs'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const kinds = process.argv[2] ? [process.argv[2]] : Object.keys(PLAYERS), BASE = process.env.BASE || 'http://127.0.0.1:8123/';
 const until = async (what, fn, ms = 60000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timed out: ' + what); await sleep(200); } };

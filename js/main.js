@@ -94,7 +94,9 @@ function leaveSession() {
 // ---------- hosting ----------
 const refer = (kind, o) => new (GAMES[kind] || GAMES.tanks).Referee(o);
 /** What this device last played, and how. */
-const lastSet = () => { const s = load('mat-set', { game: 'tanks' }); return { ...s, game: GAMES[s.game] ? s.game : 'tanks' }; };
+const lastSet = (shared) => { const s = load('mat-set', { game: 'tanks' }), G = GAMES[s.game]; return { ...s, game: G && !(shared && G.apart) ? s.game : 'tanks' }; };
+/** Several people around this one phone? */
+const sharing = () => !!ses && !!ses.local && !ses.solo;
 function keepSet(set) { try { const { cup, ...rest } = set; localStorage.setItem('mat-set', JSON.stringify(rest)); } catch { /* only a convenience */ } }
 /** The same people play something else. Only from the lobby. */
 function pickGame(kind) {
@@ -183,7 +185,7 @@ function settingsUI(box, set, change, off, local, cup) {
 }
 /** What shall we play? Only a choice once there is more than one game. */
 function gamesUI(set, host) {
-  const kinds = Object.keys(GAMES); $('games').hidden = kinds.length < 2;
+  const kinds = Object.keys(GAMES).filter((k) => !(GAMES[k].apart && sharing())); $('games').hidden = kinds.length < 2;
   $('games-row').replaceChildren(...kinds.map((k) => { const b = el('button', k === set.game ? 'on' : ''); b.type = 'button'; b.disabled = !host; b.setAttribute('aria-pressed', k === set.game); b.append(el('span', '', GAMES[k].icon), el('b', '', GAMES[k].name)); b.onclick = () => { ui.tap(); pickGame(k); }; return b; }));
   $('games-tip').textContent = GAMES[set.game].blurb;
 }
@@ -239,7 +241,7 @@ function lobby(m) {
 // ---------- one phone ----------
 function passGame() {
   if (!needName()) return;
-  const host = refer(lastSet().game, { deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 }, cup: loadCup(), keepCup, local: () => ses.local });
+  const host = refer(lastSet(true).game, { deliver: onMsg, settings: { turns: true, secs: 0, rounds: 5 }, cup: loadCup(), keepCup, local: () => ses.local });
   ses = { host, local: [{ id: myId, name: me.name, assist: me.assist }] };
   host.add({ id: myId, name: me.name, color: me.color, hat: me.hat, local: true });
   $('local-name').value = ''; host.lobby();

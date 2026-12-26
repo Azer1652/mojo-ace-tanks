@@ -7,6 +7,7 @@
 // - Its first message of a match is { t: 'start', game: kind, ... }, and for people
 //   coming in halfway the same with t: 'snap'.
 // - Its settings live next to everyone else's in room.set, so give them names of their own.
+// - `apart`: true when everybody needs a phone of their own. It is then not offered to people who share one.
 // - `teams`: does the roster show who is a Santa and who is an Elf? true: when the setting `teams` is on; or a function of the settings.
 import { Host } from './host.js';
 import { Game } from './game.js';
@@ -20,6 +21,10 @@ import { Karts } from './kart/host.js';
 import { KartDrive } from './kart/play.js';
 import { View as KartView } from './kart/view.js';
 import { ITEMS } from './kart/items.js';
+import { Rally } from './rally/host.js';
+import { RallyDrive } from './rally/play.js';
+import { View as RallyView } from './rally/view.js';
+import { TREATS } from './rally/sim.js';
 import { GolfHost } from './golf/host.js';
 import { Golf } from './golf/play.js';
 import { View as GolfView } from './golf/view.js';
@@ -99,6 +104,20 @@ export const GAMES = {
       ['Drive through a blue gift', 'to get a surprise. Tap the big button to use it, or press the up arrow. The further behind you are, the better the gift.'],
       ...Object.values(ITEMS).map((i) => [`${i.icon} ${i.name}.`, i.does + '.']),
       ['Sharing one phone?', 'Everyone drives in turn. Watch out for the puddings the others left behind.']],
+  },
+  rally: {
+    name: 'Sleigh Rally', icon: '🚀', blurb: 'Ram, throw and wreck your way to the front, seen from above. Everybody needs their own phone.',
+    Referee: Rally, Play: RallyDrive, View: RallyView, need: 'Need a driver', apart: true,
+    boost: 'a faster and sturdier sleigh that helps them steer', help: ['Help me steer (for beginners)', 'Help them steer'],
+    options: () => [laps],
+    tips: ['First over the line after the last lap wins, and nearly everything is allowed on the way there. The sleigh goes by itself.',
+      ['Point.', 'Put your left thumb anywhere and drag it to where you want to go. Up on the screen is always up on the track.'],
+      ['Ram!', 'Whoever comes in hardest does the damage. Push somebody into the snow wall and it hurts twice.'],
+      ['Throw', 'snowballs with the big button. They fly straight ahead, and new ones come by themselves.'],
+      ['Boost', 'with the rocket button, to get away or to hit harder. The button fills up again.'],
+      ['In pieces?', 'Your sleigh bursts into wrapping paper and is back two seconds later, as good as new. For a moment nobody can touch you.'],
+      ['On the road:', `${TREATS.snow.name.toLowerCase()} fill your pile, ${TREATS.cocoa.name.toLowerCase()} mends your sleigh and ${TREATS.candy.name.toLowerCase()} fills your boost.`],
+      ['With a keyboard:', 'arrow keys or W A S D steer, space throws, and shift is the boost.']],
   },
   golf: {
     name: 'Mini golf', icon: '⛳', blurb: 'Fewest strokes wins. New holes every match.',

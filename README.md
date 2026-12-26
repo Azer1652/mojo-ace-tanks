@@ -70,6 +70,14 @@ With small children, set *Surprises* to **Friendly**: then nothing is thrown. On
 
 Your own phone decides whether something hits you, so you are never hit by something that was nowhere near you on your own screen.
 
+### Sleigh Rally
+
+A race seen from above, in which nearly everything is allowed. The sleigh goes by itself: put your left thumb anywhere and drag it to where you want to go. Up on the screen is always up on the track. The big button throws snowballs, the rocket is a boost. On a computer: arrow keys, space and shift.
+
+Ram the others: whoever comes in hardest does the damage, and somebody who is pushed into the snow wall gets hurt twice. A sleigh that has had too much bursts into wrapping paper and is back two seconds later, as good as new, so nobody ever has to sit and watch. On the road lie snowballs, cocoa that mends your sleigh, and candy that fills your boost. First over the line wins; in the Family Cup whoever wrecks the most sleighs earns 2 extra points.
+
+Everybody needs a phone of their own, so it is not in the list when one phone goes round. There is one track so far, Toy Yard, and 2, 3 or 5 laps.
+
 ### Mini golf
 
 Pick **Mini golf** at the top of the lobby and choose 3, 6 or 9 holes. Every match draws them at random from 27, easy ones first, and brings back old ones only when the new ones run out: from a gentle first lane to a snow volcano, a loop and a rollercoaster. Everyone plays the same hole at the same time, and balls roll right through each other. Fewest strokes wins.
@@ -282,6 +290,14 @@ The kart race, in `js/kart/`, adds to the race:
 | `host.js` | Hands out the boxes, keeps track of what is on the road, and plays the elves' surprises. |
 | `play.js`, `view.js` | The button, bumping your own car, and what it all looks like. |
 
+Sleigh Rally, in `js/rally/`, also builds on the race:
+
+| File | Job |
+| --- | --- |
+| `sim.js` | The track, how a sleigh drives, rams, throws and falls to pieces, and how the elves do that. |
+| `host.js` | The referee: who hit and wrecked whom, what lies on the road, and the elves. |
+| `play.js`, `view.js` | The thumb and the buttons, your own sleigh, and the picture from above. |
+
 Mini golf:
 
 | File | Job |
@@ -399,11 +415,12 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice`, `drop`, `sled`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `rally`, `golf`, `box`, `yule`, `curl`, `ice`, `drop`, `sled`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
 | `tests/race.e2e.cjs` | Races by touch, on a shared phone, and on several devices with one that drops out. With `KIND=kart` in front, the kart race. |
+| `tests/rally.e2e.cjs` | Sleigh Rally with real fingers, and between a TV and two phones: thrown, hit, wrecked and back. |
 | `tests/patience.e2e.cjs` | Joining a host whose phone sleeps, or stands still for almost a minute. |
 | `tests/safety.e2e.cjs` | The Check page, self-repair, a lost graphics chip, the back button, old browsers, a long evening. |
 | `tests/webkit.e2e.cjs` | Every game on one phone in Safari's engine, on Linux. With `tests/relay.cjs` as the server, that engine can also play `tests/live.e2e.cjs` with others. |

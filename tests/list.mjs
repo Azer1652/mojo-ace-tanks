@@ -9,13 +9,13 @@ export const SECONDS = JSON.parse(readFileSync(new URL('seconds.json', import.me
 export const TESTS = [];
 /** about: the games a test plays. It is run when one of those changed, or something that every game uses. 'check' is the check page. */
 const add = (kind, about, names) => { for (const name of names) TESTS.push({ name, kind, about: about.split(' ').filter(Boolean), secs: SECONDS[name] || 60 }); };
-const EVERY = 'tanks race kart golf box yule curl ice drop sled stack snow';
+const EVERY = 'tanks race kart rally golf box yule curl ice drop sled stack snow';
 
 add('rules', EVERY + ' check', ['rules']);
 add('rules', 'tanks check', ['engines 1', 'engines 1001', 'engines 2001']);
 for (const mood of ['calm', 'rough', 'storm']) {
   add('rules', 'tanks', [1, 101, 201, 301].map((s) => `evening ${mood} tanks ${s}`));
-  for (const g of ['race', 'kart', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow']) add('rules', g, (g === 'yule' ? [1, 7] : [1]).map((s) => `evening ${mood} ${g} ${s}`)); // those of Yule Nukem take longest: in two halves
+  for (const g of ['race', 'kart', 'rally', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow']) add('rules', g, (g === 'yule' ? [1, 7] : [1]).map((s) => `evening ${mood} ${g} ${s}`)); // those of Yule Nukem take longest: in two halves
 }
 
 // The usual tests, see tests/game.e2e.cjs. A new game gets all three: alone, shared and phones. These four had tests of their own
@@ -23,6 +23,7 @@ for (const mood of ['calm', 'rough', 'storm']) {
 add('browser', 'tanks', ['game tanks alone', 'game tanks phones']);
 add('browser', 'race', ['game race shared']);
 add('browser', 'kart', ['game kart phones']);
+add('browser', 'rally', ['game rally alone', 'game rally phones']); // everybody has a phone of their own there
 add('browser', 'golf', ['game golf alone']);
 for (const g of ['box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow']) add('browser', g, ['alone', 'shared', 'phones'].map((n) => `game ${g} ${n}`));
 // And their own.
@@ -32,6 +33,7 @@ add('browser', 'tanks', [
 ]);
 add('browser', 'race', ['race solo', 'race solo 740 360', 'race strip', 'race guided', 'race tracks', 'race jump', 'race shared', 'race net', 'race drop', 'mishap race', 'net']);
 add('browser', 'kart', ['kart solo', 'kart solo 740 360', 'kart tracks', 'kart items', 'kart net', 'kart drop', 'mishap kart']);
+add('browser', 'rally', ['rally solo', 'rally solo 740,360', 'rally net', 'mishap rally']);
 add('browser', 'golf', [
   'golf solo', 'golf solo 740,360', 'golf shared', 'golf net', 'golf tv', 'mishap golf',
   'golf bowl,leap,loop', 'golf waves,bridge,volcano', 'golf crack,halfpipe,cheese', 'golf stairs,baubles,avalanche', 'golf bumps,wind,coaster',
@@ -53,7 +55,7 @@ add('browser', '', ['sound files', 'sound iphone', 'sound missing', 'patience fr
 // Safari's engine on Linux: every game by itself, and against Chrome with either of them as the host.
 // And three real browsers that find each other through the real public server.
 add('live', EVERY + ' check', ['live check']);
-for (const g of ['tanks', 'race', 'kart', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow']) { add('safari', g, [`webkit ${g}`, `relay webkit,chromium ${g}`, `relay chromium,webkit ${g}`]); add('live', g, [`live ${g}`]); }
+for (const g of ['tanks', 'race', 'kart', 'rally', 'golf', 'box', 'yule', 'curl', 'ice', 'drop', 'sled', 'stack', 'snow']) { add('safari', g, [`webkit ${g}`, `relay webkit,chromium ${g}`, `relay chromium,webkit ${g}`]); add('live', g, [`live ${g}`]); }
 
 /** Before a push: 'game <name> alone' for each game that changed, or these. */
 export const QUICK = { race: ['race solo'], kart: ['kart solo'], check: ['scroll 360,640'], all: ['game golf alone', 'multiplayer lobby', 'mishap race', 'mishap kart'] };

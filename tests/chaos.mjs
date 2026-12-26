@@ -3,6 +3,7 @@
 // Usage: node --experimental-vm-modules --no-warnings tests/chaos.mjs <first seed> <how many> [calm|rough|storm] [game]
 import { World, Phone, dice } from './lab.mjs';
 import { autopilot } from '../js/race/car.js';
+import { think as race } from '../js/rally/sim.js';
 import { think } from '../js/golf/bot.js';
 import { cupOf, speedOf } from '../js/golf/sim.js';
 import { think as punch, newMind } from '../js/box/bot.js';
@@ -33,6 +34,8 @@ const cars = {
   play: (g, R) => { const k = g.S && g.cars && g.cars[g.S.me]; if (!k) return; const a = autopilot(k.c, g.t).steer + (R() - 0.5) * 0.3; g.touches.clear(); if (Math.abs(a) > 0.35) g.touches.set(1, { s: Math.sign(a), t: 0 }); },
 };
 const karts = { ...cars, name: 'Kart race', play: (g, R) => { cars.play(g, R); if (g.K && g.K.item && R() < 0.12) g.use(); } };
+/** A thumb that points about right, and one that hammers on the buttons. */
+const rally = { ...cars, name: 'Sleigh Rally', apart: true, set: (set) => set('Laps', '2'), play: (g, R) => { const k = g.S && g.cars && g.cars[g.S.me]; if (!k || !g.K) return; g.last = { aim: race(k.c, g.S.me, g.t, {}, 'normal', 1, 0, [], null, true).aim + (R() - 0.5) * 0.3, t: Infinity }; g.firing = R() < 0.4; g.boosting = R() < 0.15; } };
 const golf = {
   name: 'Mini golf', id: (M) => M.id, step: (h) => `${h.M.id}:${h.M.h}:${Object.values(h.M.balls).map((b) => b.n)}:${[...h.ready]}`, state: (h) => h.M,
   set: (set, pick) => { set('Holes', '3'); set('Time for', pick(['1 min', '1½ min', 'No limit'])); },
@@ -129,12 +132,12 @@ const snow = {
     }
   },
 };
-const OTHERS = { race: cars, kart: karts, golf, box, yule, curl, ice, drop, sled, stack, snow };
+const OTHERS = { race: cars, kart: karts, rally, golf, box, yule, curl, ice, drop, sled, stack, snow };
 
 export async function evening(seed, mood = 'rough', o = {}) {
   const K = OTHERS[o.game], state = (h) => (K && K.state ? K.state(h) : h.S);
   const W = new World(seed), R = dice(seed * 7919 + 1), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p, level = LEVEL[mood];
-  const count = o.people || 2 + Math.floor(R() * (chance(0.3) ? 7 : 4)), one = o.one ?? chance(0.15), tv = !one && (o.tv ?? chance(0.2)), people = [], stats = { faults: {}, taps: 0 };
+  const count = o.people || 2 + Math.floor(R() * (chance(0.3) ? 7 : 4)), one = o.one ?? (chance(0.15) && !(K && K.apart)), tv = !one && (o.tv ?? chance(0.2)), people = [], stats = { faults: {}, taps: 0 };
   const finished = new Set(); let code = '', stop = false, calm = false, trouble = '', matches = 0, over = false;
   const fail = (t) => { if (!trouble) trouble = `${((W.now - 1.8e12) / 1000).toFixed(0)}s: ${t}`; stop = true; };
   const type = (p, sel, v) => { const i = p.doc.querySelector(sel); i.value = v; i.fire('input'); };

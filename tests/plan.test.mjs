@@ -13,12 +13,12 @@ test('no test is forgotten', () => {
   for (const f of readdirSync(new URL('.', import.meta.url))) { const m = f.match(/^(.+)\.e2e\.cjs$/); if (m && m[1] !== 'engine' /* only for Macs */) assert.ok(files.has(m[1]), `${f} is not in tests/list.mjs`); }
   for (const t of TESTS) { assert.ok(KINDS[t.kind] && t.secs > 0, t.name); for (const g of t.about) assert.ok(g === 'check' || GAMES.includes(g), t.name); }
   for (const g of GAMES) for (const kind of Object.keys(KINDS)) assert.ok(TESTS.some((t) => t.kind === kind && t.about.includes(g)), `${g} has no test of the kind "${kind}"`);
-  for (const g of GAMES) if (!['tanks', 'race', 'kart', 'golf'].includes(g)) for (const part of ['alone', 'shared', 'phones']) assert.ok(TESTS.some((t) => t.name === `game ${g} ${part}`), `${g} needs its usual tests: see tests/players.cjs`);
+  for (const g of GAMES) if (!['tanks', 'race', 'kart', 'golf'].includes(g)) for (const part of g === 'rally' /* never on one phone */ ? ['alone', 'phones'] : ['alone', 'shared', 'phones']) assert.ok(TESTS.some((t) => t.name === `game ${g} ${part}`), `${g} needs its usual tests: see tests/players.cjs`);
   for (const l of Object.values(QUICK)) for (const n of l) assert.ok(TESTS.some((t) => t.name === n), n);
 });
 
 test('a new game tells old tabs to refresh, because they do not know it', () => {
-  assert.deepEqual({ games: GAMES.length, PROTOCOL }, { games: 12, PROTOCOL: 19 }, 'one more game? Then add one to PROTOCOL in js/config.js, and to both numbers here');
+  assert.deepEqual({ games: GAMES.length, PROTOCOL }, { games: 13, PROTOCOL: 20 }, 'one more game? Then add one to PROTOCOL in js/config.js, and to both numbers here');
 });
 
 test('every game plays an evening before the site goes live, and all of them are counted', () => {
@@ -36,7 +36,7 @@ test('everything is done once, in fair shares', () => {
 
 test('a change gets the tests it needs', () => {
   const golf = names(['js/golf/view.js']); assert.ok(golf.length < TESTS.length / 3); for (const n of ['rules', 'golf solo', 'golf net', 'evening storm golf 1', 'webkit golf', 'live golf', 'safety check']) assert.ok(golf.includes(n), n); assert.ok(!golf.some((n) => /race|kart |tanks/.test(n)), golf.join());
-  for (const f of ['js/race/car.js', 'css/race.css', 'sounds/race.mp3', 'js/toys/race.js']) assert.deepEqual(about(f).filter((g) => g !== 'check').sort(), ['kart', 'race'], f + ': the kart race is a race too');
+  for (const f of ['js/race/car.js', 'css/race.css', 'sounds/race.mp3', 'js/toys/race.js']) assert.deepEqual(about(f).filter((g) => g !== 'check').sort(), ['kart', 'race', 'rally'], f + ': the kart race and the rally are races too');
   assert.deepEqual(about('js/kart/items.js'), ['kart']); assert.ok(about('js/sim.js').includes('golf'), 'golf borrows from the tanks'); assert.deepEqual(about('js/bot.js'), ['tanks']);
   assert.deepEqual(names(['README.md', 'art/golf.py']), ['rules']); assert.ok(names(['tests/ghost.e2e.cjs']).includes('ghost solo')); assert.ok(names(['tests/live.e2e.cjs']).includes('relay chromium,webkit golf'));
   // What every game uses, and whatever nobody has heard of, needs everything.
