@@ -23,7 +23,7 @@ const needs = Object.fromEntries(GAMES.map((g) => [g, reach(own(g))])), shell = 
 
 /** What a changed file is about: some of the games, the check page, nothing, or (null) everything. */
 export function about(f) {
-  if (/^(README\.md|\.gitignore|art\/|icons\/|sounds\/LICENSE|tests\/seconds\.json)/.test(f)) return [];
+  if (/^(README\.md|AGENTS\.md|CLAUDE\.md|docs\/|\.gitignore|art\/|icons\/|sounds\/LICENSE|tests\/seconds\.json)/.test(f)) return [];
   if (/^tests\/[a-z]+\.test\.mjs$/.test(f)) return []; // those always run
   let m = f.match(/^tests\/([a-z]+)\.e2e\.cjs$/); if (m) return ['test:' + m[1]];
   m = f.match(/^(?:css|sounds)\/([a-z]+)\.(?:css|mp3)$/); if (m && GAMES.includes(m[1])) return GAMES.filter((g) => g === m[1] || own(m[1]).some((o) => m[1] !== 'tanks' && needs[g].has(o)));

@@ -38,5 +38,5 @@ test('the boxers move alike on a slow and on a fast phone, and stand still in no
 
 test('publishing takes every folder along that the game needs', () => {
   const at = new URL('../', import.meta.url), cp = readFileSync(new URL('.github/workflows/pages.yml', at), 'utf8').match(/cp -r (.*) _site/)[1].split(' ');
-  for (const d of readdirSync(at, { withFileTypes: true })) if (d.isDirectory() && !d.name.startsWith('.') && !['art', 'tests', 'node_modules'].includes(d.name)) assert.ok(cp.includes(d.name), `${d.name} is not published`);
+  for (const d of readdirSync(at, { withFileTypes: true })) if (d.isDirectory() && !d.name.startsWith('.') && !['art', 'docs', 'tests', 'node_modules'].includes(d.name)) assert.ok(cp.includes(d.name), `${d.name} is not published`);
 });

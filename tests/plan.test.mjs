@@ -38,7 +38,7 @@ test('a change gets the tests it needs', () => {
   const golf = names(['js/golf/view.js']); assert.ok(golf.length < TESTS.length / 3); for (const n of ['rules', 'golf solo', 'golf net', 'evening storm golf 1', 'webkit golf', 'live golf', 'safety check']) assert.ok(golf.includes(n), n); assert.ok(!golf.some((n) => /race|kart |tanks/.test(n)), golf.join());
   for (const f of ['js/race/car.js', 'css/race.css', 'sounds/race.mp3', 'js/toys/race.js']) assert.deepEqual(about(f).filter((g) => g !== 'check').sort(), ['kart', 'race', 'rally'], f + ': the kart race and the rally are races too');
   assert.deepEqual(about('js/kart/items.js'), ['kart']); assert.ok(about('js/sim.js').includes('golf'), 'golf borrows from the tanks'); assert.deepEqual(about('js/bot.js'), ['tanks']);
-  assert.deepEqual(names(['README.md', 'art/golf.py']), ['rules']); assert.ok(names(['tests/ghost.e2e.cjs']).includes('ghost solo')); assert.ok(names(['tests/live.e2e.cjs']).includes('relay chromium,webkit golf'));
+  assert.deepEqual(names(['README.md', 'AGENTS.md', 'CLAUDE.md', 'docs/testing.md', 'art/golf.py']), ['rules']); assert.ok(names(['tests/ghost.e2e.cjs']).includes('ghost solo')); assert.ok(names(['tests/live.e2e.cjs']).includes('relay chromium,webkit golf'));
   // What every game uses, and whatever nobody has heard of, needs everything.
   for (const f of ['js/room.js', 'js/main.js', 'js/games.js', 'js/config.js', 'js/toys.js', 'index.html', 'css/style.css', 'vendor/three.min.js', 'tests/list.mjs', 'tests/light.cjs', 'tests/lab.mjs', '.github/workflows/check.yml', 'package.json', 'js/new.js']) assert.ok(choose(['js/golf/view.js', f]).all, f);
 });
