@@ -12,7 +12,7 @@ import { bomb } from './sounds.js';
 const DEAD = 6, REACH = 16, TURN = 1.25, SIDE = 0.35; // the thumb: how far before you walk, how far the middle stays behind, how much further it has to go the other way to turn, and from when on the other way is your second choice
 const HOT = 46; // so many ticks before a bauble bursts you see on the floor how far it reaches
 const ONCE = { lay: 30, boom: 40, box: 40, show: 60, burn: 40, got: 40, save: 60, fell: 90, kick: 12, thud: 12, hop: 20, pop: 20, land: 90, toss: 40, fizz: 40 };
-const LOOK = '<svg viewBox="0 0 48 48"><path class="s" d="M29 11c3-5 7-6 11-5"/><path class="f" d="m40 1 1.4 3.4L45 5.5l-3.6 1.3L40 10l-1.4-3.2L35 5.5l3.6-1.1Z"/><rect class="c" x="18" y="9" width="11" height="7" rx="2"/><circle class="b" cx="23" cy="29" r="15"/><path class="w" d="M12.5 26a11 11 0 0 1 7-7"/></svg><span>Bauble</span><b class="n"></b>';
+const LOOK = '<svg viewBox="0 0 48 48"><path class="s" d="M29 11c3-5 7-6 11-5"/><path class="f" d="m40 1 1.4 3.4L45 5.5l-3.6 1.3L40 10l-1.4-3.2L35 5.5l3.6-1.1Z"/><rect class="c" x="18" y="9" width="11" height="7" rx="2"/><circle class="b" cx="23" cy="29" r="15"/><path class="w" d="M12.5 26a11 11 0 0 1 7-7"/></svg>';
 /** What you have found: what to call it above your head, and what it does, for whoever finds one for the first time. */
 export const GOOD = {
   big: ['Bigger baubles!', 'Bigger baubles: the blast reaches one square further'], more: ['One more bauble!', 'One more: you can lay another bauble at the same time'], skates: ['Faster!', 'Skates: you go faster'], boots: ['Boots!', 'Boots: walk into a bauble to kick it away'],
@@ -23,7 +23,7 @@ export class Bomber extends Bump {
   static box = 'bomb'; static sounds = bomb; static button = ['Lay a bauble', LOOK]; static rest = THROW; static stick = 2;
   static words = { go: 'Go!', king: 'is the last one standing', still: 'Still standing!', gone: 'Everybody is out!' };
 
-  constructor(view, send, on) { super(view, send, on); this.row = el('div', 'bb-row'); this.row.hidden = true; this.box.append(this.row); this.hot = new Float32Array(200); this.seen = new Map(); this.found = new Set(); this.thrown = {}; this.bombs = []; }
+  constructor(view, send, on) { super(view, send, on); this.row = el('div', 'bb-row'); this.row.hidden = true; this.box.append(this.row); this.dashEl.append(this.nameEl = el('span', '', 'Bauble'), this.leftEl = el('b', 'n')); this.hot = new Float32Array(200); this.seen = new Map(); this.found = new Set(); this.thrown = {}; this.bombs = []; }
   leave() { super.leave(); this.row.hidden = true; }
   hush() { bomb.fuse(0); }
   land(M) { return board(M.top, M.on.length, M.seed, M.secs); }
@@ -46,10 +46,12 @@ export class Bomber extends Bump {
       const w = window.innerWidth, h = window.innerHeight, G = this.view.G, at = n === 2 ? (w > h ? [[0.2, 0.5], [0.8, 0.5]] : [[0.5, 0.8], [0.5, 0.2]]) : n === 3 ? [[0.2, 0.8], [0.8, 0.8], [0.5, 0.2]] : [[0.2, 0.8], [0.8, 0.8], [0.2, 0.2], [0.8, 0.2]], from = this.own.map((i) => { const p = this.S.spots[i], [u, v] = G.uv(p.x, p.z); return [(u + 0.5) / G.U, (v + 0.5) / G.V]; }); let best = null, much = 1e9;
       const go = (l, rest, sum) => { if (sum >= much) return; if (!rest.length) { much = sum; best = l; return; } for (const k of rest) go([...l, k], rest.filter((q) => q !== k), sum + Math.hypot(from[k][0] - at[l.length][0], from[k][1] - at[l.length][1])); }; go([], this.own.map((_, k) => k), 0); this.own = best.map((k) => this.own[k]);
     }
-    super.layout(); this.goods(true); this.brim();
+    super.layout(); this.goods(true); this.brim(); this.pads.forEach(({ p }, k) => { const [x, y] = this.rest(k); p.classList.toggle('up', window.innerWidth < window.innerHeight && y < window.innerHeight / 2); p.classList.toggle('east', x > window.innerWidth * 0.6); });
   }
+  /** Where the thumbs begin on a shared phone: upright the upper ones are right below the names, and the board fits between them. */
+  rest(k) { const n = this.own.length, w = window.innerWidth, h = window.innerHeight, top = (this.over || 92) + 78; if (w > h) return super.rest(k); return [n === 2 || (n === 3 && k === 2) ? w / 2 : k % 2 ? w - 54 : 54, (n === 2 ? k < 1 : k < 2) ? h - 66 : top]; }
   /** Where the names at the top of the screen end: the board begins below them. */
-  brim() { const e = $('chips').getBoundingClientRect(); this.over = Math.round(Math.max(70, e.height ? e.bottom : 0)); }
+  brim() { const e = $('chips').getBoundingClientRect(); this.over = Math.round(Math.max(70, e.height ? e.bottom : 0)); $('hud').style.setProperty('--over', this.over + 'px'); }
   chips() { super.chips(); this.brim(); }
   /** On the screen: 1 to the right, 2 to the left, 3 down, 4 up. On a board that lies on its side that is another way. */
   way(d) { return this.view.quarter ? [0, 4, 3, 1, 2][d] : d; }
@@ -89,7 +91,7 @@ export class Bomber extends Bump {
     const l = this.bombs; l.length = N.b.length; N.b.forEach((b, k) => {
       const whole = b.kind === KINDS.GIANT ? LONG : b.kind === KINDS.SMALL ? SHORT : FUSE, old = whole - b.fuse, key = `${b.by},${N.t - old}`; let s = this.seen.get(key); if (s === undefined) { s = old > 40 ? N.t - old : N.t; this.seen.set(key, s); if (this.seen.size > 90) this.seen.delete(this.seen.keys().next().value); } const v = b.dir ? (b.roll === 2 ? BELT : KICK) * (1 - f) : 0; l[k] = Object.assign(l[k] || {}, { x: b.x - DX[b.dir] * v, z: b.z - DZ[b.dir] * v, by: b.by, fuse: b.fuse + 1 - f, reach: b.reach, kind: b.kind, star: b.star, dir: b.dir, roll: b.roll, age: N.t - s + f });
     });
-    const g = this.g || (this.g = {}); return Object.assign(g, { S, L, st: N, hot, bombs: l, tick: show, time: off ? (this.shut = Math.max(this.shut || 0, N.t) + dt * TPS) : show, men: this.men, balls: this.balls, over: this.over || 70, lead: clamp((this.clock() + 4300) / 3000, 0, 1), crowd: this.own.length !== 1, pads: this.own.length > 1 ? this.own.length : 0, closed: off });
+    const g = this.g || (this.g = {}); return Object.assign(g, { S, L, st: N, hot, bombs: l, tick: show, time: off ? (this.shut = Math.max(this.shut || 0, N.t) + dt * TPS) : show, men: this.men, balls: this.balls, over: this.over || 70, lead: clamp((this.clock() + 4300) / 3000, 0, 1), crowd: this.own.length !== 1, pads: this.own.length > 1 ? this.own.length : 0, under: this.own.length > 1 && window.innerWidth < window.innerHeight ? (this.over || 92) + 132 : 0, closed: off });
   }
   /** What happened in the film since the last picture, once each: it is made again and again. */
   events(now) {
@@ -115,7 +117,7 @@ export class Bomber extends Bump {
   /** How many baubles you still have, and whether the next one is a giant. */
   gauge() {
     const i = this.own[0], S = this.F.T.now, p = S.s[i]; let n = p.more; for (const b of S.b) if (b.by === i && b.kind !== KINDS.SMALL) n--; n = Math.max(0, n); const key = `${n},${p.more},${p.giant},${this.S.players[i].color}`; if (key === this.filled) return; this.filled = key;
-    const e = this.dashEl; e.style.setProperty('--k', (n / p.more).toFixed(2)); e.style.setProperty('--c', css(COLORS[this.S.players[i].color % 8].hex)); e.classList.toggle('full', n > 0); e.classList.toggle('giant', p.giant > 0); e.querySelector('span').textContent = p.giant ? 'Giant!' : 'Bauble'; e.querySelector('.n').textContent = n; e.querySelector('.n').hidden = p.more < 2; this.goods();
+    const e = this.dashEl; e.style.setProperty('--k', (n / p.more).toFixed(2)); e.style.setProperty('--c', css(COLORS[this.S.players[i].color % 8].hex)); e.classList.toggle('full', n > 0); e.classList.toggle('giant', p.giant > 0); this.nameEl.textContent = p.giant ? 'Giant!' : 'Bauble'; this.leftEl.textContent = n; this.leftEl.hidden = p.more < 2; this.goods();
   }
   /** What you have found so far, in a row of small pictures. */
   goods(again) {
@@ -123,6 +125,6 @@ export class Bomber extends Bump {
     this.row.replaceChildren(...l.map(([k, n]) => { const d = el('div', 'bb-good' + (n >= (MOST[k] || 9) ? ' top' : '')), at = old.indexOf(k), pic = this.view.icons && this.view.icons[k]; if (!again && (at < 0 || +old[at + 1] < n)) d.classList.add('new'); d.title = GOOD[k][1]; if (pic) { const m = el('img', ''); m.src = pic; m.alt = GOOD[k][0]; d.append(m); } if (k === 'big' || k === 'more' || n > 1) d.append(el('b', '', n)); return d; }));
   }
   teach(now) { const two = this.own.length > 1, keys = matchMedia('(pointer: fine)').matches; if (!this.slid) return two ? 'Drag in your corner to walk, tap to lay a bauble' : keys ? 'Arrow keys walk, space lays a bauble' : 'Drag anywhere to walk'; return !this.dashed && now > 3 * TPS ? (two ? 'Tap in your corner to lay a bauble, then run' : 'Lay a bauble next to a present, then run!') : ''; }
-  idle(wait) { return !this.S.ghosts ? '' : wait > 0 ? 'Decorating a new bauble…' : 'Tap the board to throw a bauble'; }
+  idle(wait) { return !this.S.ghosts ? '' : wait > 0 ? 'Decorating a new bauble…' : this.own.length > 1 ? 'Tap in your corner to throw a bauble' : 'Tap the board to throw a bauble'; }
   awards(k, t, h) { const aw = []; if (k) aw.push(['Best bomber', k[1], `got ${k[0]}`]); if (t) aw.push(['Longest in', t[1], `${Math.round(t[0] / TPS)} seconds`]); if (h) aw.push(['Best at unwrapping', h[1], `${h[0]} present${h[0] === 1 ? '' : 's'}`]); return aw; }
 }

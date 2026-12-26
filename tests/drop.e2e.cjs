@@ -17,7 +17,7 @@ const skip = (host, to) => host.evaluate((to) => { const h = window.__game.ses.h
 const END = 56, off = (p) => until(`${p.nick} flies`, async () => { const s = await st(p); return s.now > 1 && !s.closed ? s : null; }, 60000), me = async (p, k = 0) => { const s = await st(p); return s.men[s.own[k]]; };
 const drag = async (p, x, y, dx, dy, more = []) => { await T(p, 'touchStart', [[x, y], ...more]); for (let k = 1; k <= 5; k++) await T(p, 'touchMove', [[x + (dx * k) / 5, y + (dy * k) / 5], ...more]); }, letGo = (p) => T(p, 'touchEnd', []), tap = async (p, x, y) => { await T(p, 'touchStart', [[x, y]]); await letGo(p); };
 /** Lifts one finger and leaves the others where they are: the browser lets go of exactly those that are in the list. */
-const lift = (p, id, x, y) => p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x, y, id }] });
+const lift = async (p, id, x, y) => (await p.cdp).send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x, y, id }] });
 /** Nothing in the way: high up, above every roof. */
 const high = (p) => p.evaluate(() => { const g = window.__game.game; for (const i of g.own) { const q = g.men[i].p; Object.assign(q, { y: 14.6, ty: 14.6, vy: 0, dizzy: -1e9, up: 9, safe: 1e9 }); } });
 const set = (more = {}) => ({ Flights: '2', 'The sky is': 'calm', ...more });

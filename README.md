@@ -209,6 +209,22 @@ Everybody flies a sleigh over the same village street, all at once, and drops pr
 
 The houses are in `HOUSES` in `js/drop/sim.js` and modelled in `art/drop.py`; every match has streets of its own. `npm test` checks that there is always a way through.
 
+### Bauble Bombers
+
+A board full of presents, and everybody has a glass bauble with a fuse in it. Blast the presents open, get stronger, and be the last one standing.
+
+- **Drag anywhere to walk.** A small move of the thumb is enough to turn, and you go around the corner as soon as there is one.
+- **Lay a bauble** with the button, a second finger or a quick tap. A little over two seconds later it bursts in four directions. In the last moments you see on the floor how far. One blast sets off the next.
+- **In the presents:** a *golden bauble* makes yours bigger every time, up to nine squares far. With *one more bauble* you can lay several at once. *Skates* make you faster, *boots* kick baubles away, a *jumper* saves you once, a *star* blasts right through presents, and a *giant bauble* blows up everything around it. Brussels sprouts make you drop baubles for five seconds, whether you want to or not.
+- **Four boards:** Town Square, the Frozen Pond where you slide on, the Toy Workshop with belts that carry you and your baubles, and the Rooftops where you go down one chimney and come out of the other. With five or more people the board is bigger.
+- **Points:** one for everybody who is out before you, and one for everybody you catch. After 3, 5 or 7 rounds the most points win.
+- **When time is up** blocks of snow fall, from the edge to the middle, so every round ends. You see each one coming.
+- **Out?** You sit on the edge of the board and throw small baubles back onto it: tap where.
+- **One phone:** up to four people at the same time, each with a thumb in their own corner, where a quick tap lays a bauble. With more, you take turns. **Keyboard:** the arrows or W, A, S, D walk and the space bar lays a bauble. Two can share: arrows with Enter, and W, A, S, D with the space bar.
+- **For beginners:** *My own baubles do not hurt me* says what it does, and 💪 gives someone an extra bauble to begin with, and then a jumper that saves them once.
+
+What is in which present is the same on every phone and dealt out fairly over the starting corners. The round is a film that every phone works out for itself, as in Sled bumping, so what your thumb does is in the very next picture.
+
 ### Sled bumping
 
 Teddy bears on sleds, on top of an icy mountain above the clouds. Bump the others off, and stay on it yourself.
@@ -348,6 +364,15 @@ Chimney drop:
 | `js/drop/play.js`, `css/drop.css` | Dragging and tapping, showing the others smoothly, the sack on the button and the score card. |
 | `js/drop/view.js`, `js/drop/models.js`, `js/drop/sounds.js` | The night, the village that wakes up house by house, the sleighs and the camera, and what it all sounds like. |
 
+Bauble Bombers:
+
+| File | Job |
+| --- | --- |
+| `js/bomb/sim.js` | The boards, walking, baubles, blasts, presents and the snow at the end, tick by tick. Exactly the same on every phone. The film itself is `js/sled/tape.js`. |
+| `js/bomb/host.js`, `js/bomb/bot.js` | The referee, and the elves, who work out where it is going to burn and look for a way out before they lay anything. |
+| `js/bomb/play.js`, `css/bomb.css` | Thumbs that turn corners, the button, what you have found, throwing from the edge and the score card. |
+| `js/bomb/view.js`, `js/bomb/models.js`, `js/bomb/sounds.js` | The four boards and what stands around them, the baubles, the fire and the camera, and what it all sounds like. The models are made by `art/bomb.py`. |
+
 Sled bumping:
 
 | File | Job |
@@ -399,7 +424,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | --- | --- |
 | `npm test` | The rules, on every map and in every mode, and on every hole. That every sound is there, and that the bars of the carols add up. |
 | `npm run test:fuzz` | Hundreds of random matches with nonsense input. The fingerprint must be the same in Chrome's and Safari's engines. |
-| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice`, `drop`, `sled`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
+| `npm run test:evening -- 1 5 rough` (or `... rough race`, `kart`, `golf`, `box`, `yule`, `curl`, `ice`, `drop`, `bomb`, `sled`, `stack` or `snow`) | Whole Family Cup evenings on virtual phones that reload, crash, lose Wi-Fi and get put in pockets. Moods: `calm`, `rough`, `storm`. The number picks the evening, so a failure can be replayed. |
 | `npm run test:screens` | All of the tests in a browser below, two at a time. Or only some: `npm run test:screens -- golf "race net"`. |
 | `npm run check` | Before a push: the rules, and one short test in a browser for each game that changed. A minute or two. |
 | `tests/multiplayer.e2e.cjs` | Real matches between several browsers. |
@@ -421,6 +446,7 @@ Run locally with `npm start`, then open http://localhost:8080.
 | `tests/yule.e2e.cjs` | Yule Nukem: every button with real fingers, the whole workshop from the front door to the King, all nine levels one after the other, and three friends who help each other up. |
 | `tests/ice.e2e.cjs` | Thin ice: running and hopping with real fingers and with a keyboard, four thumbs on one phone, and three phones that must agree on every hole. |
 | `tests/drop.e2e.cjs` | Chimney drop: flying, dropping and bumping with real fingers and with a keyboard, two thumbs on one phone, turning the phone halfway, taking turns, and three phones of which one reloads and one goes away. |
+| `tests/bomb.e2e.cjs` | Bauble Bombers: walking, turning corners and laying a bauble with real fingers and with a keyboard, each seen in the very next picture, everything you can find, throwing from the edge, four thumbs on one phone, and three phones that must see the same blast. |
 | `tests/sled.e2e.cjs` | Sled bumping: leaning, dashing and rolling a snowball with real fingers and with a keyboard, each seen in the very next picture, four thumbs on one phone, and three phones that must agree on where a bump ends. |
 | `tests/curl.e2e.cjs` | Curling: throwing straight and bent, and sweeping, with real fingers and with a keyboard, six people on one phone, and three phones that must agree on where every stone lies. |
 | `tests/stack.e2e.cjs` | Gift Tower: a finger lets go in the very next picture, toppling and finishing a tower, two people at one phone, and three phones with one who blows. |

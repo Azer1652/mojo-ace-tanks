@@ -42,7 +42,7 @@ const screens = (p) => p.evaluate(() => [...document.querySelectorAll('.screen, 
 /** Whatever can be seen of these has to be on the screen, whole. Gives the ones that are not. */
 const outside = (p, sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent && !e.closest('[hidden]')).filter((e) => { const r = e.getBoundingClientRect(); return !r.width || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1; }).map((e) => e.id || e.className || e.tagName), sel);
 /** Real fingers: [[x, y], ...] for touchStart and touchMove, [] for touchEnd. */
-async function touch(p, type, points = []) { p.cdp = p.cdp || await p.context().newCDPSession(p); await p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }); }
+async function touch(p, type, points = []) { p.cdp = p.cdp || p.context().newCDPSession(p); await (await p.cdp).send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }); }
 /** One finger slides from here to there. */
 async function swipe(p, [x, y], [u, v], steps = 12) { await touch(p, 'touchStart', [[x, y]]); for (let k = 1; k <= steps; k++) { await touch(p, 'touchMove', [[x + ((u - x) * k) / steps, y + ((v - y) * k) / steps]]); await p.waitForTimeout(16); } await touch(p, 'touchEnd'); }
 /** Pictures for whoever asked for them: snapper(folder, 'golf-')(p, 'tee') */
